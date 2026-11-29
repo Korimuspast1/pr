@@ -156,14 +156,15 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ---------- P2P-маркет: машина состояний на сервере ----------
+    // ---------- Маркет игроков (коллекция p2p): машина состояний на сервере ----------
     // open -> sold фиксирует только покупатель (и только на себя); забрать оплату — только продавец;
     // снять лот (delete) — только продавец и только пока open. Купить свой лот нельзя.
+    // Админ @visa может выставить лот от имени любого продавца и снять чужой открытый лот.
     match /p2p/{docId} {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['seller', 'sellerLogin', 'buyer', 'buyerLogin', 'giftJson', 'price', 'status', 'claimed', 'ts'])
-        && request.resource.data.seller == request.auth.uid
+        && (request.resource.data.seller == request.auth.uid || isAdmin())
         && request.resource.data.status == 'open'
         && request.resource.data.claimed == 0
         && request.resource.data.buyer == ''
