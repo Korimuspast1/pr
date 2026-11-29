@@ -42,17 +42,65 @@ public class NativeBridge {
     public long startUpdate(String url) {
         try {
             if (url == null) return -1;
-            File old = new File(ctx.getExternalFilesDir("updates"), "app.apk");
-            if (old.exists()) old.delete();
-            DownloadManager dm = (DownloadManager) ctx.getSystemService(Context.DOWNLOAD_SERVICE);
-            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-            req.setTitle("Telegram Gifts");
-            req.setMimeType("application/vnd.android.package-archive");
-            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE);
-            req.setDestinationInExternalFilesDir(ctx, "updates", "app.apk");
-            return dm.enqueue(req);
+            SharedPreferences.Editor ed = ctx.getSharedPreferences("cocaser_prefs", Context.MODE_PRIVATE).edit();
+            ed.putString("upd_state", "run");
+            ed.putString("upd_prog", "0");
+            ed.apply();
+            new Thread(new DL(ctx, url)).start();
+            return 1;
         } catch (Throwable t) {
             return -1;
+        }
+    }
+
+    // Потоковая загрузка APK обновления: HttpURLConnection, прогресс в SharedPreferences
+    static class DL implements Runnable {
+        private final Context ctx;
+        private final String url;
+        DL(Context ctx, String url) { this.ctx = ctx; this.url = url; }
+        private void setState(String state, String prog) {
+            try {
+                SharedPreferences.Editor ed = ctx.getSharedPreferences("cocaser_prefs", Context.MODE_PRIVATE).edit();
+                ed.putString("upd_state", state);
+                if (prog != null) ed.putString("upd_prog", prog);
+                ed.apply();
+            } catch (Throwable ignored) {}
+        }
+        public void run() {
+            setState("run", "0");
+            try {
+                File dir = ctx.getExternalFilesDir("updates");
+                if (dir == null) { setState("fail", null); return; }
+                File tmp = new File(dir, "app.apk.tmp");
+                File apk = new File(dir, "app.apk");
+                apk.delete(); tmp.delete();
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(15000);
+                c.setReadTimeout(30000);
+                c.setRequestProperty("User-Agent", "TelegramGifts-Updater");
+                c.setRequestProperty("Accept", "application/octet-stream");
+                if (c.getResponseCode() != 200) { setState("fail", null); return; }
+                long total = c.getContentLengthLong();
+                java.io.InputStream in = c.getInputStream();
+                java.io.FileOutputStream out = new java.io.FileOutputStream(tmp);
+                byte[] buf = new byte[8192];
+                long done = 0; int last = -1, n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    if (total > 0) {
+                        int pct = (int) (done * 100 / total);
+                        if (pct != last) { last = pct; setState("run", String.valueOf(pct)); }
+                    }
+                }
+                in.close(); out.close();
+                tmp.renameTo(apk);
+                if (!apk.exists()) { setState("fail", null); return; }
+                setState("done", "100");
+            } catch (Throwable t) {
+                setState("fail", null);
+            }
         }
     }
 
