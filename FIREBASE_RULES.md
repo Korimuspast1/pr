@@ -43,6 +43,21 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function me(uid) { return signedIn() && request.auth.uid == uid; }
 
+    // ---------- Админ: только аккаунт @visa (почта из логина). Больше никто. ----------
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'visa@users.cocaser.app';
+    }
+    // Сейв от админа: та же форма, но без потолка роста баланса и с запасом по сумме
+    function validAdminSave(d) {
+      return d.keys().hasOnly(['login', 'coins', 'itemsCount', 'dexCount', 'updatedAt', 'stateJson'])
+        && d.login is string && d.login.size() <= 64
+        && d.coins is int && d.coins >= 0 && d.coins <= 1000000000
+        && d.itemsCount is int && d.itemsCount >= 0 && d.itemsCount <= 100000
+        && d.dexCount is int && d.dexCount >= 0 && d.dexCount <= 100000
+        && d.updatedAt is int && d.updatedAt > 0
+        && d.stateJson is string && d.stateJson.size() < 950000;
+    }
+
     // ---------- Сейв игрока: только свой, строгие типы и лимиты ----------
     function validSave(d) {
       return d.keys().hasOnly(['login', 'coins', 'itemsCount', 'dexCount', 'updatedAt', 'stateJson'])
