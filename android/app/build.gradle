@@ -11,8 +11,8 @@ android {
         applicationId "cocaser.app"
         minSdk 24
         targetSdk 34
-        versionCode 20
-        versionName "2.15.0"
+        versionCode 21
+        versionName "2.16.0"
     }
 
     buildTypes {
