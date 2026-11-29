@@ -71,8 +71,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="telegram-gifts-v2.10.2"
-          TITLE="Telegram Gifts 2.10.2 — витрина подарков и крепкое обновление (APK)"
+          TAG="telegram-gifts-v2.11.0"
+          TITLE="Telegram Gifts 2.11.0 — удача @visa, профили как свои, маркет игроков (APK)"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" cocaser-telegram-gifts.apk SHA256SUMS.txt --clobber
             gh release edit "$TAG" --title "$TITLE" --notes-file RELEASE_NOTES.md --latest
