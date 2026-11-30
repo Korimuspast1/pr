@@ -137,6 +137,13 @@ private:
     mutable std::unordered_map<uint32_t, std::unique_ptr<Block>> blocks_;
     TsdfStats stats_;
     std::vector<uint32_t> activeBlocks_;  // reusable frame scratch list
+
+    // Running count of voxels inside the iso-surface band with weight >= 1.
+    // Maintained during integrate(): recomputing it by walking every block on
+    // every HUD read meant ~8M voxel visits per frame at full occupancy, all of
+    // it while holding the session mutex.
+    uint32_t surfaceVoxels_ = 0;
+    float surfaceBand_ = 0.f;
 };
 
 }  // namespace mscan

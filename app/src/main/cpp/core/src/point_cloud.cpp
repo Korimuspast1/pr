@@ -80,8 +80,22 @@ void PointCloud::push(const Vec3& position, const Vec3& color, const Vec3& origi
 void PointCloud::append(const PointCloud& other) {
     positions.insert(positions.end(), other.positions.begin(), other.positions.end());
     colors.insert(colors.end(), other.colors.begin(), other.colors.end());
-    origins.insert(origins.end(), other.origins.begin(), other.origins.end());
-    normals.insert(normals.end(), other.normals.begin(), other.normals.end());
+    // origins and normals are only kept when BOTH sides have them. Blindly
+    // appending grew a 12-byte origin per point that nothing downstream could
+    // use (the HUD and radar paths never allocate them), and callers that
+    // downsample afterwards would silently drop them anyway. Keeping the
+    // arrays consistent also prevents a size mismatch from being mistaken for
+    // per-point data in voxelDownsample()/writePly().
+    if (!origins.empty() && !other.origins.empty()) {
+        origins.insert(origins.end(), other.origins.begin(), other.origins.end());
+    } else {
+        origins.clear();
+    }
+    if (!normals.empty() && !other.normals.empty()) {
+        normals.insert(normals.end(), other.normals.begin(), other.normals.end());
+    } else {
+        normals.clear();
+    }
 }
 
 void PointCloud::transform(const Pose& pose) {

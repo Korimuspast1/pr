@@ -90,6 +90,7 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private var scanController: ScanController? = null
     private var frameBusy = false
     private var colorTick = 0
+    private var consecutiveFrameFailures = 0
     private var finalizeJob: Job? = null
 
     val session: Session? get() = ArCoreController.currentSession
@@ -134,6 +135,21 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Human-readable reason a start/frame operation failed.
+     *
+     * `Throwable` rather than `Exception` on purpose — the interesting failures
+     * here are `OutOfMemoryError` (native volume too large) and
+     * `UnsatisfiedLinkError` (native library mismatch), both of which are
+     * `Error`s and used to bypass the handlers entirely.
+     */
+    private fun describeStartFailure(e: Throwable): String = when (e) {
+        is OutOfMemoryError -> "Not enough memory to start the scan. Try a lower quality preset."
+        is UnsatisfiedLinkError -> "Native scanner library failed to load: ${e.message}"
+        is NoClassDefFoundError -> "Missing dependency: ${e.message}"
+        else -> e.message ?: e.javaClass.simpleName
+    }
+
     /** Clears a fatal error so [ensureSession] is allowed to try again. */
     fun resetError() {
         if (_ui.value.phase == Phase.ERROR) {
@@ -170,14 +186,24 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     trackingQuality = hud.trackingQuality,
                     driftDegrees = hud.driftDegrees,
                 )
+                consecutiveFrameFailures = 0
                 _ui.value = _ui.value.copy(
                     hud = hud,
                     hint = report.hint,
                     elapsedSeconds = hud.elapsedSeconds,
                 )
-            } catch (e: Exception) {
-                // A single bad frame must not tear down the scanner.
+            } catch (e: Throwable) {
+                // A single bad frame must not tear down the scanner, but it must
+                // also not be silently swallowed forever: after repeated native
+                // failures the session is unusable, so stop cleanly.
                 Log.w("ScanViewModel", "frame upload failed", e)
+                if (++consecutiveFrameFailures >= MAX_FRAME_FAILURES) {
+                    scanController?.stopScanning()
+                    _ui.value = _ui.value.copy(
+                        phase = Phase.ERROR,
+                        error = describeStartFailure(e),
+                    )
+                }
             } finally {
                 frameBusy = false
             }
@@ -224,12 +250,14 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     hint = null,
                     error = null,
                 )
-            } catch (e: Exception) {
-                // Never let a start failure escape as a process crash.
-                scanUseCase.cancelAndRelease()
+            } catch (e: Throwable) {
+                // Throwable, not Exception: an OutOfMemoryError or an
+                // UnsatisfiedLinkError is an Error, and those used to escape
+                // this handler and kill the process.
+                runCatching { scanUseCase.cancelAndRelease() }
                 _ui.value = _ui.value.copy(
                     phase = Phase.ERROR,
-                    error = e.message ?: "Could not start the scan",
+                    error = describeStartFailure(e),
                 )
             }
         }
@@ -310,5 +338,10 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         // The session is shared, so it is released by the activity that owns the
         // AR lifetime (MainActivity.onDestroy), not by this ViewModel.
         runBlocking { runCatching { scanUseCase.cancelAndRelease() } }
+    }
+
+    private companion object {
+        /** Native frame failures in a row before we give up on the session. */
+        const val MAX_FRAME_FAILURES = 8
     }
 }
