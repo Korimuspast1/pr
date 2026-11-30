@@ -1,3 +1,30 @@
 # Python bytecode generated while validating the Elyx source
 __pycache__/
 *.py[cod]
+
+# ---- Android / Gradle ----
+.gradle/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+.externalNativeBuild/
+app/build/
+build/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+keystore.properties
+*.jks
+*.keystore
+
+# ---- Native build / test artifacts ----
+out/
+native-build/
+__out__/
+*.o
+*.so
+*.a
