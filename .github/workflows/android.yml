@@ -87,6 +87,16 @@ jobs:
         if: always()
         run: ./gradlew --no-daemon :app:lintDebug || true
 
+      - name: Report APK contents
+        shell: bash
+        run: |
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "::notice::APK $(basename "$apk") — $(du -h "$apk" | cut -f1)"
+          for abi in $(unzip -l "$apk" | grep -oE 'lib/[^/]+' | cut -d/ -f2 | sort -u); do
+            echo "::notice::native ABI: $abi"
+          done
+          echo "::notice::dex files: $(unzip -l "$apk" | grep -cE 'classes[0-9]*\.dex')"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
