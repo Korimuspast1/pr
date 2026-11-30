@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08080c">
+<title>FP Studio — иконки отпечатка для OnePlus Nord CE5</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='42' fill='none' stroke='%236ee7ff' stroke-width='8'/><circle cx='50' cy='50' r='20' fill='none' stroke='%23f0a' stroke-width='8'/></svg>">
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>FP Studio</h1>
+      <p>Кастомные иконки отпечатка · Nord CE5 · OxygenOS 16</p>
+    </div>
+  </div>
+  <button class="ghost small" id="btnShareTop" title="Поделиться">⤴</button>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button class="tab on" data-tab="studio" role="tab">Студия</button>
+  <button class="tab" data-tab="catalog" role="tab">Каталог <span class="badge" id="cntPresets">60</span></button>
+  <button class="tab" data-tab="stock" role="tab">Штатные</button>
+  <button class="tab" data-tab="install" role="tab">Установка</button>
+</nav>
+
+<main>
+
+<!-- ============================ СТУДИЯ ============================ -->
+<section class="panel on" id="tab-studio">
+
+  <div class="stage">
+    <div class="phone" id="phone">
+      <div class="wall"></div>
+      <div class="wall2"></div>
+      <div class="statusbar"><span id="sbTime">14:34</span><span class="sbicons">▮▮ ⌁ 63%</span></div>
+      <div class="locktop">
+        <div class="clock" id="clockTime">14:34</div>
+        <div class="date" id="clockDate">понедельник, 30 ноября</div>
+      </div>
+      <div class="notif">
+        <div class="notif-icon"></div>
+        <div class="notif-body"><b>Software update</b><span>Проверка обновлений…</span></div>
+      </div>
+      <div class="sensor" id="sensorZone">
+        <canvas id="iconCanvas" width="512" height="512"></canvas>
+        <div class="unlocksplash" id="splash"></div>
+      </div>
+      <div class="homebar"></div>
+      <div class="tap-hint" id="tapHint">нажми на иконку</div>
+    </div>
+
+    <div class="stage-actions">
+      <button class="ghost" id="btnUnlock">▶ Разблокировать</button>
+      <button class="ghost" id="btnRandom">🎲 Случайный</button>
+      <button class="ghost" id="btnFav">☆ Избранное</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="seg" id="srcSeg">
+      <button data-src="preset" class="on">Пресеты</button>
+      <button data-src="text">Текст / эмодзи</button>
+      <button data-src="file">Свой файл</button>
+    </div>
+
+    <!-- ПРЕСЕТЫ -->
+    <div class="src-body" id="src-preset">
+      <div class="strip" id="presetStrip"></div>
+      <p class="note" id="presetName">Пресет 01</p>
+    </div>
+
+    <!-- ТЕКСТ / ЭМОДЗИ -->
+    <div class="src-body hidden" id="src-text">
+      <label class="field">
+        <span>Любой символ, текст или эмодзи</span>
+        <input id="glyphInput" value="⚡" maxlength="6" autocomplete="off" spellcheck="false" placeholder="⚡ ✦ ♾ ᛝ ॐ 42">
+      </label>
+      <div class="chips" id="glyphChips">
+        <button>⚡</button><button>✦</button><button>∞</button><button>☄</button><button>❤</button>
+        <button>☠</button><button>ॐ</button><button>ᛝ</button><button>Ψ</button><button>☾</button>
+        <button>⚑</button><button>✧</button><button>⌘</button><button>∆</button><button>42</button><button>LOVE</button>
+      </div>
+
+      <div class="field-row">
+        <label class="field slim"><span>Размер</span><input type="range" id="glyphSize" min="30" max="100" value="62"></label>
+        <label class="field slim"><span>Поворот</span><input type="range" id="glyphRot" min="0" max="360" value="0"></label>
+      </div>
+
+      <div class="field-row">
+        <label class="field slim"><span>Свечение</span><input type="range" id="glyphGlow" min="0" max="60" value="18"></label>
+        <label class="field slim"><span>Толщина кольца</span><input type="range" id="ringWidth" min="0" max="24" value="0"></label>
+      </div>
+
+      <div class="field-row">
+        <label class="field slim"><span>Смещение по Y</span><input type="range" id="glyphY" min="-40" max="40" value="0"></label>
+        <label class="check slim"><input type="checkbox" id="glyphBold" checked><span>Жирный шрифт</span></label>
+      </div>
+
+      <div class="swatches" id="swatches">
+        <button class="sw on" data-c="#ffffff" style="--c:#ffffff"></button>
+        <button class="sw" data-c="#6ee7ff" style="--c:#6ee7ff"></button>
+        <button class="sw" data-c="#ffd166" style="--c:#ffd166"></button>
+        <button class="sw" data-c="#ff5d8f" style="--c:#ff5d8f"></button>
+        <button class="sw" data-c="#a78bfa" style="--c:#a78bfa"></button>
+        <button class="sw" data-c="#4ade80" style="--c:#4ade80"></button>
+        <button class="sw" data-c="#fb923c" style="--c:#fb923c"></button>
+        <label class="sw custom" title="Свой цвет"><input type="color" id="glyphColor" value="#ffffff"></label>
+      </div>
+    </div>
+
+    <!-- СВОЙ ФАЙЛ -->
+    <div class="src-body hidden" id="src-file">
+      <label class="field">
+        <span>Картинка (PNG с прозрачным фоном — идеально)</span>
+        <input type="file" id="fileInput" accept="image/png,image/webp,image/jpeg,image/svg+xml">
+      </label>
+      <p class="note">Квадратная картинка работает лучше всего. Фон обрежется по кругу, если включишь кольцо.</p>
+      <div class="field-row">
+        <label class="field slim"><span>Масштаб</span><input type="range" id="fileScale" min="20" max="140" value="100"></label>
+        <label class="field slim"><span>Поворот</span><input type="range" id="fileRot" min="0" max="360" value="0"></label>
+      </div>
+      <button class="ghost small" id="btnClearFile">Убрать картинку</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Общие настройки</h2>
+    <div class="field-row">
+      <label class="field slim"><span>Масштаб</span><input type="range" id="scale" min="30" max="160" value="100"></label>
+      <label class="field slim"><span>Прозрачность</span><input type="range" id="alpha" min="10" max="100" value="100"></label>
+    </div>
+    <div class="field-row">
+      <label class="field slim"><span>Позиция по Y</span><input type="range" id="posY" min="-80" max="80" value="0"></label>
+      <label class="field slim"><span>Подложка</span><input type="range" id="dim" min="0" max="70" value="0"></label>
+    </div>
+    <div class="field-row">
+      <label class="field slim"><span>Анимация</span>
+        <select id="anim">
+          <option value="pulse">Пульс</option>
+          <option value="spin">Вращение</option>
+          <option value="breathe">Дыхание</option>
+          <option value="none">Без анимации</option>
+        </select>
+      </label>
+      <label class="field slim"><span>Фон превью</span>
+        <select id="wallSel">
+          <option value="oos16">OxygenOS 16</option>
+          <option value="dark">Тёмный</option>
+          <option value="light">Светлый</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="card export">
+    <h2>Готово — забирай файл</h2>
+    <div class="btn-row">
+      <button class="primary" id="btnDownload">⬇ Скачать PNG 512×512</button>
+      <button class="ghost" id="btnShare">⤴ Поделиться</button>
+    </div>
+    <p class="note" id="exportNote">Прозрачный PNG. В Oxygen Customizer: Lock screen → Fingerprint icon → своя картинка.</p>
+  </div>
+</section>
+
+<!-- ============================ КАТАЛОГ ============================ -->
+<section class="panel" id="tab-catalog">
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Поиск: неон, андроид, кольцо…">
+    <button class="ghost small" id="btnFavFilter">☆ Только избранное</button>
+  </div>
+  <p class="note">Все 60 иконок, которые реально ставятся через Oxygen Customizer. Нажми — откроется в Студии.</p>
+  <div class="grid" id="catalogGrid"></div>
+</section>
+
+<!-- ============================ ШТАТНЫЕ ============================ -->
+<section class="panel" id="tab-stock">
+  <div class="callout">
+    <b>Без рута доступно только это.</b>
+    Настройки → «Главный экран, экран блокировки и стиль» → «Ещё» → «Анимация отпечатка».
+    Расширенный набор OnePlus добавил в сборках 16.0.9.x — на CPH2719 пока последняя 16.0.5.1300.
+  </div>
+  <div class="grid stock" id="stockGrid"></div>
+</section>
+
+<!-- ============================ УСТАНОВКА ============================ -->
+<section class="panel" id="tab-install">
+
+  <div class="callout warn">
+    <b>Главное.</b> Иконку отпечатка рисует SystemUI. Обычное приложение из Play Маркета поменять её не может —
+    это делает только модуль с правами root. Ниже оба рабочих пути.
+  </div>
+
+  <div class="card">
+    <h2>Путь 1 · Без рута</h2>
+    <ol class="steps">
+      <li>Открой <b>Настройки</b> → <b>Главный экран, экран блокировки и стиль</b>.</li>
+      <li>Листай вниз → <b>Ещё</b> → <b>Анимация отпечатка пальца</b>.</li>
+      <li>Выбери из списка: Ring, Ripple, Stripe, Cosmos, Energy, Fireworks, Magic, Wormhole, Нет.</li>
+      <li>Не нашёл пункт? Вбей в поиск настроек слово <b>«отпечат»</b> или <b>«анимация»</b>.</li>
+    </ol>
+    <p class="note">Это только штатные анимации — своих картинок и текста тут не будет. Чтобы ставить что угодно, нужен путь 2.</p>
+  </div>
+
+  <div class="card">
+    <h2>Путь 2 · Root + LSPosed + Oxygen Customizer</h2>
+    <p>Единственный способ поставить <b>любую</b> иконку: 60 готовых пресетов или своя картинка с любым символом. Модуль перехватывает
+    <code>com.oplus.systemui.biometrics.finger.udfps.OnScreenFingerprintUiMech</code> — это ровно тот класс, что используется в OxygenOS 15/16.</p>
+    <ol class="steps">
+      <li><b>Включи заводскую разблокировку:</b> Настройки → О телефоне → 7 раз по «Номер сборки» → Для разработчиков → <b>Заводская разблокировка</b> (OEM unlocking).</li>
+      <li><b>Разблокируй загрузчик:</b> выключи телефон → зажми <i>Громкость−</i> + <i>Питание</i> → подключи к ПК → <code>fastboot flashing unlock</code>.
+      <span class="danger">Все данные будут стёрты. Сначала сделай бэкап.</span></li>
+      <li><b>Получи root:</b> скачай <code>payload.bin</code> из полной OTA-прошивки CPH2719_16.0.5.1300 → распакуй <code>boot.img</code>
+      (на Android 13+ может понадобиться ещё и <code>init_boot.img</code>) → пропатчи его в приложении Magisk →
+      <code>fastboot flash boot magisk_patched.img</code> → перезагрузка.</li>
+      <li><b>LSPosed:</b> включи Zygisk в Magisk → установи LSPosed (сборка с поддержкой Zygisk) → перезагрузка.</li>
+      <li><b>Oxygen Customizer:</b> установи <code>OxygenCustomizer.apk</code> → открой, дай root → включи модуль в LSPosed →
+      в области действия отметь <b>System UI (com.android.systemui)</b> → перезагрузка.</li>
+      <li><b>Сама иконка:</b> в Oxygen Customizer открой <b>Lock screen</b> → <b>Fingerprint icon</b> → включи <b>Custom fingerprint icon</b> →
+      выбери один из 60 пресетов или нажми <b>Custom image</b> и подсунь PNG из этой студии.</li>
+      <li>Перезагрузись. Проверь на экране блокировки.</li>
+    </ol>
+    <p class="note">Актуальная сборка модуля — beta-213 от 20 ноября 2026. Поддерживаются OxygenOS / ColorOS / realme UI 13–16.</p>
+  </div>
+
+  <div class="card">
+    <h2>Что НЕ работает на OxygenOS 16</h2>
+    <ul class="nope">
+      <li><b>APK-паки с анимациями эпохи OxygenOS 12</b> — официально не работают начиная с OOS 13.1. Ставятся, но пункт в настройках не появляется.</li>
+      <li><b>FingerFlux</b> — только для AOSP-прошивок (LineageOS, crDroid и т.п.), на OxygenOS не цепляется.</li>
+      <li><b>RingPrint</b> — модуль только для Samsung One UI.</li>
+      <li><b>Fingerprint Cataloge</b> — модуль только для HyperOS/MIUI (Xiaomi).</li>
+      <li><b>«Приложения-темы» из Play Маркета</b> — не имеют доступа к SystemUI, иконку отпечатка не меняют в принципе.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Перед тем как рутировать</h2>
+    <ul class="warns">
+      <li>Разблокировка загрузчика <b>стирает все данные</b> — бэкап обязателен.</li>
+      <li>Google Pay / банковские приложения могут перестать проходить проверку целостности устройства. Лечится модулями типа Tricky Store, но не всегда.</li>
+      <li>OnePlus официально разрешает разблокировку, но гарантия на ПО может слететь.</li>
+      <li>OTA-обновления после root ставятся только вручную: сначала возвращаешь стоковый boot, обновляешься, потом патчишь заново.</li>
+      <li>Не хочет рисковать — оставайся на пути 1, он ничем не грозит.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Источники</h2>
+    <ul class="links">
+      <li><a href="https://github.com/DHD2280/Oxygen-Customizer" target="_blank" rel="noopener">Oxygen Customizer — GitHub (DHD2280)</a></li>
+      <li><a href="https://github.com/DHD2280/Oxygen-Customizer/releases" target="_blank" rel="noopener">Релизы и APK</a></li>
+      <li><a href="https://dhd2280.github.io/Oxygen-Customizer/" target="_blank" rel="noopener">Официальный сайт и инструкция</a></li>
+      <li><a href="https://xdaforums.com/t/mod-xposed-oos-oxygen-customizer-customize-your-oxygen-experience.4668979/" target="_blank" rel="noopener">Тема на XDA</a></li>
+      <li><a href="https://community.oneplus.com/thread/2174141201710579720" target="_blank" rel="noopener">OnePlus: расширенные иконки отпечатка в 16.0.9.400</a></li>
+      <li><a href="https://community.oneplus.com/thread/2002382425660850177" target="_blank" rel="noopener">OnePlus: OxygenOS 16 для Nord CE5</a></li>
+    </ul>
+    <p class="note">Все 60 превью взяты из открытого кода модуля (каталог <code>res/drawable-nodpi</code>).</p>
+  </div>
+</section>
+
+</main>
+
+<div class="lightbox hidden" id="lightbox">
+  <div class="lb-inner">
+    <img id="lbImg" alt="">
+    <div class="lb-meta">
+      <b id="lbName"></b>
+      <div class="btn-row">
+        <button class="primary" id="lbUse">Открыть в Студии</button>
+        <button class="ghost" id="lbFav">☆ В избранное</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>

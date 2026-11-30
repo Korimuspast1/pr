@@ -1,0 +1,57 @@
+name: Build FP Studio APK
+
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'android/**'
+      - 'fingerprint-studio/**'
+      - '.github/workflows/build-fpstudio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Copy web app into APK assets
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          cp fingerprint-studio/index.html fingerprint-studio/styles.css fingerprint-studio/app.js android/app/src/main/assets/www/
+          mkdir -p android/app/src/main/assets/www/assets
+          cp -r fingerprint-studio/assets/presets android/app/src/main/assets/www/assets/
+          ls -R android/app/src/main/assets/www | head -20
+
+      - name: Install Gradle 8.7
+        run: |
+          curl -fsSL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o /tmp/gradle.zip
+          sudo unzip -q /tmp/gradle.zip -d /opt
+          sudo ln -sf /opt/gradle-8.7/bin/gradle /usr/local/bin/gradle
+          gradle --version
+
+      - name: Build debug APK
+        working-directory: android
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FPStudio-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
