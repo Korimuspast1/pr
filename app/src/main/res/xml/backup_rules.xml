@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Scan meshes can be hundreds of MB; never push them into backups. -->
+    <exclude domain="file" path="scans/" />
+    <exclude domain="database" path="scanner.db" />
+</full-backup-content>
