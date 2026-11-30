@@ -69,7 +69,19 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Compile Kotlin + native library + APK
-        run: ./gradlew --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon --console=plain :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            # Surface the failure as a step annotation: the run-log download
+            # endpoint is not always readable from outside CI.
+            tail -n 40 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
 
       - name: Lint (report only)
         if: always()
