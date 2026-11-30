@@ -37,7 +37,15 @@ jobs:
       - name: Build
         run: cmake --build build-host -j "$(nproc)"
       - name: Run reconstruction test-suite
-        run: ./build-host/mscan_tests "$RUNNER_TEMP/mscan-artifacts"
+        shell: bash
+        run: |
+          set +e
+          ./build-host/mscan_tests "$RUNNER_TEMP/mscan-artifacts" 2>&1 | tee "$RUNNER_TEMP/native.log"
+          status=${PIPESTATUS[0]}
+          grep -E "checks, [0-9]+ failures" "$RUNNER_TEMP/native.log" | while IFS= read -r line; do
+            echo "::notice::$line"
+          done
+          exit "$status"
 
   assemble:
     name: Assemble debug APK
