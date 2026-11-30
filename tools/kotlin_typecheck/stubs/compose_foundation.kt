@@ -39,3 +39,9 @@ object LazyListScope
 
 fun LazyListScope.item(content: @Composable () -> Unit) {}
 fun <T> LazyListScope.items(items: List<T>, itemContent: @Composable (T) -> Unit) {}
+fun <T> LazyListScope.items(
+    items: List<T>,
+    key: ((T) -> Any)? = null,
+    contentType: ((T) -> Any?)? = null,
+    itemContent: @Composable (T) -> Unit,
+) {}

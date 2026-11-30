@@ -21,6 +21,7 @@ open class Brush {
         @JvmStatic fun horizontalGradient(colors: List<Color>): Brush = Brush()
         @JvmStatic fun radialGradient(colors: List<Color>, center: Offset = Offset.Zero, radius: Float = Float.POSITIVE_INFINITY): Brush = Brush()
         @JvmStatic fun sweepGradient(colors: List<Color>, center: Offset = Offset.Zero): Brush = Brush()
+        @JvmStatic fun linearGradient(colors: List<Color>, start: Offset = Offset.Zero, end: Offset = Offset.Zero): Brush = Brush()
     }
 }
 

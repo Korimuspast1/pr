@@ -20,5 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
+// MonoScan3D — AR 3D scanner (app), Numera — phone-number marketplace (numera).
 rootProject.name = "MonoScan3D"
 include(":app")
+include(":numera")

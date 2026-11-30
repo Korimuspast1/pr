@@ -1,0 +1,75 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function validHandle(h) {
+      return h is string
+        && h.size() >= 3
+        && h.size() <= 24
+        && h.matches('^[a-z0-9_]+$');
+    }
+
+    // Совпадает с клиентским Validation.isValidPhone:
+    // только +, цифры, пробелы, дефисы и скобки; 5..24 символов.
+    function validPhone(n) {
+      return n is string
+        && n.size() >= 5
+        && n.size() <= 24
+        && n.matches('^[+0-9][0-9 ()-]*$');
+    }
+
+    match /users/{uid} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(uid)
+        && validHandle(request.resource.data.handle)
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 40
+        && request.resource.data.email is string;
+      allow update: if isOwner(uid)
+        && (!('handle' in request.resource.data) || validHandle(request.resource.data.handle))
+        && (!('displayName' in request.resource.data)
+            || (request.resource.data.displayName is string
+                && request.resource.data.displayName.size() >= 1
+                && request.resource.data.displayName.size() <= 40));
+      allow delete: if isOwner(uid);
+    }
+
+    match /listings/{listingId} {
+      allow read: if true;
+
+      allow create: if isSignedIn()
+        && request.resource.data.sellerId == request.auth.uid
+        && request.resource.data.sellerName is string
+        && validHandle(request.resource.data.sellerHandle)
+        && validPhone(request.resource.data.number)
+        && request.resource.data.type in ['sale', 'auction']
+        && (request.resource.data.price is double || request.resource.data.price is int)
+        && request.resource.data.price > 0
+        && request.resource.data.currency in ['TON', 'USDT', 'RUB', 'USD']
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && request.resource.data.durationHours in [0, 24, 72, 168]
+        && (request.resource.data.type == 'sale'
+            ? request.resource.data.durationHours == 0
+            : request.resource.data.durationHours in [24, 72, 168])
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if isSignedIn()
+        && resource.data.sellerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

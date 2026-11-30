@@ -10,17 +10,17 @@ import androidx.navigation.NavHostController
 @Composable
 fun rememberNavController(): NavHostController = NavHostController()
 
-class NavGraphBuilder {
-    fun composable(
-        route: String,
-        arguments: List<NavArgument> = emptyList(),
-        enterTransition: (() -> EnterTransition)? = null,
-        exitTransition: (() -> ExitTransition)? = null,
-        popEnterTransition: (() -> EnterTransition)? = null,
-        popExitTransition: (() -> ExitTransition)? = null,
-        content: Function1<NavBackStackEntry, Unit>,
-    ) {}
-}
+class NavGraphBuilder
+
+fun NavGraphBuilder.composable(
+    route: String,
+    arguments: List<NavArgument> = emptyList(),
+    enterTransition: (() -> EnterTransition)? = null,
+    exitTransition: (() -> ExitTransition)? = null,
+    popEnterTransition: (() -> EnterTransition)? = null,
+    popExitTransition: (() -> ExitTransition)? = null,
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {}
 
 @Composable
 fun NavHost(

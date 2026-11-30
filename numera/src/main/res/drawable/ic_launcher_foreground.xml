@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adaptive-icon foreground: gold rounded square with a "#" glyph on the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M34,30 h40 a10,10 0 0 1 10,10 v28 a10,10 0 0 1 -10,10 h-40 a10,10 0 0 1 -10,-10 v-28 a10,10 0 0 1 10,-10 z"
+        android:fillColor="#F2C14E" />
+    <path
+        android:pathData="M49,39 L45,69 M63,39 L59,69 M40,48 H68 M38,60 H66"
+        android:strokeColor="#1D1700"
+        android:strokeWidth="5"
+        android:strokeLineCap="round" />
+</vector>
