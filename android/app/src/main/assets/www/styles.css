@@ -167,6 +167,7 @@ button{font:inherit;cursor:pointer}
 }
 .ghost:active{transform:scale(.97)}
 .ghost.small{padding:7px 11px;font-size:12.5px}
+.ghost.wide{flex:1;padding:12px 14px;font-size:13.5px}
 .btn-row{display:flex;gap:9px}
 
 /* ---------- cards ---------- */
@@ -287,20 +288,21 @@ select{appearance:none;-webkit-appearance:none}
 .fx[data-fx="stripe"] i:nth-child(3){top:66%;animation-delay:.56s}
 @keyframes stripe{0%{transform:translateX(-70%);opacity:0}35%{opacity:1}100%{transform:translateX(70%);opacity:0}}
 /* Cosmos */
-.fx[data-fx="cosmos"] i{position:absolute;width:4px;height:4px;border-radius:50%;background:#cfe6ff;animation:orbit 6s linear infinite}
-@keyframes orbit{from{transform:rotate(0) translateX(34px) rotate(0)}to{transform:rotate(360deg) translateX(34px) rotate(-360deg)}}
+.fx[data-fx="cosmos"] i{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#cfe6ff;animation:orbit 6s linear infinite}
+@keyframes orbit{from{transform:rotate(0deg) translateX(34px)}to{transform:rotate(360deg) translateX(34px)}}
 /* Energy */
-.fx[data-fx="energy"] i{position:absolute;width:2px;height:26%;bottom:50%;left:50%;transform-origin:bottom;background:linear-gradient(0deg,transparent,#8ff);animation:energy 1.4s ease-in-out infinite}
-@keyframes energy{0%,100%{transform:translateX(-50%) scaleY(.5);opacity:.4}50%{transform:translateX(-50%) scaleY(1);opacity:1}}
+.fx[data-fx="energy"] .ray{position:absolute;left:calc(50% - 1px);top:50%;width:2px;height:30%;transform-origin:top center}
+.fx[data-fx="energy"] .ray i{position:absolute;left:0;top:0;width:100%;height:100%;border-radius:2px;background:linear-gradient(0deg,rgba(136,255,255,0),#8ff);animation:energy 1.4s ease-in-out infinite}
+@keyframes energy{0%,100%{transform:scaleY(.45);opacity:.3}50%{transform:scaleY(1);opacity:1}}
 /* Fireworks */
-.fx[data-fx="fireworks"] i{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffd166;animation:boom 1.6s ease-out infinite}
+.fx[data-fx="fireworks"] i{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#ffd166;animation:boom 1.7s ease-out infinite}
 @keyframes boom{0%{transform:translate(0,0) scale(.4);opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(1);opacity:0}}
 /* Magic */
-.fx[data-fx="magic"] i{position:absolute;color:#fff;font-size:13px;animation:twinkle 1.5s ease-in-out infinite}
+.fx[data-fx="magic"] i{position:absolute;color:#fff;font-size:14px;animation:twinkle 1.5s ease-in-out infinite}
 @keyframes twinkle{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.1)}}
 /* Wormhole */
-.fx[data-fx="wormhole"] i{position:absolute;border-radius:50%;border:1px solid rgba(255,255,255,.5);animation:worm 2.4s linear infinite}
-@keyframes worm{from{width:12%;height:12%;opacity:.95}to{width:92%;height:92%;opacity:0}}
+.fx[data-fx="wormhole"] i{position:absolute;left:50%;top:50%;border-radius:50%;border:1px solid rgba(255,255,255,.5);animation:worm 2.4s linear infinite}
+@keyframes worm{from{width:12%;height:12%;margin:0;opacity:.95}to{width:92%;height:92%;margin:0;opacity:0}}
 
 /* ---------- guide ---------- */
 .callout{

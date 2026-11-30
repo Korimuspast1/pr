@@ -386,28 +386,49 @@ $("#btnFavFilter").addEventListener("click", e => {
 });
 
 /* ---------- штатные ---------- */
+function stockFx(kind) {
+  const ring = '<div class="dot"></div>';
+  if (kind === "ring") return ring;
+  if (kind === "none") return '<div class="dot" style="opacity:.35"></div>';
+  if (kind === "ripple") return "<i></i><i style='animation-delay:-.7s'></i><i style='animation-delay:-1.4s'></i>" +
+    '<div class="dot" style="opacity:.4"></div>';
+  if (kind === "stripe") return "<i></i><i style='animation-delay:-.28s'></i><i style='animation-delay:-.56s'></i>";
+  if (kind === "cosmos") {
+    let h = "";
+    for (let i = 0; i < 8; i++)
+      h += "<i style='animation-delay:-" + (i * 0.75).toFixed(2) + "s;animation-duration:" + (4.5 + i * 0.45).toFixed(2) + "s'></i>";
+    return h + '<div class="dot" style="opacity:.45"></div>';
+  }
+  if (kind === "energy") {
+    let h = "";
+    for (let i = 0; i < 8; i++)
+      h += "<div class='ray' style='transform:rotate(" + (i * 45) + "deg)'><i style='animation-delay:-" + (i * 0.18).toFixed(2) + "s'></i></div>";
+    return h + '<div class="dot" style="opacity:.5"></div>';
+  }
+  if (kind === "fireworks") {
+    let h = ""; const n = 10;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const x = Math.round(Math.cos(a) * 30), y = Math.round(Math.sin(a) * 30);
+      h += "<i style='--dx:" + x + "px;--dy:" + y + "px;animation-delay:-" + (i * 0.08).toFixed(2) + "s'></i>";
+    }
+    return h + '<div class="dot" style="opacity:.4"></div>';
+  }
+  if (kind === "magic") {
+    const ch = ["✦", "✧", "✶", "✷", "❋"];
+    let h = "";
+    for (let i = 0; i < 5; i++)
+      h += "<i style='left:" + (14 + i * 18) + "%;top:" + (16 + ((i * 41) % 60)) + "%;animation-delay:-" + (i * 0.3).toFixed(2) + "s'>" + ch[i] + "</i>";
+    return h + '<div class="dot" style="opacity:.4"></div>';
+  }
+  if (kind === "wormhole") return "<i></i><i style='animation-delay:-.8s'></i><i style='animation-delay:-1.6s'></i>";
+  return ring;
+}
 const sg = $("#stockGrid");
 STOCK.forEach(s => {
   const d = document.createElement("div");
   d.className = "stockcard";
-  let fx = '<div class="dot"></div>';
-  if (s[0] !== "ring" && s[0] !== "none") {
-    const n = { ripple: 3, stripe: 3, cosmos: 7, energy: 8, fireworks: 9, magic: 5, wormhole: 3 }[s[0]] || 3;
-    fx = "";
-    for (let i = 0; i < n; i++) {
-      let style = "";
-      if (s[0] === "cosmos") style = 'style="animation-delay:-' + i * 0.85 + 's;transform:rotate(' + (i * 51) + 'deg) translateX(34px)"';
-      if (s[0] === "energy") style = 'style="transform:rotate(' + (i * 45) + 'deg) translateY(-26px);animation-delay:-' + i * 0.18 + 's"';
-      if (s[0] === "fireworks") {
-        const a = (i / n) * Math.PI * 2;
-        style = 'style="--dx:' + Math.cos(a) * 30 + 'px;--dy:' + Math.sin(a) * 30 + 'px;animation-delay:-' + i * 0.09 + 's"';
-      }
-      if (s[0] === "magic") style = 'style="left:' + (18 + i * 15) + '%;top:' + (20 + ((i * 37) % 55)) + '%;animation-delay:-' + i * 0.3 + 's"';
-      fx += "<i " + style + ">" + (s[0] === "magic" ? "✦" : "") + "</i>";
-    }
-    if (s[0] !== "none") fx += '<div class="dot" style="opacity:.5"></div>';
-  }
-  d.innerHTML = '<div class="fx" data-fx="' + s[0] + '">' + fx + '</div>' +
+  d.innerHTML = '<div class="fx" data-fx="' + s[0] + '">' + stockFx(s[0]) + '</div>' +
     '<div class="nm">' + s[1] + '</div><div class="sub">' + s[2] + '</div>';
   sg.appendChild(d);
 });
@@ -456,6 +477,16 @@ async function doDownload() {
   toast("Скачано: " + name);
 }
 $("#btnDownload").addEventListener("click", doDownload);
+
+/* кнопка «поставить» — только внутри APK */
+if (window.AndroidBridge && window.AndroidBridge.openOxygenCustomizer) {
+  $("#apkRow").classList.remove("hidden");
+  $("#btnOpenOC").addEventListener("click", () => {
+    const ok = window.AndroidBridge.openOxygenCustomizer();
+    if (ok !== true && ok !== "true")
+      toast("Oxygen Customizer не установлен — смотри вкладку «Установка»");
+  });
+}
 async function doShare() {
   const blob = await toBlob();
   const name = fileBaseName() + ".png";

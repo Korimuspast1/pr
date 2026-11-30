@@ -210,5 +210,24 @@ public class MainActivity extends Activity {
         public String platform() {
             return "android";
         }
+
+        /** Открывает Oxygen Customizer, если он установлен. */
+        @JavascriptInterface
+        public boolean openOxygenCustomizer() {
+            Intent i;
+            try {
+                i = getPackageManager().getLaunchIntentForPackage("It.dhd.oxygencustomizer");
+            } catch (Exception e) {
+                return false;
+            }
+            if (i == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                startActivity(i);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
     }
 }
