@@ -3,7 +3,9 @@ name: Release APK
 # Tag a commit (git tag v1.0.0 && git push --tags) to cut a release.
 on:
   push:
-    tags: ["v*"]
+    # Match "v1.2.3" and the prefixed "monascan-v1.2.3". This repository shares
+    # its tag namespace with other projects, and the bare v1.0.0 is taken.
+    tags: ["v*", "*-v*"]
   workflow_dispatch:
     inputs:
       tag:
