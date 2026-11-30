@@ -159,9 +159,10 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val scan = scanUseCase.begin(quality)
             val session = arManager.currentSession
+            // ARCore exposes the camera pose on the Frame, not on the Session.
             val pose = if (session != null) {
-                session.update()
-                FloatArray(16).also { session.cameraPose.toMatrix(it, 0) }
+                val frame = session.update()
+                FloatArray(16).also { frame.camera.pose.toMatrix(it, 0) }
             } else {
                 identityPose()
             }

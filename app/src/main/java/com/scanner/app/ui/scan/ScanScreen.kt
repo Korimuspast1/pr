@@ -87,19 +87,25 @@ fun ScanScreen(
         if (activity != null) viewModel.ensureSession(activity, scope)
     }
 
-    val glSurface = remember(activity) {
+    // GLSurfaceView only exposes setRenderer(), so the renderer we build is
+    // kept here rather than read back off the view.
+    val sceneRenderer = remember(activity) {
+        activity?.let { ArSceneRenderer(it) { viewModel.session } }
+    }
+
+    val glSurface = remember(activity, sceneRenderer) {
         activity?.let {
             GLSurfaceView(it).apply {
                 preserveEGLContextOnPause = true
                 setEGLContextClientVersion(3)
                 setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-                setRenderer(ArSceneRenderer(it) { viewModel.session })
+                sceneRenderer?.let { renderer -> setRenderer(renderer) }
                 renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             }
         }
     }
 
-    val renderer = glSurface?.renderer as? ArSceneRenderer
+    val renderer = sceneRenderer
     DisposableEffect(renderer) {
         renderer?.frameListener = { frame -> viewModel.onFrame(frame) }
         onDispose { if (renderer != null) renderer.frameListener = null }

@@ -8,7 +8,6 @@ class Session(context: android.content.Context) {
     fun update(): Frame = Frame()
     fun setCameraTextureName(id: Int) {}
     fun isDepthModeSupported(mode: Config.DepthMode): Boolean = true
-    val cameraPose: Pose get() = Pose()
 }
 
 class Config(session: Session) {

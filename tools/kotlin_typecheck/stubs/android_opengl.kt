@@ -110,11 +110,8 @@ class GLSurfaceView(context: android.content.Context) : android.view.View() {
     }
     var preserveEGLContextOnPause: Boolean = false
     var renderMode: Int = 0
-    var renderer: Renderer = object : Renderer {
-        override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {}
-        override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) {}
-        override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {}
-    }
+    /** Write-only: real GLSurfaceView exposes setRenderer() with no getter. */
+    fun setRenderer(renderer: Renderer) {}
     fun setEGLContextClientVersion(v: Int) {}
     fun setEGLConfigChooser(r: Int, g: Int, b: Int, a: Int, depth: Int, stencil: Int) {}
     fun onResume() {}
