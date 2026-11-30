@@ -28,3 +28,8 @@ __out__/
 *.o
 *.so
 *.a
+
+# Release signing material (supplied via CI secrets)
+release.jks
+*.jks
+*.keystore

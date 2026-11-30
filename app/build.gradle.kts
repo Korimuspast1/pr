@@ -33,6 +33,20 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            // Supplied by CI (repository secrets). When absent — e.g. a plain
+            // local build — the release APK simply stays unsigned.
+            val storePath = System.getenv("MONOSCAN_KEYSTORE")
+            if (!storePath.isNullOrBlank() && file(storePath).exists()) {
+                storeFile = file(storePath)
+                storePassword = System.getenv("MONOSCAN_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MONOSCAN_KEY_ALIAS")
+                keyPassword = System.getenv("MONOSCAN_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
@@ -45,6 +59,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            if (System.getenv("MONOSCAN_KEYSTORE")?.isNotBlank() == true) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
