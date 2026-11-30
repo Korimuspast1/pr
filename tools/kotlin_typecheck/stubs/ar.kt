@@ -24,7 +24,6 @@ class Config(session: Session) {
     var planeFindingMode: PlaneFindingMode = PlaneFindingMode.DISABLED
     var updateMode: UpdateMode = UpdateMode.BLOCKING
     var cloudAnchorMode: CloudAnchorMode = CloudAnchorMode.DISABLED
-    var isDepthOcclusionEnabled: Boolean = false
 }
 
 class Frame {

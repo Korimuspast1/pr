@@ -56,7 +56,7 @@ class DepthPipeline {
     private var smoothedPose = FloatArray(16)
 
     /** Reads a depth image into metres (RAW_DEPTH is uint16 millimetres). */
-    fun convertDepth(image: Image, camera: Camera): DepthFrame? {
+    fun convertDepth(image: Image, camera: Camera, timestampNs: Long): DepthFrame? {
         val width = image.width
         val height = image.height
         val plane = image.planes[0]
@@ -89,7 +89,7 @@ class DepthPipeline {
         )
         val poseMatrix = FloatArray(16)
         camera.pose.toMatrix(poseMatrix, 0)
-        lastDepthTimestamp = camera.timestamp / 1_000_000_000.0
+        lastDepthTimestamp = timestampNs / 1_000_000_000.0
         return DepthFrame(
             depthMetres = metres,
             width = width,

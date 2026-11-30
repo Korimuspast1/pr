@@ -78,9 +78,8 @@ class ArSessionManager(
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
             cloudAnchorMode = Config.CloudAnchorMode.DISABLED
-            // Occlusion is not required: the radar overlay is our own visual
-            // depth cue, and depth occlusion costs extra GPU time per frame.
-            isDepthOcclusionEnabled = false
+            // Occlusion stays off: the radar overlay is our own visual depth
+            // cue, and depth occlusion costs extra GPU time per frame.
         }
         session.configure(config)
     }

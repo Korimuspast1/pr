@@ -84,7 +84,7 @@ class ScanController(
             viewMatrix = pipeline.smoothCameraPose(view),
             projectionMatrix = projection,
             pose = pose,
-            timestampSeconds = camera.timestamp / 1_000_000_000.0,
+            timestampSeconds = frame.timestamp / 1_000_000_000.0,
             valid = true,
         )
         _frame.value = snapshot
@@ -110,7 +110,7 @@ class ScanController(
         } catch (e: NotYetAvailableException) {
             return null
         }
-        val depthFrame = depthImage.use { pipeline.convertDepth(it, camera) } ?: return null
+        val depthFrame = depthImage.use { pipeline.convertDepth(it, camera, frame.timestamp) } ?: return null
         if (depthFrame.timestampSeconds == lastDepthTimestamp) return null
         lastDepthTimestamp = depthFrame.timestampSeconds
 
