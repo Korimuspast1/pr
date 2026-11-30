@@ -53,6 +53,7 @@ TsdfVolume::TsdfVolume(TsdfConfig config) : config_(config) {
     blocksPerAxis_ = (config_.gridDim + kBlockSize - 1) / kBlockSize;
     truncation_ = config_.truncationVoxels * config_.voxelSize;
     stats_.voxelSize = config_.voxelSize;
+    surfaceBand_ = config_.voxelSize * 1.5f;
     blocks_.reserve(static_cast<size_t>(blocksPerAxis_) * blocksPerAxis_);
 }
 
@@ -61,6 +62,8 @@ void TsdfVolume::reset() {
     stats_ = TsdfStats{};
     stats_.voxelSize = config_.voxelSize;
     activeBlocks_.clear();
+    surfaceVoxels_ = 0;
+    surfaceBand_ = config_.voxelSize * 1.5f;
     blocks_.reserve(static_cast<size_t>(blocksPerAxis_) * blocksPerAxis_);
 }
 
@@ -260,7 +263,14 @@ bool TsdfVolume::integrate(const DepthFrame& frame, const ColorFrame* color) {
                                     voxel.color = packColor(rgb[0], rgb[1], rgb[2]);
                                 }
                             }
+                            const float prevWeight = voxel.weight;
+                            const bool wasSurface = prevWeight >= 1.f &&
+                                                    std::abs(voxel.sdf) < surfaceBand_;
                             voxel.weight = std::min(wNew, config_.maxWeight);
+                            const bool isSurface = voxel.weight >= 1.f &&
+                                                   std::abs(voxel.sdf) < surfaceBand_;
+                            if (isSurface && !wasSurface) ++surfaceVoxels_;
+                            else if (!isSurface && wasSurface && surfaceVoxels_ > 0) --surfaceVoxels_;
                             if (firstTouch) ++stats_.observedVoxels;
                         }
                     }
@@ -317,18 +327,10 @@ TsdfStats TsdfVolume::stats() const {
     TsdfStats copy = stats_;
     copy.allocatedBlocks = static_cast<uint32_t>(blocks_.size());
 
-    // Surface voxel count drives the HUD coverage metric; counted lazily so
-    // that integration stays cheap.
-    uint32_t surface = 0;
-    const float band = config_.voxelSize * 1.5f;
-    for (const auto& [key, blockPtr] : blocks_) {
-        (void)key;
-        for (uint32_t i = 0; i < kBlockVoxels; ++i) {
-            const Voxel& v = blockPtr->voxels[i];
-            if (v.weight >= 1.f && std::abs(v.sdf) < band) ++surface;
-        }
-    }
-    copy.surfaceVoxels = surface;
+    // O(1): maintained incrementally during integrate(). The previous version
+    // walked every voxel of every block here, and this runs on every HUD read
+    // (i.e. every frame), inside the session lock.
+    copy.surfaceVoxels = surfaceVoxels_;
     return copy;
 }
 

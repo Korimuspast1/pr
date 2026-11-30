@@ -80,6 +80,8 @@ public:
     // Radar overlay points from the current volume.
     void buildRadarCloud(PointCloud& out, size_t maxPoints = 60000) const;
 
+    // All of these take the session mutex: they read the volume while the
+    // capture thread may be integrating into it.
     HudSnapshot hud() const;
     bool isScanning() const { return scanning_; }
     const SessionConfig& config() const { return config_; }

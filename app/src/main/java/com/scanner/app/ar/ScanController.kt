@@ -203,8 +203,10 @@ class ScanController(
             var tick = 0L
             while (isActive) {
                 delay(intervalMs)
-                val mesh = useCase.previewMesh(voxelStride = if (tick % 3 == 0L) 1f else 2f)
-                val radar = useCase.radarCloud(maxPoints = 25_000)
+                // Stride 2 every tick: a full-resolution surface-nets extraction
+                // twice a second was the single largest CPU/GC source on device.
+                val mesh = useCase.previewMesh(voxelStride = 2f)
+                val radar = useCase.radarCloud(maxPoints = 8_000)
                 withContext(Dispatchers.Main) {
                     onPreviewMesh(mesh)
                     onRadar(radar)
