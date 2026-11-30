@@ -10,7 +10,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: fpstudio-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -36,7 +40,7 @@ jobs:
           cp fingerprint-studio/index.html fingerprint-studio/styles.css fingerprint-studio/app.js android/app/src/main/assets/www/
           mkdir -p android/app/src/main/assets/www/assets
           cp -r fingerprint-studio/assets/presets android/app/src/main/assets/www/assets/
-          ls -R android/app/src/main/assets/www | head -20
+          echo "presets: $(ls android/app/src/main/assets/www/assets/presets | wc -l)"
 
       - name: Install Gradle 8.7
         run: |
@@ -49,9 +53,26 @@ jobs:
         working-directory: android
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: FPStudio-apk
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Commit APK back to branch
+        run: |
+          set -e
+          APK=$(ls android/app/build/outputs/apk/debug/*.apk | head -1)
+          mkdir -p dist
+          cp "$APK" dist/FPStudio.apk
+          ls -l dist/FPStudio.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dist/FPStudio.apk
+          if git diff --cached --quiet; then
+            echo "APK unchanged"
+          else
+            git commit -m "ci: rebuild dist/FPStudio.apk [skip ci]"
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          fi
