@@ -27,7 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import com.scanner.app.ar.ArSessionManager
+import com.scanner.app.core.ArCoreController
 import com.scanner.app.ui.components.PillButton
 import com.scanner.app.ui.navigation.ScannerNavHost
 import com.scanner.app.ui.theme.MonoScanPalette
@@ -43,7 +43,6 @@ class MainActivity : ComponentActivity() {
     private var cameraGranted by mutableStateOf(false)
     private var permissionDenied by mutableStateOf(false)
     private var arCoreMessage by mutableStateOf<String?>(null)
-    private var arSessionManager: ArSessionManager? = null
 
     private val cameraPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -57,8 +56,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         window.statusBarColor = android.graphics.Color.TRANSPARENT
         window.navigationBarColor = android.graphics.Color.BLACK
-
-        arSessionManager = ArSessionManager(this) { _, _, _ -> }
 
         cameraGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
@@ -85,26 +82,25 @@ class MainActivity : ComponentActivity() {
 
     /** ARCore install/update flow must be triggered from onResume. */
     private fun checkArCore() {
-        val manager = arSessionManager ?: return
+        // One shared session for the whole process; creating it twice is what
+        // used to leave the scan screen with a black viewport.
+        ArCoreController.refreshAvailability(this)
         try {
-            when (manager.checkSupport(this)) {
-                ArSessionManager.Support.NEEDS_INSTALL -> {
-                    arCoreMessage = null
-                }
-                ArSessionManager.Support.UNSUPPORTED_DEVICE -> {
+            when (ArCoreController.availability) {
+                ArCoreController.Availability.NEEDS_INSTALL -> arCoreMessage = null
+                ArCoreController.Availability.UNSUPPORTED_DEVICE ->
                     arCoreMessage = "This device is not on the ARCore supported list, " +
                         "so live depth tracking is unavailable."
-                }
                 else -> arCoreMessage = null
             }
         } catch (e: Exception) {
-            arCoreMessage = ArSessionManager.describeError(e)
+            arCoreMessage = ArCoreController.describe(e)
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        arSessionManager?.onDestroy()
+        ArCoreController.release()
     }
 }
 

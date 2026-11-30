@@ -149,6 +149,19 @@ fun ScanScreen(
             )
         }
 
+        // Previously a failed ARCore start left a silent black viewport with no
+        // explanation. Anything that prevented the camera from coming up is now
+        // stated on screen, with a retry.
+        if (ui.phase == ScanViewModel.Phase.ERROR && !ui.error.isNullOrBlank()) {
+            ArErrorPanel(
+                message = ui.error!!,
+                onRetry = {
+                    viewModel.resetError()
+                    if (activity != null) viewModel.ensureSession(activity, scope)
+                },
+            )
+        }
+
         if (ui.phase == ScanViewModel.Phase.SCANNING) {
             ScanOverlay(
                 hud = ui.hud,
@@ -370,4 +383,35 @@ private fun finalizeStageLabel(stage: Int): String = when (stage) {
     6 -> "WRITING FILES"
     7 -> "DONE"
     else -> "PREPARING"
+}
+
+
+/** Shown over the viewport when ARCore could not start. */
+@Composable
+private fun ArErrorPanel(message: String, onRetry: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MonoScanPalette.Black.copy(alpha = 0.92f))
+            .padding(32.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "CAMERA UNAVAILABLE",
+                color = MonoScanPalette.Danger,
+                fontSize = 16.sp,
+                letterSpacing = 3.sp,
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = message,
+                color = MonoScanPalette.TextSecondary,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(20.dp))
+            PillButton(label = "Retry", onClick = onRetry)
+        }
+    }
 }

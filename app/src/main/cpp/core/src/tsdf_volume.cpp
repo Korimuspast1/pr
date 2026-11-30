@@ -74,6 +74,13 @@ TsdfVolume::Block* TsdfVolume::ensureBlock(int bx, int by, int bz) {
     const auto it = blocks_.find(key);
     if (it != blocks_.end()) return it->second.get();
 
+    // Budget guard: never grow past the configured ceiling. Dropping a block
+    // costs a little coverage; blowing the heap costs the whole session.
+    if (blocks_.size() >= config_.maxBlocks) {
+        ++stats_.droppedBlocks;
+        return nullptr;
+    }
+
     auto block = std::make_unique<Block>();
     Block* raw = block.get();
     blocks_.emplace(key, std::move(block));
@@ -176,9 +183,13 @@ bool TsdfVolume::integrate(const DepthFrame& frame, const ColorFrame* color) {
                     if (u < minU || v < minV || u > maxU || v > maxV) continue;
                 }
 
-                Block* block = ensureBlock(bx, by, bz);
-                activeBlocks_.push_back(blockKey(bx, by, bz));
-                if (block == nullptr) continue;
+                // Allocation is lazy: a block is only created once one of its
+                // voxels actually receives a measurement. Blocks clipped by the
+                // frustum edge used to be allocated with zero fused voxels,
+                // which at gridDim 320 meant ~190 MB of empty tiles on the very
+                // first frame (and an OOM kill on 4 GB devices).
+                Block* block = nullptr;
+                bool registered = false;
 
                 for (int lz = 0; lz < kBlockSize; ++lz) {
                     for (int ly = 0; ly < kBlockSize; ++ly) {
@@ -208,6 +219,15 @@ bool TsdfVolume::integrate(const DepthFrame& frame, const ColorFrame* color) {
                             // fusing them would erode the observed geometry from
                             // other viewpoints (classic "carve bleeding").
                             if (sdf < -truncation_ || sdf > truncation_) continue;
+
+                            if (block == nullptr) {
+                                if (!registered) {
+                                    activeBlocks_.push_back(blockKey(bx, by, bz));
+                                    registered = true;
+                                }
+                                block = ensureBlock(bx, by, bz);
+                                if (block == nullptr) break;
+                            }
 
                             Voxel& voxel = block->voxels[(lz * kBlockSize + ly) * kBlockSize + lx];
                             const float clamped = std::min(sdf, truncation_);
@@ -320,18 +340,23 @@ bool TsdfVolume::sampleSdf(const Vec3& world, float& sdfOut) const {
     const Vec3 f = local - Vec3(static_cast<float>(vx), static_cast<float>(vy),
                                 static_cast<float>(vz));
 
-    const Voxel* c000 = voxelAt(vx, vy, vz);
-    const Voxel* c100 = voxelAt(vx + 1, vy, vz);
-    const Voxel* c010 = voxelAt(vx, vy + 1, vz);
-    const Voxel* c110 = voxelAt(vx + 1, vy + 1, vz);
-    const Voxel* c001 = voxelAt(vx, vy, vz + 1);
-    const Voxel* c101 = voxelAt(vx + 1, vy, vz + 1);
-    const Voxel* c011 = voxelAt(vx, vy + 1, vz + 1);
-    const Voxel* c111 = voxelAt(vx + 1, vy + 1, vz + 1);
-    if (c000 == nullptr || c100 == nullptr || c010 == nullptr || c110 == nullptr ||
-        c001 == nullptr || c101 == nullptr || c011 == nullptr || c111 == nullptr) {
-        return false;
-    }
+    // Blocks are allocated lazily, so a sample can straddle an unallocated
+    // block. Treat "no block" as pristine free space (sdf = +1, weight 0,
+    // voxelWeight() reports 0) instead of failing the lookup: an untouched
+    // voxel is exactly what a freshly constructed Voxel holds.
+    const Voxel freeVoxel{};
+    const auto sample = [&](int x, int y, int z) -> const Voxel* {
+        const Voxel* v = voxelAt(x, y, z);
+        return v != nullptr ? v : &freeVoxel;
+    };
+    const Voxel* c000 = sample(vx, vy, vz);
+    const Voxel* c100 = sample(vx + 1, vy, vz);
+    const Voxel* c010 = sample(vx, vy + 1, vz);
+    const Voxel* c110 = sample(vx + 1, vy + 1, vz);
+    const Voxel* c001 = sample(vx, vy, vz + 1);
+    const Voxel* c101 = sample(vx + 1, vy, vz + 1);
+    const Voxel* c011 = sample(vx, vy + 1, vz + 1);
+    const Voxel* c111 = sample(vx + 1, vy + 1, vz + 1);
     const auto tri = [&f](float a, float b, float c, float d) {
         const float c00 = a * (1.f - f.x) + b * f.x;
         const float c10 = c * (1.f - f.x) + d * f.x;

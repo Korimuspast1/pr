@@ -1,11 +1,14 @@
 package com.scanner.app.ui.scan
 
 import android.app.Application
+import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.scanner.app.ar.ArSessionManager
+import com.scanner.app.core.ArCoreController
 import com.scanner.app.ar.FrameDiagnostics
 import com.scanner.app.ar.ScanController
 import com.scanner.app.data.ScanEntity
@@ -19,6 +22,7 @@ import com.scanner.app.domain.RadarCloud
 import com.scanner.app.domain.ScanEnvironmentUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -73,11 +77,13 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val arManager: ArSessionManager by lazy {
-        ArSessionManager(getApplication()) { gyro, accel, timestampNs ->
-            viewModelScope.launch {
-                scanUseCase.pushImu(timestampNs / 1e9, gyro, accel)
-            }
+    /**
+     * The IMU callback that gets handed to the shared [ArCoreController] the
+     * first time a session is created.
+     */
+    private val imuSink: (FloatArray, FloatArray, Long) -> Unit = { gyro, accel, timestampNs ->
+        viewModelScope.launch {
+            scanUseCase.pushImu(timestampNs / 1e9, gyro, accel)
         }
     }
 
@@ -86,8 +92,8 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     private var colorTick = 0
     private var finalizeJob: Job? = null
 
-    val session: Session? get() = arManager.currentSession
-    val isTrackingSupported: Boolean get() = arManager.capabilities?.depthSupported ?: true
+    val session: Session? get() = ArCoreController.currentSession
+    val isTrackingSupported: Boolean get() = ArCoreController.capabilities?.depthSupported ?: true
 
     /**
      * Creates the ARCore session (once) and installs the frame pipeline.
@@ -97,25 +103,47 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
         if (scanController == null) {
             scanController = ScanController(scope = scope, onFrameReady = {})
         }
-        if (arManager.currentSession != null || _ui.value.phase != Phase.IDLE) return
+        if (ArCoreController.isReady || _ui.value.phase == Phase.ERROR) return
+
+        ArCoreController.refreshAvailability(activity)
+        if (ArCoreController.availability == ArCoreController.Availability.NEEDS_INSTALL) {
+            // Triggers the Play Store flow; the activity is recreated on return.
+            ArCoreController.requestInstall(activity)
+        }
+        if (ArCoreController.availability == ArCoreController.Availability.UNSUPPORTED_DEVICE) {
+            _ui.value = _ui.value.copy(
+                phase = Phase.ERROR,
+                error = "This device is not on the ARCore supported list",
+            )
+            return
+        }
+
         try {
-            arManager.createSession(activity)
-            arManager.onResume()
+            ArCoreController.createSession(activity, imuSink)
+            ArCoreController.onResume()
             _ui.value = _ui.value.copy(
                 phase = Phase.READY,
-                depthSupported = arManager.capabilities?.depthSupported ?: true,
+                depthSupported = ArCoreController.capabilities?.depthSupported ?: false,
+                error = null,
             )
         } catch (e: Exception) {
             _ui.value = _ui.value.copy(
                 phase = Phase.ERROR,
-                error = ArSessionManager.describeError(e),
+                error = ArCoreController.describe(e),
             )
         }
     }
 
-    fun onResume() = arManager.onResume()
+    /** Clears a fatal error so [ensureSession] is allowed to try again. */
+    fun resetError() {
+        if (_ui.value.phase == Phase.ERROR) {
+            _ui.value = _ui.value.copy(phase = Phase.IDLE, error = null)
+        }
+    }
 
-    fun onPause() = arManager.onPause()
+    fun onResume() = ArCoreController.onResume()
+
+    fun onPause() = ArCoreController.onPause()
 
     /**
      * Called from the GL thread with the freshly updated ARCore frame.
@@ -147,6 +175,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
                     hint = report.hint,
                     elapsedSeconds = hud.elapsedSeconds,
                 )
+            } catch (e: Exception) {
+                // A single bad frame must not tear down the scanner.
+                Log.w("ScanViewModel", "frame upload failed", e)
             } finally {
                 frameBusy = false
             }
@@ -155,31 +186,52 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startScan(quality: SettingsDataStore.QualityPreset) {
         val controller = scanController ?: return
-        if (_ui.value.phase == Phase.SCANNING) return
-        viewModelScope.launch {
-            val scan = scanUseCase.begin(quality)
-            val session = arManager.currentSession
-            // ARCore exposes the camera pose on the Frame, not on the Session.
-            val pose = if (session != null) {
-                val frame = session.update()
-                FloatArray(16).also { frame.camera.pose.toMatrix(it, 0) }
-            } else {
-                identityPose()
-            }
-            scanUseCase.start(pose, arManager.timestampSeconds())
-            controller.startScanning(
-                intervalMs = 2000,
-                useCase = scanUseCase,
-                onPreviewMesh = { mesh -> _ui.value = _ui.value.copy(previewMesh = mesh) },
-                onRadar = { cloud -> _ui.value = _ui.value.copy(radar = cloud) },
-            )
+        if (_ui.value.phase == Phase.SCANNING || _ui.value.phase == Phase.FINALIZING) return
+
+        // A session is mandatory: without it there is no pose and no depth, and
+        // touching Session.update() from a null-session state used to crash the
+        // process from an uncaught exception in viewModelScope.
+        val session = ArCoreController.currentSession
+        if (session == null) {
             _ui.value = _ui.value.copy(
-                phase = Phase.SCANNING,
-                scan = scan,
-                quality = quality,
-                hint = null,
-                error = null,
+                phase = Phase.ERROR,
+                error = ArCoreController.lastError ?: "ARCore session is not ready",
             )
+            return
+        }
+
+        viewModelScope.launch {
+            try {
+                val scan = scanUseCase.begin(quality)
+                // ARCore exposes the camera pose on the Frame, not on the Session.
+                val pose = try {
+                    val frame = session.update()
+                    FloatArray(16).also { frame.camera.pose.toMatrix(it, 0) }
+                } catch (e: Exception) {
+                    identityPose()
+                }
+                scanUseCase.start(pose, SystemClock.elapsedRealtimeNanos() / 1e9)
+                controller.startScanning(
+                    intervalMs = 2000,
+                    useCase = scanUseCase,
+                    onPreviewMesh = { mesh -> _ui.value = _ui.value.copy(previewMesh = mesh) },
+                    onRadar = { cloud -> _ui.value = _ui.value.copy(radar = cloud) },
+                )
+                _ui.value = _ui.value.copy(
+                    phase = Phase.SCANNING,
+                    scan = scan,
+                    quality = quality,
+                    hint = null,
+                    error = null,
+                )
+            } catch (e: Exception) {
+                // Never let a start failure escape as a process crash.
+                scanUseCase.cancelAndRelease()
+                _ui.value = _ui.value.copy(
+                    phase = Phase.ERROR,
+                    error = e.message ?: "Could not start the scan",
+                )
+            }
         }
     }
 
@@ -254,7 +306,9 @@ class ScanViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         finalizeJob?.cancel()
-        viewModelScope.launch { scanUseCase.cancelAndRelease() }
-        arManager.onDestroy()
+        scanController?.stopScanning()
+        // The session is shared, so it is released by the activity that owns the
+        // AR lifetime (MainActivity.onDestroy), not by this ViewModel.
+        runBlocking { runCatching { scanUseCase.cancelAndRelease() } }
     }
 }

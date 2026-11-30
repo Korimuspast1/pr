@@ -60,6 +60,11 @@ struct TsdfConfig {
     float maxDepth = 4.5f;
     bool bilateralFilter = true;
     bool integrateColor = true;
+
+    // Hard ceiling on allocated blocks (~3 KB each). 16384 blocks ≈ 48 MB;
+    // beyond this a frame is dropped instead of growing until the OOM killer
+    // takes the process. Scans are bounded to a room, not a city block.
+    size_t maxBlocks = 16384;
 };
 
 struct TsdfStats {
@@ -71,6 +76,7 @@ struct TsdfStats {
     bool hasData = false;
     float voxelSize = 0.f;
     uint32_t framesIntegrated = 0;
+    uint32_t droppedBlocks = 0;   // frames that hit the maxBlocks ceiling
 };
 
 class TsdfVolume {

@@ -11,7 +11,13 @@ class ArCoreApk {
         SUPPORTED_INSTALLED,
     }
 
+    enum class InstallStatus { INSTALLED, INSTALL_REQUESTED }
+
     fun checkAvailability(context: android.content.Context): Availability = Availability.SUPPORTED_INSTALLED
+
+    /** `userRequestedInstall` is false when ARCore is already present. */
+    fun requestInstall(activity: android.app.Activity, userRequestedInstall: Boolean): InstallStatus =
+        InstallStatus.INSTALLED
 
     companion object { @JvmStatic fun getInstance(): ArCoreApk = ArCoreApk() }
 }

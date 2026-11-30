@@ -42,3 +42,5 @@ fun CoroutineScope.launch(context: CoroutineContext, block: suspend CoroutineSco
 suspend fun <T> withContext(context: CoroutineContext, block: suspend CoroutineScope.() -> T): T = block(ScopeImpl)
 fun coroutineScope(block: suspend CoroutineScope.() -> Unit) {}
 val CoroutineScope.isActive: Boolean get() = true
+
+fun <T> runBlocking(block: suspend CoroutineScope.() -> T): T = throw UnsupportedOperationException()
