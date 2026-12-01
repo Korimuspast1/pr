@@ -23,7 +23,20 @@ from telebot import types
 import db
 import gamedata as G
 
+# песочница: включается ТОЛЬКО переменной окружения BANDIT_SANDBOX=1
+SANDBOX = os.environ.get("BANDIT_SANDBOX", "") == "1"
+if SANDBOX:
+    from tgsandbox import use_sandbox
+    use_sandbox(int(os.environ.get("BANDIT_SANDBOX_PORT", "8081")))
+
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# «пропустить дальше» для telebot (разные версии кладут класс в разные модули)
+try:
+    from telebot.handler_backends import ContinueHandling as _CONTINUE_HANDLING
+except ImportError:  # pragma: no cover — очень старые версии
+    class _CONTINUE_HANDLING:  # type: ignore[no-redef]
+        pass
 
 
 def load_token() -> str:
@@ -45,6 +58,9 @@ def load_token() -> str:
 
 TOKEN = load_token()
 bot = telebot.TeleBot(TOKEN, parse_mode="HTML")
+
+# сколько звёзд стоит премиум (Telegram Stars, валюта XTR)
+STARS_PREMIUM = int(os.environ.get("BANDIT_STARS_PREMIUM", "50"))
 
 # временные состояния ожидания ввода (трейд, ник): user_id -> dict
 STATE = {}
@@ -366,6 +382,8 @@ def kb_premium():
                                       callback_data="premium:buy:money"))
     kb.add(types.InlineKeyboardButton(f"💎 купить за {G.PREMIUM_PRICE_BANDI} банди (30 дней)",
                                       callback_data="premium:buy:bandi"))
+    kb.add(types.InlineKeyboardButton(f"⭐ купить за {STARS_PREMIUM} звёзд (30 дней)",
+                                      callback_data="premium:buy:stars"))
     kb.add(types.InlineKeyboardButton("⬅️ назад", callback_data="menu:main"))
     return kb
 
@@ -1293,6 +1311,11 @@ def on_text(m):
         return
     p = player_from(m)
 
+    # сервисные сообщения об оплате обрабатывают отдельные хендлеры ниже;
+    # возвращаем ContinueHandling, чтобы telebot не остановился на этом хендлере
+    if getattr(m, "successful_payment", None) or getattr(m, "refunded_payment", None):
+        return _CONTINUE_HANDLING()
+
     # админка (только для избранных id)
     if is_admin(m.from_user.id):
         if handle_admin(m, text):
@@ -1459,7 +1482,7 @@ def on_text(m):
     if cmd in ("реферал", "рефка", "реф", "ref"):
         reply(scam_card(p))
         return
-    if cmd == "премиум":
+    if cmd.lstrip("/") == "премиум":
         prem_txt = (
             "👑 <b>премиум</b>\n\n"
             "что даёт:\n"
@@ -1762,6 +1785,19 @@ def on_callback(c):
             send("👑 премиум активирован на 30 дней! наслаждайся: скам ×3, бизнес +25%, бонус ×2, самолёт shamal")
         else:
             send(f"не хватает денег. нужно {money(G.PREMIUM_PRICE_MONEY)}")
+    elif data == "premium:buy:stars":
+        try:
+            bot.send_invoice(
+                m.chat.id,
+                title=f"премиум «бот бандит» на {G.PREMIUM_DAYS} дней",
+                description="скам ×3, бизнес +25%, бонус ×2, самолёт shamal, значок 👑",
+                invoice_payload=f"premium:{m.chat.id}:{G.PREMIUM_DAYS}",
+                provider_token="",          # пусто = оплата звёздами (XTR)
+                currency="XTR",
+                prices=[types.LabeledPrice("премиум", STARS_PREMIUM)],
+            )
+        except Exception as e:
+            send(f"не получилось выставить счёт: {e}")
     elif data == "premium:buy:bandi":
         if db.spend_bandi(p["user_id"], G.PREMIUM_PRICE_BANDI):
             db.buy_premium(p["user_id"], G.PREMIUM_DAYS)
@@ -1784,6 +1820,62 @@ def on_callback(c):
         send("неизвестная кнопка 🤔")
 
 
+@bot.pre_checkout_query_handler(func=lambda q: True)
+def on_pre_checkout(q):
+    """Телеграм спрашивает разрешение на списание — отвечаем за <10 секунд."""
+    payload = q.invoice_payload or ""
+    ok = payload.startswith("premium:") and q.currency == "XTR"
+    if ok:
+        try:
+            _, uid, days = payload.split(":")
+            ok = int(days) == G.PREMIUM_DAYS and q.total_amount == STARS_PREMIUM
+        except (ValueError, TypeError):
+            ok = False
+    bot.answer_pre_checkout_query(
+        q.id, ok=ok,
+        error_message=None if ok else "заказ устарел — выставь счёт заново")
+
+
+@bot.message_handler(content_types=["successful_payment"],
+                     func=lambda m: bool(getattr(m, "successful_payment", None)))
+def on_successful_payment(m):
+    """Оплата прошла — выдаём товар. Идемпотентно по charge_id."""
+    pay = m.successful_payment
+    if not pay or not (pay.invoice_payload or "").startswith("premium:"):
+        return
+    try:
+        _, uid, days = pay.invoice_payload.split(":")
+        uid, days = int(uid), int(days)
+    except (ValueError, TypeError):
+        return
+    if db.has_payment(pay.telegram_payment_charge_id):
+        return  # повторная доставка того же апдейта
+    db.record_payment(pay.telegram_payment_charge_id, uid, pay.total_amount,
+                      pay.invoice_payload, "paid")
+    db.buy_premium(uid, days)
+    bot.send_message(uid, f"👑 премиум активирован на {days} дней! спасибо за покупку\n"
+                          f"оплачено: {pay.total_amount} ⭐")
+
+
+# telebot не помечает refund как отдельный content_type, поэтому ловим по полю
+@bot.message_handler(content_types=["text", "refunded_payment"],
+                     func=lambda m: bool(getattr(m, "refunded_payment", None)))
+def on_refunded_payment(m):
+    """Возврат: звёзды ушли обратно — снимаем премиум, если ещё не истёк."""
+    rp = m.refunded_payment
+    charge = rp.telegram_payment_charge_id
+    row = db.get_payment(charge)
+    if row is None:
+        return
+    if row and row["status"] == "refunded":
+        return
+    db.set_payment_status(charge, "refunded")
+    if row:
+        db.revoke_premium(row["user_id"], int(rp.total_amount))
+        bot.send_message(row["user_id"],
+                         "↩️ оплата возвращена, премиум снят. спасибо, что был с нами")
+
+
 def main():
     try:
         me = bot.get_me()
@@ -1802,10 +1894,6 @@ def main():
     db.connect()
     bot.infinity_polling(skip_pending=True, timeout=60, long_polling_timeout=60,
                          interval=1, restart_on_change=False)
-
-
-if __name__ == "__main__":
-    main()
 
 
 # =====================================================================
@@ -2580,3 +2668,7 @@ def adm_wizard(c):
         return
 
     send("неизвестная кнопка", kb_admin())
+
+
+if __name__ == "__main__":
+    main()

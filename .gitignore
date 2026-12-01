@@ -33,3 +33,7 @@ __out__/
 release.jks
 *.jks
 *.keystore
+
+# локальные окружения для тестов
+.venv/
+venv/

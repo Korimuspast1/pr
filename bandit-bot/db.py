@@ -78,6 +78,15 @@ CREATE TABLE IF NOT EXISTS refs (
     referrer_id INTEGER NOT NULL,
     created_at  INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS payments (
+    charge_id     TEXT PRIMARY KEY,
+    user_id       INTEGER NOT NULL,
+    amount        INTEGER NOT NULL,
+    currency      TEXT    NOT NULL DEFAULT 'XTR',
+    payload       TEXT    NOT NULL DEFAULT '',
+    status        TEXT    NOT NULL DEFAULT 'paid',
+    created_at    INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS duels (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     a_id       INTEGER NOT NULL,
@@ -169,6 +178,37 @@ def buy_premium(user_id: int, days: int):
     base = max(p["premium_until"], now())
     execute("UPDATE players SET premium_until = ? WHERE user_id = ?",
             (base + days * 86400, user_id))
+
+
+def has_payment(charge_id: str) -> bool:
+    """Проверка идемпотентности: этот charge уже обработан?"""
+    return fetchone("SELECT 1 FROM payments WHERE charge_id = ?", (charge_id,)) is not None
+
+
+def record_payment(charge_id: str, user_id: int, amount: int,
+                   payload: str = "", status: str = "paid") -> None:
+    execute("INSERT OR IGNORE INTO payments "
+            "(charge_id, user_id, amount, payload, status, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (charge_id, user_id, amount, payload, status, now()))
+
+
+def get_payment(charge_id: str):
+    return fetchone("SELECT * FROM payments WHERE charge_id = ?", (charge_id,))
+
+
+def set_payment_status(charge_id: str, status: str) -> None:
+    execute("UPDATE payments SET status = ? WHERE charge_id = ?", (status, charge_id))
+
+
+def revoke_premium(user_id: int, days: int) -> None:
+    """Возврат оплаты: снимаем выданные дни, но не уводим в минус."""
+    p = get_player(user_id)
+    if p is None:
+        return
+    until = p["premium_until"] - days * 86400
+    execute("UPDATE players SET premium_until = ? WHERE user_id = ?",
+            (max(0, until), user_id))
 
 
 def spend_money(user_id: int, amount: int) -> bool:

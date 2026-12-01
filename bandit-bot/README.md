@@ -125,14 +125,36 @@ python -c "import telebot, sqlite3; print('ок')"
 ```
 А дальше — просто пиши боту в телеграме. Помощь всегда под рукой: `команды`.
 
+## песочница: премиум за звёзды без денег 🧪
+
+В тест-среде Telegram звёзды больше не пополнить, а тестовая карта 4242 в проде
+не работает. Поэтому в репозитории есть локальная песочница `tgsandbox/`:
+эмулятор Telegram Bot API с **бесплатными виртуальными звёздами**.
+
+```bash
+cd bandit-bot
+python -m tgsandbox.play --bot bot.py
+```
+
+Дальше в консоли: `/start` → `:btn premium:buy:stars` → `:pay` → `:stars` → `:refund`.
+Подробности и список команд — в [tgsandbox/README.md](tgsandbox/README.md).
+
+Проверки:
+
+```bash
+python tests/sandbox_payments.py       # сам эмулятор: оплата, возврат, отказы
+python tests/sandbox_bandit_stars.py   # E2E: покупка премиума за звёзды
+```
+
 ## структура
 
 ```
 bandit-bot/
 ├── bot.py          # весь бот: обработчики, меню, колбэки, админка, запуск
-├── db.py           # sqlite3: игроки, инвентарь, банды, трейды, рефералы
+├── db.py           # sqlite3: игроки, инвентарь, банды, трейды, рефералы, платежи
 ├── gamedata.py     # баланс: машины, бизнесы, дома, шмот, промокоды, рулетка
-├── tests/          # smoke.py + smoke_admin.py — прогон цикла без сети
+├── tgsandbox/      # локальная песочница Telegram + виртуальные звёзды
+├── tests/          # smoke.py, smoke_admin.py, sandbox_payments.py, sandbox_bandit_stars.py
 ├── requirements.txt
 ├── start.sh        # кнопка «запустить» для термукса
 ├── .gitignore      # token.txt и *.db в git не попадут
