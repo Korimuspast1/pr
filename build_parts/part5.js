@@ -9,10 +9,11 @@ const TOOLS=[
   {id:'food',icon:'🍎',label:'Food'},
   {id:'hazard',icon:'☠️',label:'Threats'},
   {id:'beacon',icon:'📍',label:'Orders'},
+  {id:'cmd',icon:'✨',label:'Magic'},
   {id:'sky',icon:'🌦️',label:'Sky'},
   {id:'inspect',icon:'🔎',label:'Inspect'}];
 let tool='dig',panelOpen=false,currentPanel=null;
-let subAnt='worker',subFood='berry',subHaz='spider',subBeacon='dig',subFill=T.DIRT,subBrush=1;
+let subAnt='worker',subFood='berry',subHaz='spider',subBeacon='dig',subCmd='dighere',subFill=T.DIRT,subBrush=1;
 
 /* ---------- toast ---------- */
 let toastT=null;
@@ -36,6 +37,7 @@ function buildToolbar(){
   }
 }
 function setTool(id){
+  unlockAudio();playSfx('click',0.55);
   tool=id;
   document.querySelectorAll('.tbtn').forEach(b=>b.classList.toggle('active',b.id==='tb_'+id));
   if(panelOpen&&currentPanel===id)closePanel();
@@ -46,7 +48,7 @@ function mkChip(label,active,fn,cls){
   const c=document.createElement('button');
   c.className='chip'+(active?' active'+(cls?' '+cls:''):'');
   c.textContent=label;
-  if(fn)c.addEventListener('click',fn);
+  if(fn)c.addEventListener('click',()=>{unlockAudio();playSfx('click',0.5);fn()});
   $('panelChips').appendChild(c);
   return c;
 }
@@ -90,6 +92,21 @@ function openPanel(id){
     mkChip('⚔ Attack Here',subBeacon==='attack',()=>{subBeacon='attack';refresh()},'warn');
     sep();
     mkChip('🧹 Clear All Orders',false,()=>{beacons=[];lightDirty=true;toast('Orders cleared.')});
+  }else if(id==='cmd'){
+    mkChip('⛏ Dig Here',subCmd==='dighere',()=>{subCmd='dighere';refresh()});
+    mkChip('🕳 Shaft',subCmd==='shaft',()=>{subCmd='shaft';refresh()});
+    mkChip('🏛 Chamber',subCmd==='room',()=>{subCmd='room';refresh()});
+    mkChip('🪜 Stairs',subCmd==='stairs',()=>{subCmd='stairs';refresh()});
+    sep();
+    mkChip('🌳 Plant Tree',subCmd==='tree',()=>{subCmd='tree';refresh()});
+    mkChip('🌸 Bloom',subCmd==='bloom',()=>{subCmd='bloom';refresh()});
+    mkChip('🍎 Food Drop',subCmd==='fooddrop',()=>{subCmd='fooddrop';refresh()});
+    sep();
+    mkChip('💥 Quake',subCmd==='quake',()=>{subCmd='quake';refresh()},'warn');
+    mkChip('⚡ Lightning',subCmd==='lightning',()=>{subCmd='lightning';refresh()},'warn');
+    mkChip('👑 Found Colony',subCmd==='colony',()=>{subCmd='colony';refresh()},'gold');
+    sep();
+    mkChip('Tap anywhere — the command obeys.',false,null);
   }else if(id==='sky'){
     mkChip('☀️ Sunny',weather.target<0.05,()=>{setWeather('clear');refresh()},'gold');
     mkChip('🌧 Rain',weather.target>=0.05&&weather.target<0.85,()=>{setWeather('rain');refresh()});
@@ -105,8 +122,8 @@ function openPanel(id){
     mkChip('2×',speed===2,()=>{setSpeed(2);refresh()});
     mkChip('5×',speed===5,()=>{setSpeed(5);refresh()});
     sep();
-    mkChip('♻️ Regenerate World',false,()=>{genWorld();toast('🌍 A brand new world is born!');refresh()});
-    mkChip('🧹 Clear World',false,()=>{clearWorld();refresh()},'warn');
+    mkChip('♻️ Regenerate World',false,()=>{genWorld();playSfx('big',0.9);toast('🌍 A brand new world is born!');refresh()});
+    mkChip('🧹 Clear World',false,()=>{clearWorld();playSfx('death',0.7,0.8);refresh()},'warn');
   }else if(id==='inspect'){
     mkChip('🔎 Tap any ant, spider or rival to read its mind.',false,null);
     mkChip('Deselect',false,()=>{selected=null;trackSel=false;updateInspectCard()});
@@ -114,6 +131,9 @@ function openPanel(id){
   $('panel').classList.add('open');
 }
 function setWeather(kind){
+  unlockAudio();
+  if(kind==='rain')playSfx('rain',0.7);
+  if(kind==='storm'){playSfx('rain',0.9);playSfx('thunder',0.8,0.9)}
   if(kind==='clear'){weather.state='clear';weather.target=0;weather.timer=140+Math.random()*160}
   else if(kind==='rain'){weather.state='rain';weather.target=0.55+Math.random()*0.2;weather.timer=90+Math.random()*90}
   else{weather.state='rain';weather.target=1;weather.timer=70+Math.random()*70}
@@ -163,6 +183,9 @@ function applyTap(wx,wy){
     else poisonAt(wx,wy);
   }else if(tool==='beacon'){
     placeBeacon(clamp(wx,1,TW-2),clamp(wy,-20,TH-2),subBeacon);
+  }else if(tool==='cmd'){
+    unlockAudio();
+    runCmd(subCmd,wx,wy);
   }else if(tool==='inspect'){
     let best=null,bd=3.2;
     for(const a of ants){const d=dist2(wx,wy,a.x,a.y);if(d<bd){bd=d;best=a}}
@@ -183,6 +206,7 @@ function evPos(e){
 function bindInput(){
   cv.addEventListener('pointerdown',e=>{
     e.preventDefault();
+    unlockAudio();hideNativeChrome();
     try{cv.setPointerCapture(e.pointerId)}catch(_){}
     const p=evPos(e);ptrs.set(e.pointerId,p);
     if(ptrs.size===1){
@@ -254,6 +278,7 @@ function bindInput(){
     else if(k==='+'||k==='=')zoomAt(vw/2,vh/2,1.15);
     else if(k==='-'||k==='_')zoomAt(vw/2,vh/2,1/1.15);
     else if(k>='1'&&k<='9'){const t=TOOLS[+k-1];if(t)setTool(t.id)}
+    else if(k==='0'){const t=TOOLS[9];if(t)setTool(t.id)}
     else return;
     clampCam();
   });
@@ -283,7 +308,30 @@ function updateInspectCard(){
   $('insInfo').innerHTML=info;
   $('insTrack').classList.toggle('active',trackSel);
 }
+function hideNativeChrome(){
+  try{
+    const P=window.Capacitor&&window.Capacitor.Plugins;
+    if(!P)return;
+    if(P.SplashScreen&&P.SplashScreen.hide)P.SplashScreen.hide();
+    if(P.StatusBar&&P.StatusBar.hide)P.StatusBar.hide();
+  }catch(e){}
+}
 function bindUI(){
+  $('btnSound').addEventListener('click',()=>{
+    sfxOn=!sfxOn;
+    $('btnSound').textContent=sfxOn?'🔊':'🔇';
+    try{localStorage.setItem('fs_sound',sfxOn?'1':'0')}catch(_){}
+    if(sfxOn){unlockAudio();playSfx('click',0.7)}
+  });
+  $('btnFull').addEventListener('click',()=>{
+    unlockAudio();playSfx('click',0.6);
+    try{
+      if(!document.fullscreenElement){
+        const r=document.documentElement.requestFullscreen;
+        if(r)r.call(document.documentElement);
+      }else if(document.exitFullscreen)document.exitFullscreen();
+    }catch(e){}
+  });
   $('btnZoomIn').addEventListener('click',()=>zoomAt(vw/2,vh/2,1.25));
   $('btnZoomOut').addEventListener('click',()=>zoomAt(vw/2,vh/2,1/1.25));
   $('btnHelp').addEventListener('click',()=>{
@@ -328,6 +376,9 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- boot ---------- */
 function init(){
+  bakeAntSprites();
+  try{if(localStorage.getItem('fs_sound')==='0'){sfxOn=false;$('btnSound').textContent='🔇'}}catch(_){}
+  hideNativeChrome();
   resize();
   window.addEventListener('resize',resize);
   window.addEventListener('orientationchange',()=>setTimeout(resize,160));
@@ -362,6 +413,7 @@ window.__FS={
   beacon:(t,x,y)=>placeBeacon(x,y,t),
   setSpeed:s=>setSpeed(s),
   setWeather:k=>setWeather(k),
+  cmd:(name,x,y)=>runCmd(name,x,y),
   regen:()=>genWorld(),
   clear:()=>clearWorld(),
   ants:()=>ants,
@@ -375,5 +427,6 @@ window.__FS={
     if(['berry','sugar','beetle','leaf','gem'].includes(sub))subFood=sub;
     if(['spider','rival','flood','poison'].includes(sub))subHaz=sub;
     if(['dig','gather','attack'].includes(sub))subBeacon=sub;
+    if(['dighere','shaft','room','stairs','tree','bloom','fooddrop','quake','lightning','colony'].includes(sub))subCmd=sub;
     applyTap(cam.x,cam.y)}
 };

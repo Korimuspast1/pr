@@ -61,14 +61,14 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c0a07;overscroll-b
 #panelChips input[type=range]{width:110px;accent-color:#e8a33c;height:28px}
 #panelChips .sep{width:1px;height:24px;background:rgba(255,255,255,.15);margin:0 2px}
 #toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;
-  grid-template-columns:repeat(9,1fr);gap:3px;
+  grid-template-columns:repeat(10,1fr);gap:2px;
   padding:5px 5px calc(5px + env(safe-area-inset-bottom));
   background:linear-gradient(rgba(24,19,13,.88),rgba(12,10,7,.97));
   border-top:1px solid rgba(255,255,255,.1)}
 .tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
-  min-height:52px;border-radius:9px;background:rgba(255,255,255,.05);
-  border:1px solid transparent;color:#c9bda2;font-size:17px;cursor:pointer;padding:2px 0}
-.tbtn span{font-size:8.5px;letter-spacing:.2px;opacity:.85}
+  min-height:50px;border-radius:9px;background:rgba(255,255,255,.05);
+  border:1px solid transparent;color:#c9bda2;font-size:15px;cursor:pointer;padding:2px 0}
+.tbtn span{font-size:7.5px;letter-spacing:.2px;opacity:.85}
 .tbtn.active{background:rgba(255,190,80,.2);border-color:rgba(255,190,80,.65);color:#ffd98a}
 .tbtn:active{transform:scale(.95)}
 #help{position:fixed;inset:0;z-index:60;background:rgba(6,5,3,.86);display:flex;
@@ -98,6 +98,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c0a07;overscroll-b
 </div>
 
 <div id="hudTR" class="hud">
+  <button class="iconbtn" id="btnSound" aria-label="sound">🔊</button>
+  <button class="iconbtn" id="btnFull" aria-label="fullscreen">⛶</button>
   <button class="iconbtn" id="btnZoomOut" aria-label="zoom out">−</button>
   <button class="iconbtn" id="btnZoomIn" aria-label="zoom in">+</button>
   <button class="iconbtn" id="btnHelp" aria-label="help">?</button>
@@ -139,7 +141,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c0a07;overscroll-b
     <span class="k">🍎 Food</span> — drop berries, sugar, beetles, leaves, gems<br>
     <span class="k">☠ Threats</span> — spiders, rival colony, flood, poison<br>
     <span class="k">📍 Orders</span> — pheromone beacons: dig / gather / attack here<br>
+    <span class="k">✨ Magic</span> — god commands: dig here, shaft, chamber, stairs,<br>
+    &nbsp;&nbsp;plant tree, bloom, food drop, quake, lightning, found colony<br>
     <span class="k">🌦 Sky</span> — rain, sun, 1x/2x/5x speed, regenerate world<br>
+    <span class="k">🔊 / ⛶</span> — sound toggle / fullscreen (hides browser & system bars)<br>
     <span class="k">🔎 Inspect</span> — tap any creature to see its mind
     <h2>The colony</h2>
     The queen lays eggs in the nursery. Workers tunnel, haul dirt into mounds,

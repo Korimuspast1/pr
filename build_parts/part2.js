@@ -103,6 +103,7 @@ function breakTile(x,y,by){ // by = ant or null (player)
   if(t===T.AIR||t===T.BEDROCK)return;
   tiles[i]=T.AIR;markDirty(x,y);skyDirty=true;recolSurface(x);
   addParts(x+.5,y+.5,3,TILECOL[t]||'#6b4a2e',1.6,2.2);
+  playSfx('dig',by?0.5:0.24,0.85+Math.random()*0.35);
   // emergent loot
   if(t===T.ORE){spawnItem(x+.5,y+.5,'gem');
     if(!firstGem){firstGem=true;toast('💎 Amber found deep underground! Haul it to storage.')}}

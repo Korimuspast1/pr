@@ -173,30 +173,56 @@ function killDecor(d){ // poison
 }
 
 /* ---------- entity drawing ---------- */
-function antCols(role){
-  if(role===2)return['#b07a3e','#8a5a28','#ffd75e'];       // queen [body,head,crown]
-  if(role===1)return['#8a4a2a','#5f3320',null];             // soldier
-  if(role===3)return['#a33a2a','#7a2a1e',null];             // rival
-  return['#96653a','#71492a',null];                          // worker
+const ANT_MAPS=[
+ [["................","............a...","...........aa...","..........hhh...","..oooo....hheh..",".oooooo..ohhhh..",".odddooooolhh...","..dd.oo..oo.....",".l...l...l...l..","..l...l...l...l.","................","................"],
+  ["................","............a...","...........aa...","..........hhh...","..oooo....hheh..",".oooooo..ohhhh..",".odddooooolhh...","..dd.oo..oo.....","..l...l...l...l.",".l...l...l...l..","................","................"]],
+ [["................","............a...","...........aa...","..........hhh...","..oooo....hhehm.",".oooooo..ohhhm..",".odddooooolhhm..","..dd.oo..oo.....",".l...l...l...l..","..l...l...l...l.","................","................"],
+  ["................","............a...","...........aa...","..........hhh...","..oooo....hhehm.",".oooooo..ohhhm..",".odddooooolhhm..","..dd.oo..oo.....","..l...l...l...l.",".l...l...l...l..","................","................"]],
+ [["................","...........g.g..","...........gag..","..........Wgg...","..WWoo...Whheh..",".WWoooW..ohhhh..",".odddooooolhh...","..dd.oo..oo.....",".l...l...l...l..","..l...l...l...l.","................","................"],
+  ["................","...........g.g..","...........gag..","..........Wgg...","..WWoo...Whheh..",".WWoooW..ohhhh..",".odddooooolhh...","..dd.oo..oo.....","..l...l...l...l.",".l...l...l...l..","................","................"]],
+ [["................","............a...","...........aa...","..........hhh...","..oooo....hheh..",".oooooo..ohhhh..",".odddooooolhh...","..dd.oo..oo.....",".l...l...l...l..","..l...l...l...l.","................","................"],
+  ["................","............a...","...........aa...","..........hhh...","..oooo....hheh..",".oooooo..ohhhh..",".odddooooolhh...","..dd.oo..oo.....","..l...l...l...l.",".l...l...l...l..","................","................"]],
+];
+const ANT_PAL=[
+ {o:'#9c6238',d:'#6e4322',h:'#7a4a28',e:'#1a120a',l:'#4a3018',a:'#4a3018'},
+ {o:'#7c3f22',d:'#542a14',h:'#5a2c16',e:'#140c06',l:'#3a2410',a:'#3a2410',m:'#d8c0a0'},
+ {o:'#b07a3e',d:'#8a5a28',h:'#8a5a28',e:'#1a120a',l:'#5a3a1c',a:'#5a3a1c',g:'#ffd75e',W:'rgba(207,196,232,0.62)'},
+ {o:'#5a241c',d:'#3a1610',h:'#401a12',e:'#ff5030',l:'#2a100a',a:'#2a100a'},
+];
+const ANT_SPR=[[],[],[],[]];
+function bakeAntSprites(){
+  for(let r=0;r<4;r++){
+    ANT_SPR[r]=[];
+    for(const mp of ANT_MAPS[r]){
+      const sc=document.createElement('canvas');sc.width=16;sc.height=12;
+      const c=sc.getContext('2d');
+      for(let y=0;y<12;y++){const row=mp[y];
+        for(let x=0;x<16;x++){const ch=row[x];if(ch==='.')continue;
+          c.fillStyle=ANT_PAL[r][ch]||'#f0f';c.fillRect(x,y,1,1);}}
+      ANT_SPR[r].push(sc);
+    }
+  }
 }
 function lp(a,ox,oy,w,h,col){ // ant-local pixel (flipped by facing)
   const fx=a.fx>=0?1:-1;
   px(a.x+(fx>0?ox:-ox-w),a.y+oy+(a.bob||0),w,h,col);
 }
 function drawAnt(a){
-  const[bc,hc,cc]=antCols(a.role);
-  const q=a.role===2?1.45:a.role===1?1.12:1;
+  const q=a.role===2?1.5:a.role===1?1.15:1;
   const bob=Math.sin(a.anim*9)*0.035*q;
   a.bob=bob;
-  // legs
-  const ph=Math.sin(a.anim*14)>0?1:-1;
-  lp(a,-0.2*q,0.16*q,0.1,0.14,'#3a2a18');lp(a,0.05*q,0.16*q,0.1,0.14*ph,'#3a2a18');
-  // body: abdomen, thorax, head
-  lp(a,-0.5*q,-0.2*q,0.42*q,0.42*q,bc);
-  lp(a,-0.1*q,-0.16*q,0.26*q,0.34*q,bc);
-  lp(a,0.14*q,-0.22*q,(a.role===1?0.36:0.28)*q,0.36*q,hc);
-  if(cc)lp(a,0.16*q,-0.42*q,0.24*q,0.18*q,cc);            // crown
-  if(a.role===1)lp(a,0.44*q,-0.14*q,0.14*q,0.1*q,'#d8c0a0'); // mandible
+  const spr=ANT_SPR[a.role][(Math.sin(a.anim*14)>0)?1:0];
+  const t=curTS();
+  const ww=1.35*q,wh=ww*0.75;
+  if(spr){
+    const sx=(a.x-cam.x)*t+vw/2,sy=(a.y-cam.y)*t+vh/2+bob*t;
+    ctx.save();
+    ctx.translate(Math.round(sx),Math.round(sy));
+    if(a.fx<0)ctx.scale(-1,1);
+    ctx.drawImage(spr,Math.round(-ww*t/2),Math.round(-wh*t/2),
+      Math.max(3,Math.round(ww*t)),Math.max(3,Math.round(wh*t)));
+    ctx.restore();
+  }
   if(a.carry){const c=FOODCOL[a.carry]||'#fff';lp(a,-0.16,-0.62*q,0.34,0.34,c)}
   if(a.carryDirt)lp(a,-0.16,-0.6,0.32,0.3,'#6b4a2e');
   if(a.hp<a.maxhp){ // hurt flash
@@ -369,6 +395,9 @@ function render(dtR){
   if(day<0.9){ctx.fillStyle=`rgba(8,12,34,${((1-day)*0.28).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
   if(weather.intensity>0.02){ctx.fillStyle=`rgba(40,58,84,${(weather.intensity*0.16).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
   if(weather.flash>0){ctx.fillStyle=`rgba(255,255,255,${(weather.flash*0.4).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
+  if(cam.shake>0){const sh=cam.shake;
+    cv.style.transform='translate('+Math.round((Math.random()-.5)*sh*16)+'px,'+Math.round((Math.random()-.5)*sh*16)+'px)';}
+  else if(cv.style.transform)cv.style.transform='';
 }
 let lightTimer=0;
 function surfaceScreenY(sx){

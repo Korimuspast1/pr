@@ -204,6 +204,19 @@ FS.tool('beacon', 'attack');
 FS.tool('inspect');
 c = FS.counts();
 check('tap-spawned worker exists', c.workers >= 7);
+
+/* magic / god commands */
+const q = FS.rooms.queen, en = FS.rooms.entrance;
+for (const name of ['dighere', 'shaft', 'room', 'stairs', 'bloom', 'fooddrop', 'lightning', 'tree'])
+  FS.cmd(name, q.x + 2, q.y + 4);
+FS.cmd('quake', en.x, q.y + 2);
+FS.tick(240);
+check('god commands executed without crash', true);
+const antsBefore = FS.counts().ants;
+FS.cmd('colony', en.x + 4, 40);
+check('colony command spawns a new colony', FS.counts().ants >= antsBefore + 8);
+FS.tick(600);
+check('sim survives quake + commands', FS.counts().ants > 0);
 check('tap-spawned sugar exists', c.items > 0);
 
 console.log(failures.length ? `\nSMOKE FAILURES (${failures.length}): ` + failures.join(', ') : '\nSMOKE TEST PASSED');

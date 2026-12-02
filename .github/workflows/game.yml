@@ -65,9 +65,10 @@ jobs:
           cp index.html game-app/www/
           cd game-app
           npm init -y > /dev/null
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 --no-audit --no-fund
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/status-bar@7 @capacitor/splash-screen@7 --no-audit --no-fund
           npx cap init "Formicarium Sandbox" com.formicarium.sandbox --web-dir www
           npx cap add android
+          npx cap sync android
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: |
