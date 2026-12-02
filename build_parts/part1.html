@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141008">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Formicarium Sandbox - a god-mode pixel ant colony ecosystem sandbox for mobile.">
+<title>Formicarium Sandbox 🐜</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0c0a07;overscroll-behavior:none;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;z-index:10;pointer-events:none}
+.hidden{display:none!important}
+#hudTL{top:calc(8px + env(safe-area-inset-top));left:8px;background:rgba(14,11,7,.62);
+  border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:6px 10px;color:#e9dcc3;
+  font:12px/1.55 ui-monospace,'Cascadia Mono',Consolas,monospace;backdrop-filter:blur(3px);
+  text-shadow:0 1px 2px rgba(0,0,0,.7);min-width:132px}
+#hudTL b{color:#ffd07a;font-weight:700}
+#hudTL .dim{color:#a99c82;font-size:11px}
+#hudTR{top:calc(8px + env(safe-area-inset-top));right:8px;display:flex;gap:6px;pointer-events:auto}
+.iconbtn{width:38px;height:38px;border-radius:10px;background:rgba(14,11,7,.62);
+  border:1px solid rgba(255,255,255,.15);color:#e9dcc3;font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn:active{background:rgba(255,200,100,.25)}
+#speedChip{top:calc(54px + env(safe-area-inset-top));right:8px;background:rgba(120,60,10,.75);
+  border:1px solid rgba(255,190,90,.5);border-radius:8px;color:#ffd9a0;font:700 12px ui-monospace,monospace;padding:4px 8px}
+#toast{position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:40;max-width:86%;
+  background:rgba(16,12,8,.88);border:1px solid rgba(255,205,110,.45);border-radius:10px;
+  color:#ffe2ae;font-size:13px;padding:9px 14px;text-align:center;pointer-events:none;
+  transition:opacity .3s;text-shadow:0 1px 2px #000}
+#inspect{position:fixed;z-index:30;top:calc(54px + env(safe-area-inset-top));left:8px;width:216px;
+  background:rgba(14,11,7,.9);border:1px solid rgba(255,255,255,.16);border-radius:12px;
+  padding:10px 12px;color:#e9dcc3;font-size:12px;backdrop-filter:blur(4px)}
+#insName{font-weight:700;font-size:14px;color:#ffd07a;margin-bottom:6px}
+.bar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0}
+.barfill{height:100%;border-radius:4px;transition:width .2s}
+.barfill.hp{background:linear-gradient(90deg,#d84a3a,#7ec850)}
+.barfill.hun{background:linear-gradient(90deg,#e8a33c,#8a5a20)}
+#insInfo{margin:6px 0;line-height:1.5;color:#c9bda2;min-height:44px}
+#insInfo b{color:#e9dcc3}
+.row{display:flex;gap:6px;margin-top:6px}
+.chip{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.16);color:#e9dcc3;font-size:12px;min-height:36px;
+  display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.chip:active{background:rgba(255,255,255,.16)}
+.chip.active{background:rgba(126,200,80,.22);border-color:#7ec850;color:#e2ffd0}
+.chip.warn.active{background:rgba(220,90,60,.25);border-color:#e07050;color:#ffd9cc}
+.chip.gold.active{background:rgba(255,190,80,.22);border-color:#ffbe50;color:#ffe6b8}
+#panel{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:25;
+  background:rgba(17,13,9,.94);border-top:1px solid rgba(255,255,255,.12);
+  padding:8px 10px 10px;display:none;flex-direction:column;gap:7px;backdrop-filter:blur(6px)}
+#panel.open{display:flex}
+#panelTitle{color:#a99c82;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
+#panelChips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#panelChips input[type=range]{width:110px;accent-color:#e8a33c;height:28px}
+#panelChips .sep{width:1px;height:24px;background:rgba(255,255,255,.15);margin:0 2px}
+#toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;
+  grid-template-columns:repeat(9,1fr);gap:3px;
+  padding:5px 5px calc(5px + env(safe-area-inset-bottom));
+  background:linear-gradient(rgba(24,19,13,.88),rgba(12,10,7,.97));
+  border-top:1px solid rgba(255,255,255,.1)}
+.tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:52px;border-radius:9px;background:rgba(255,255,255,.05);
+  border:1px solid transparent;color:#c9bda2;font-size:17px;cursor:pointer;padding:2px 0}
+.tbtn span{font-size:8.5px;letter-spacing:.2px;opacity:.85}
+.tbtn.active{background:rgba(255,190,80,.2);border-color:rgba(255,190,80,.65);color:#ffd98a}
+.tbtn:active{transform:scale(.95)}
+#help{position:fixed;inset:0;z-index:60;background:rgba(6,5,3,.86);display:flex;
+  align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+#helpBox{max-width:420px;width:100%;max-height:86%;overflow-y:auto;background:#191309;
+  border:1px solid rgba(255,205,110,.4);border-radius:14px;padding:18px 18px 14px;color:#e9dcc3;
+  font-size:13px;line-height:1.65}
+#helpBox h1{font-size:17px;color:#ffd07a;margin-bottom:8px}
+#helpBox h2{font-size:13px;color:#ffd07a;margin:10px 0 3px}
+#helpBox .k{color:#9fd47f}
+#helpClose{margin-top:14px;width:100%;justify-content:center}
+@media (max-height:430px){
+  #hudTL{font-size:10px;padding:4px 7px;min-width:110px}
+  .tbtn{min-height:44px;font-size:15px}
+  #inspect{width:186px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hudTL" class="hud">
+  <div id="statPop">🐜 <b>0</b></div>
+  <div id="statFood">🍎 <b>0</b></div>
+  <div id="statGem">✦ <b>0</b></div>
+  <div id="statTime" class="dim">☀️ Day 1</div>
+</div>
+
+<div id="hudTR" class="hud">
+  <button class="iconbtn" id="btnZoomOut" aria-label="zoom out">−</button>
+  <button class="iconbtn" id="btnZoomIn" aria-label="zoom in">+</button>
+  <button class="iconbtn" id="btnHelp" aria-label="help">?</button>
+</div>
+
+<div id="speedChip" class="hud hidden">⏩ 1x</div>
+<div id="toast" class="hidden"></div>
+
+<div id="inspect" class="hidden">
+  <div id="insName">Ant</div>
+  <div class="bar"><div id="insHp" class="barfill hp" style="width:100%"></div></div>
+  <div class="bar"><div id="insHun" class="barfill hun" style="width:0%"></div></div>
+  <div id="insInfo"></div>
+  <div class="row">
+    <button id="insTrack" class="chip">🎯 Track</button>
+    <button id="insClose" class="chip">✕ Close</button>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="panelTitle">Tool</div>
+  <div id="panelChips"></div>
+</div>
+
+<div id="toolbar"></div>
+
+<div id="help" class="hidden">
+  <div id="helpBox">
+    <h1>🐜 Formicarium Sandbox</h1>
+    You are the god of a living ant colony. Watch them dig, farm, fight and grow —
+    or reshape their world yourself.
+    <h2>Controls</h2>
+    <span class="k">1 finger</span> — use the selected tool (or drag to pan with ✋ Move)<br>
+    <span class="k">2 fingers</span> — pinch to zoom, drag to pan<br>
+    <span class="k">Wheel / +−</span> — zoom (desktop)
+    <h2>Tools</h2>
+    <span class="k">⛏ Dig / 🧱 Fill</span> — carve or place soil, clay, stone<br>
+    <span class="k">🐜 Ants</span> — spawn workers, soldiers, a queen<br>
+    <span class="k">🍎 Food</span> — drop berries, sugar, beetles, leaves, gems<br>
+    <span class="k">☠ Threats</span> — spiders, rival colony, flood, poison<br>
+    <span class="k">📍 Orders</span> — pheromone beacons: dig / gather / attack here<br>
+    <span class="k">🌦 Sky</span> — rain, sun, 1x/2x/5x speed, regenerate world<br>
+    <span class="k">🔎 Inspect</span> — tap any creature to see its mind
+    <h2>The colony</h2>
+    The queen lays eggs in the nursery. Workers tunnel, haul dirt into mounds,
+    store food and feed the brood. Soldiers guard the nest and answer alarm
+    pheromones. Rain wets the soil, seeds sprout, spiders hunt, rivals raid.
+    <button id="helpClose" class="chip active">Got it! Let the games begin 🐜</button>
+  </div>
+</div>
+
+<script>

@@ -1,0 +1,2243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#141008">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Formicarium Sandbox - a god-mode pixel ant colony ecosystem sandbox for mobile.">
+<title>Formicarium Sandbox 🐜</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#0c0a07;overscroll-behavior:none;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;z-index:10;pointer-events:none}
+.hidden{display:none!important}
+#hudTL{top:calc(8px + env(safe-area-inset-top));left:8px;background:rgba(14,11,7,.62);
+  border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:6px 10px;color:#e9dcc3;
+  font:12px/1.55 ui-monospace,'Cascadia Mono',Consolas,monospace;backdrop-filter:blur(3px);
+  text-shadow:0 1px 2px rgba(0,0,0,.7);min-width:132px}
+#hudTL b{color:#ffd07a;font-weight:700}
+#hudTL .dim{color:#a99c82;font-size:11px}
+#hudTR{top:calc(8px + env(safe-area-inset-top));right:8px;display:flex;gap:6px;pointer-events:auto}
+.iconbtn{width:38px;height:38px;border-radius:10px;background:rgba(14,11,7,.62);
+  border:1px solid rgba(255,255,255,.15);color:#e9dcc3;font-size:19px;line-height:1;
+  display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn:active{background:rgba(255,200,100,.25)}
+#speedChip{top:calc(54px + env(safe-area-inset-top));right:8px;background:rgba(120,60,10,.75);
+  border:1px solid rgba(255,190,90,.5);border-radius:8px;color:#ffd9a0;font:700 12px ui-monospace,monospace;padding:4px 8px}
+#toast{position:fixed;top:16%;left:50%;transform:translateX(-50%);z-index:40;max-width:86%;
+  background:rgba(16,12,8,.88);border:1px solid rgba(255,205,110,.45);border-radius:10px;
+  color:#ffe2ae;font-size:13px;padding:9px 14px;text-align:center;pointer-events:none;
+  transition:opacity .3s;text-shadow:0 1px 2px #000}
+#inspect{position:fixed;z-index:30;top:calc(54px + env(safe-area-inset-top));left:8px;width:216px;
+  background:rgba(14,11,7,.9);border:1px solid rgba(255,255,255,.16);border-radius:12px;
+  padding:10px 12px;color:#e9dcc3;font-size:12px;backdrop-filter:blur(4px)}
+#insName{font-weight:700;font-size:14px;color:#ffd07a;margin-bottom:6px}
+.bar{height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin:4px 0}
+.barfill{height:100%;border-radius:4px;transition:width .2s}
+.barfill.hp{background:linear-gradient(90deg,#d84a3a,#7ec850)}
+.barfill.hun{background:linear-gradient(90deg,#e8a33c,#8a5a20)}
+#insInfo{margin:6px 0;line-height:1.5;color:#c9bda2;min-height:44px}
+#insInfo b{color:#e9dcc3}
+.row{display:flex;gap:6px;margin-top:6px}
+.chip{padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.07);
+  border:1px solid rgba(255,255,255,.16);color:#e9dcc3;font-size:12px;min-height:36px;
+  display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.chip:active{background:rgba(255,255,255,.16)}
+.chip.active{background:rgba(126,200,80,.22);border-color:#7ec850;color:#e2ffd0}
+.chip.warn.active{background:rgba(220,90,60,.25);border-color:#e07050;color:#ffd9cc}
+.chip.gold.active{background:rgba(255,190,80,.22);border-color:#ffbe50;color:#ffe6b8}
+#panel{position:fixed;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));z-index:25;
+  background:rgba(17,13,9,.94);border-top:1px solid rgba(255,255,255,.12);
+  padding:8px 10px 10px;display:none;flex-direction:column;gap:7px;backdrop-filter:blur(6px)}
+#panel.open{display:flex}
+#panelTitle{color:#a99c82;font-size:11px;letter-spacing:1.2px;text-transform:uppercase}
+#panelChips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#panelChips input[type=range]{width:110px;accent-color:#e8a33c;height:28px}
+#panelChips .sep{width:1px;height:24px;background:rgba(255,255,255,.15);margin:0 2px}
+#toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;
+  grid-template-columns:repeat(9,1fr);gap:3px;
+  padding:5px 5px calc(5px + env(safe-area-inset-bottom));
+  background:linear-gradient(rgba(24,19,13,.88),rgba(12,10,7,.97));
+  border-top:1px solid rgba(255,255,255,.1)}
+.tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:52px;border-radius:9px;background:rgba(255,255,255,.05);
+  border:1px solid transparent;color:#c9bda2;font-size:17px;cursor:pointer;padding:2px 0}
+.tbtn span{font-size:8.5px;letter-spacing:.2px;opacity:.85}
+.tbtn.active{background:rgba(255,190,80,.2);border-color:rgba(255,190,80,.65);color:#ffd98a}
+.tbtn:active{transform:scale(.95)}
+#help{position:fixed;inset:0;z-index:60;background:rgba(6,5,3,.86);display:flex;
+  align-items:center;justify-content:center;padding:18px;backdrop-filter:blur(3px)}
+#helpBox{max-width:420px;width:100%;max-height:86%;overflow-y:auto;background:#191309;
+  border:1px solid rgba(255,205,110,.4);border-radius:14px;padding:18px 18px 14px;color:#e9dcc3;
+  font-size:13px;line-height:1.65}
+#helpBox h1{font-size:17px;color:#ffd07a;margin-bottom:8px}
+#helpBox h2{font-size:13px;color:#ffd07a;margin:10px 0 3px}
+#helpBox .k{color:#9fd47f}
+#helpClose{margin-top:14px;width:100%;justify-content:center}
+@media (max-height:430px){
+  #hudTL{font-size:10px;padding:4px 7px;min-width:110px}
+  .tbtn{min-height:44px;font-size:15px}
+  #inspect{width:186px;font-size:11px}
+}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hudTL" class="hud">
+  <div id="statPop">🐜 <b>0</b></div>
+  <div id="statFood">🍎 <b>0</b></div>
+  <div id="statGem">✦ <b>0</b></div>
+  <div id="statTime" class="dim">☀️ Day 1</div>
+</div>
+
+<div id="hudTR" class="hud">
+  <button class="iconbtn" id="btnZoomOut" aria-label="zoom out">−</button>
+  <button class="iconbtn" id="btnZoomIn" aria-label="zoom in">+</button>
+  <button class="iconbtn" id="btnHelp" aria-label="help">?</button>
+</div>
+
+<div id="speedChip" class="hud hidden">⏩ 1x</div>
+<div id="toast" class="hidden"></div>
+
+<div id="inspect" class="hidden">
+  <div id="insName">Ant</div>
+  <div class="bar"><div id="insHp" class="barfill hp" style="width:100%"></div></div>
+  <div class="bar"><div id="insHun" class="barfill hun" style="width:0%"></div></div>
+  <div id="insInfo"></div>
+  <div class="row">
+    <button id="insTrack" class="chip">🎯 Track</button>
+    <button id="insClose" class="chip">✕ Close</button>
+  </div>
+</div>
+
+<div id="panel">
+  <div id="panelTitle">Tool</div>
+  <div id="panelChips"></div>
+</div>
+
+<div id="toolbar"></div>
+
+<div id="help" class="hidden">
+  <div id="helpBox">
+    <h1>🐜 Formicarium Sandbox</h1>
+    You are the god of a living ant colony. Watch them dig, farm, fight and grow —
+    or reshape their world yourself.
+    <h2>Controls</h2>
+    <span class="k">1 finger</span> — use the selected tool (or drag to pan with ✋ Move)<br>
+    <span class="k">2 fingers</span> — pinch to zoom, drag to pan<br>
+    <span class="k">Wheel / +−</span> — zoom (desktop)
+    <h2>Tools</h2>
+    <span class="k">⛏ Dig / 🧱 Fill</span> — carve or place soil, clay, stone<br>
+    <span class="k">🐜 Ants</span> — spawn workers, soldiers, a queen<br>
+    <span class="k">🍎 Food</span> — drop berries, sugar, beetles, leaves, gems<br>
+    <span class="k">☠ Threats</span> — spiders, rival colony, flood, poison<br>
+    <span class="k">📍 Orders</span> — pheromone beacons: dig / gather / attack here<br>
+    <span class="k">🌦 Sky</span> — rain, sun, 1x/2x/5x speed, regenerate world<br>
+    <span class="k">🔎 Inspect</span> — tap any creature to see its mind
+    <h2>The colony</h2>
+    The queen lays eggs in the nursery. Workers tunnel, haul dirt into mounds,
+    store food and feed the brood. Soldiers guard the nest and answer alarm
+    pheromones. Rain wets the soil, seeds sprout, spiders hunt, rivals raid.
+    <button id="helpClose" class="chip active">Got it! Let the games begin 🐜</button>
+  </div>
+</div>
+
+<script>"use strict";
+/* =====================================================================
+   FORMICARIUM SANDBOX — single-file god-mode ant colony ecosystem
+   Pixel-art cross-section sim: procedural world, pheromone AI, weather,
+   day/night, touch tools. No external assets. 60fps-friendly canvas.
+   ===================================================================== */
+
+/* ---------- tiny helpers ---------- */
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const dist2=(ax,ay,bx,by)=>{const dx=ax-bx,dy=ay-by;return dx*dx+dy*dy};
+const $=id=>document.getElementById(id);
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash2(x,y,s){let h=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1442695041);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296}
+let SEED=1337, rng=mulberry32(SEED);
+function vnoise1(x){const xi=Math.floor(x),xf=x-xi,u=xf*xf*(3-2*xf);
+  const a=hash2(xi,0,SEED),b=hash2(xi+1,0,SEED);return a+(b-a)*u}
+function vnoise2(x,y){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+  const u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash2(xi,yi,SEED),b=hash2(xi+1,yi,SEED),c=hash2(xi,yi+1,SEED),d=hash2(xi+1,yi+1,SEED);
+  return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm2(x,y,oct){let s=0,amp=.5,f=1;for(let i=0;i<oct;i++){s+=amp*vnoise2(x*f,y*f);f*=2;amp*=.5}return s}
+
+/* ---------- world constants ---------- */
+const TW=200, TH=280, SURF=70, STEP=1/60, TPU=2; // texels per tile on baked canvases
+const T={AIR:0,GRASS:1,SOIL:2,DIRT:3,HARD:4,CLAY:5,STONE:6,BEDROCK:7,ROOT:8,ORE:9};
+const HARD=[0,4,6,8,14,26,55,1e9,5,40];
+const SOLID=t=>t!==T.AIR;
+const RTUN=1,RSTORE=2,RNURS=3,RTRASH=4,RQUEEN=5;
+const MAXANTS=240, MAXITEMS=220, MAXPARTS=420, MAXSPIDERS=8, MAXRIVALS=24;
+const DAYLEN=200; // seconds per day at 1x
+
+const SHADE=[null,
+  ['#55803a','#47692f','#5f8c42'],           // GRASS
+  ['#6b4a2e','#61422a','#755233'],           // SOIL
+  ['#7d5836','#71502f','#8a6240'],           // DIRT
+  ['#7c5638','#6f4c31','#8a5f3d'],           // HARD
+  ['#a2643f','#96593a','#b06f47'],           // CLAY
+  ['#70707a','#65656e','#7e7e89'],           // STONE
+  ['#34343c','#2b2b32','#3e3e47'],           // BEDROCK
+  ['#5d452a','#513b23','#6d5232'],           // ROOT
+  ['#70707a','#65656e','#e0a83c']];          // ORE (stone + gold sparkle)
+const CAVE_TOP=[43,31,21], CAVE_BOT=[18,14,10];
+const TILECOL=[null,'#55803a','#6b4a2e','#7d5836','#7c5638','#a2643f','#70707a','#34343c','#5d452a','#d9a441'];
+const FOODVAL={berry:2,sugar:1,beetle:5,leaf:1,seed:0,gem:0};
+const FOODCOL={berry:'#c23b4a',sugar:'#ece5d2',beetle:'#4a3524',leaf:'#5f9a43',seed:'#b09a5a',gem:'#e6b23e'};
+
+/* ---------- world state ---------- */
+let tiles=new Uint8Array(TW*TH);
+let roomG=new Uint8Array(TW*TH);
+let water=new Uint8Array(TW*TH);
+let moist=new Uint8Array(TW*TH);
+let foodP=new Float32Array(TW*TH), foodP2=new Float32Array(TW*TH);
+let alarmP=new Float32Array(TW*TH), alarmP2=new Float32Array(TW*TH);
+let skyD=new Uint8Array(TW*TH);
+let surfaceY=new Int16Array(TW);
+let groundY=new Int16Array(TW);   // natural surface height (never changes)
+let seedGrid=[];                 // buried seed positions (item spawns)
+let trees=[];                    // {x,y,h,r,berries,seed}
+let decor=[];                    // {type,x,y,...} baked on decorCv
+let rooms={queen:{x:TW/2,y:SURF+24},entrance:{x:TW/2,y:SURF},storage:[],nursery:[],trash:[],cen:{queen:{x:TW/2,y:SURF+24},storage:null,nursery:null,trash:null}};
+let roomsDirty=false;
+
+let ants=[],items=[],spiders=[],brood=[],parts=[],beacons=[],pois=[],storedSpr=[];
+let stock=12,gems=0,simTime=0,timeOfDay=.3,dayCount=1,enemyKills=0;
+let speed=1,paused=false;
+let weather={intensity:0,target:0,wind:.3,flash:0,timer:60,state:'clear'};
+let cam={x:TW/2,y:SURF+14,zoom:1};
+let selected=null,trackSel=false;
+let antId=1,firstGem=false,moundCount=0;
+
+/* ---------- canvases ---------- */
+const cv=$('game'),ctx=cv.getContext('2d');
+let vw=0,vh=0,dpr=1,ts=10;
+const solidCv=document.createElement('canvas');solidCv.width=TW*TPU;solidCv.height=TH*TPU;
+const solidCtx=solidCv.getContext('2d');
+const waterCv=document.createElement('canvas');waterCv.width=TW*TPU;waterCv.height=TH*TPU;
+const waterCtx=waterCv.getContext('2d');
+const decorCv=document.createElement('canvas');decorCv.width=TW*TPU;decorCv.height=TH*TPU;
+const decorCtx=decorCv.getContext('2d');
+const lightCv=document.createElement('canvas');lightCv.width=TW;lightCv.height=TH;
+const lightCtx=lightCv.getContext('2d');
+const pheroCv=document.createElement('canvas');pheroCv.width=TW;pheroCv.height=TH;
+const pheroCtx=pheroCv.getContext('2d');
+let lightImg=lightCtx.createImageData(TW,TH),pheroImg=pheroCtx.createImageData(TW,TH);
+const dirtyS=new Set(),dirtyW=new Set();
+let skyDirty=true,lightDirty=true,frameN=0,quality=1,fpsAvg=60;
+
+const idx=(x,y)=>y*TW+x;
+const inB=(x,y)=>x>=0&&y>=0&&x<TW&&y<TH;
+function tileAt(x,y){return inB(x,y)?tiles[idx(x,y)]:T.BEDROCK}
+function col(x){return clamp(x|0,0,TW-1)}
+
+/* ---------- tile mutation ---------- */
+function markDirty(x,y){if(!inB(x,y))return;const i=idx(x,y);dirtyS.add(i);if(water[i]>0||tiles[i]===T.AIR)dirtyW.add(i)}
+function setTile(x,y,t){if(!inB(x,y))return;tiles[idx(x,y)]=t;markDirty(x,y);skyDirty=true;
+  if(y<=surfaceY[x]+1||t===T.AIR)recolSurface(x)}
+function recolSurface(x){x=clamp(x,0,TW-1);let y=0;while(y<TH&&!SOLID(tiles[idx(x,y)]))y++;surfaceY[x]=y}
+function recomputeAllSurface(){for(let x=0;x<TW;x++)recolSurface(x)}
+
+function breakTile(x,y,by){ // by = ant or null (player)
+  if(!inB(x,y))return;const i=idx(x,y),t=tiles[i];
+  if(t===T.AIR||t===T.BEDROCK)return;
+  tiles[i]=T.AIR;markDirty(x,y);skyDirty=true;recolSurface(x);
+  addParts(x+.5,y+.5,3,TILECOL[t]||'#6b4a2e',1.6,2.2);
+  // emergent loot
+  if(t===T.ORE){spawnItem(x+.5,y+.5,'gem');
+    if(!firstGem){firstGem=true;toast('💎 Amber found deep underground! Haul it to storage.')}}
+  else if((t===T.SOIL||t===T.DIRT)&&Math.random()<.05)spawnItem(x+.5,y+.5,'seed');
+  else if(t===T.ROOT&&Math.random()<.25)spawnItem(x+.5,y+.5,'leaf');
+  // room expansion: newly dug tile next to a used room gets absorbed
+  if(roomG[i]===0){
+    for(const[dx0,dy0]of NB4){
+      const nx=x+dx0,ny=y+dy0;if(!inB(nx,ny))continue;const j=idx(nx,ny);
+      if(roomG[j]===RSTORE&&(stock>34||Math.random()<.35)){roomG[i]=RSTORE;roomsDirty=true;break}
+      if(roomG[j]===RNURS&&(brood.length>10||Math.random()<.3)){roomG[i]=RNURS;roomsDirty=true;break}
+    }
+  }
+  if(by&&by.digCount!==undefined)by.digCount++;
+  // digging workers sometimes shoulder dirt up to the surface (mound building)
+  if(by&&by.role===0&&!by.carry&&!by.carryDirt&&Math.random()<.33)by.carryDirt=true;
+  if(by&&by.st==='digorder')by.task='Digging toward the beacon…';
+}
+const NB4=[[1,0],[-1,0],[0,1],[0,-1]];
+
+/* ---------- generation ---------- */
+function genWorld(){
+  SEED=(Math.random()*1e9)|0;rng=mulberry32(SEED);
+  tiles.fill(T.AIR);roomG.fill(0);water.fill(0);moist.fill(0);
+  foodP.fill(0);alarmP.fill(0);foodP2.fill(0);alarmP2.fill(0);
+  ants=[];items=[];spiders=[];brood=[];parts=[];beacons=[];pois=[];storedSpr=[];trees=[];decor=[];seedGrid=[];
+  stock=12;gems=0;enemyKills=0;simTime=0;timeOfDay=.28;dayCount=1;firstGem=false;moundCount=0;
+  weather={intensity:0,target:0,wind:.3,flash:0,timer:80+rng()*120,state:'clear'};
+  selected=null;trackSel=false;
+
+  // heightmap
+  const hs=new Int16Array(TW);
+  for(let x=0;x<TW;x++){
+    hs[x]=Math.round(SURF+(vnoise1(x*.03)-.5)*11+(vnoise1(x*.11)-.5)*4);
+    hs[x]=clamp(hs[x],SURF-9,SURF+12);
+  }
+  groundY.set(hs);
+  // strata with noisy boundaries
+  for(let x=0;x<TW;x++){const h=hs[x];
+    for(let y=h;y<TH;y++){const d=y-h;let t;
+      const jitter=(vnoise2(x*.15,y*.15)-.5)*7;
+      if(d<2)t=T.GRASS;
+      else if(d<11+jitter)t=T.SOIL;
+      else if(d<42+jitter)t=T.HARD;
+      else if(d<84+jitter*1.6)t=T.CLAY;
+      else t=T.STONE;
+      if(y>=TH-2)t=T.BEDROCK;
+      tiles[idx(x,y)]=t;
+    }
+  }
+  // stone caves (random-walk blobs)
+  for(let c=0;c<14;c++){let cx=(rng()*TW)|0,cy=SURF+95+(rng()*150|0);
+    for(let s=0;s<26+rng()*30;s++){
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const x=cx+dx,y=cy+dy;if(inB(x,y)&&tiles[idx(x,y)]===T.STONE&&rng()<.7)tiles[idx(x,y)]=T.AIR;}
+      cx+= (rng()*3|0)-1;cy+= rng()<.5?1:-1;cx=clamp(cx,1,TW-2);cy=clamp(cy,SURF+80,TH-4);
+    }}
+  // water pockets (sealed in clay/stone)
+  for(let p=0;p<9;p++){const cx=4+(rng()*(TW-8))|0,cy=SURF+60+(rng()*170|0),r=1.6+rng()*1.8;
+    for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+      const x=cx+dx,y=cy+dy;if(!inB(x,y))continue;const i=idx(x,y);
+      if(dx*dx+dy*dy<=r*r&&(tiles[i]===T.CLAY||tiles[i]===T.STONE||tiles[i]===T.HARD)){
+        if(rng()<.75){tiles[i]=T.AIR;water[i]=4+(rng()*2|0);}}}
+  }
+  // ore veins in stone + guaranteed treasure clusters
+  for(let y=SURF+50;y<TH-2;y++)for(let x=1;x<TW-1;x++){const i=idx(x,y);
+    if(tiles[i]===T.STONE&&fbm2(x*.085,y*.085,3)>.68)tiles[i]=T.ORE;}
+  for(let g=0;g<3;g++){const cx=8+(rng()*(TW-16))|0,cy=SURF+100+(rng()*140|0);
+    for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const x=cx+dx,y=cy+dy;
+      if(inB(x,y)&&tiles[idx(x,y)]!==T.BEDROCK)tiles[idx(x,y)]=T.ORE;}}
+  recomputeAllSurface();
+
+  // surface foliage
+  let x=2;
+  while(x<TW-2){
+    const gx=x,gy=surfaceY[gx];if(tiles[idx(gx,gy)]!==T.GRASS){x++;continue}
+    const forest=vnoise1(gx*.05+40);
+    if(forest>.55&&rng()<.6){makeTree(gx,gy);x+=2+(rng()*4|0);continue}
+    const r=rng();
+    if(r<.16)decor.push({type:'bush',x:gx,y:gy,s:rng()});
+    else if(r<.34)decor.push({type:'flower',x:gx,y:gy,s:rng(),bloom:rng()<.5?1:0});
+    else if(r<.72)decor.push({type:'tuft',x:gx,y:gy,s:rng()});
+    x++;
+  }
+  // roots under trees + buried seeds
+  for(const t of trees){
+    let rx=t.x,ry=t.y+1;const depth=6+(rng()*9|0);
+    for(let d=0;d<depth;d++){
+      if(inB(rx,ry)&&SOLID(tiles[idx(rx,ry)])&&tiles[idx(rx,ry)]!==T.BEDROCK){
+        tiles[idx(rx,ry)]=T.ROOT;
+        if(rng()<.3&&inB(rx+1,ry)&&SOLID(tiles[idx(rx+1,ry)]))tiles[idx(rx+1,ry)]=T.ROOT;
+      }
+      ry++;rx+=rng()<.5?1:rng()<.5?-1:0;rx=clamp(rx,1,TW-2);
+    }
+    for(let s=0;s<3;s++){const sx=clamp(t.x+((rng()*7)|0)-3,1,TW-2),sy=surfaceY[sx]+2+(rng()*8|0);
+      if(inB(sx,sy))seedGrid.push([sx,sy]);}
+  }
+  // a few surface treats
+  for(let s=0;s<10;s++){const sx=2+(rng()*(TW-4))|0;spawnItem(rng()<.6?'berry':'leaf',sx+.5,groundY[sx]-.4)}
+  for(let s=0;s<3;s++){const sx=2+(rng()*(TW-4))|0;spawnItem('beetle',sx+.5,groundY[sx]-.4)}
+
+  buildNest();
+  recomputeAllSurface();
+  rebuildRooms();
+  bakeAll();bakeDecorAll();
+  skyDirty=true;lightDirty=true;
+  spawnInitialColony();
+  cam.x=rooms.entrance.x;cam.y=groundY[rooms.entrance.x]+12;cam.zoom=1;
+}
+
+function makeTree(x,y){
+  const t={x,y,h:6+(rng()*6|0),r:2.6+rng()*2,berries:3+(rng()*6|0),s:rng()};t.maxB=t.berries;
+  const d={type:'tree',x,y,ref:t,s:t.s};
+  t.deco=d;trees.push(t);
+  decor.push(d);
+}
+
+/* ---------- nest ---------- */
+function buildNest(){
+  // flattest column near the middle = entrance
+  let ex=TW>>1,best=1e9;
+  for(let x=(TW>>1)-14;x<(TW>>1)+14;x++){
+    let v=0;for(let d=-4;d<=4;d++)v+=Math.abs(surfaceY[clamp(x+d,0,TW-1)]-surfaceY[x]);
+    if(v<best){best=v;ex=x}
+  }
+  rooms.entrance={x:ex,y:surfaceY[ex]};
+  const top=surfaceY[ex]-1,d0=SURF+22;
+  carveV(ex,top,d0,1); // entrance shaft
+  const queenC={x:ex-8,y:d0+4},nursC={x:ex+8,y:d0+3},storeC={x:ex-2,y:d0+11},trashC={x:ex+11,y:d0+9};
+  carveEllipse(queenC.x,queenC.y,4.2,3,RQUEEN);
+  carveEllipse(nursC.x,nursC.y,4,2.6,RNURS);
+  carveEllipse(storeC.x,storeC.y,4.6,3,RSTORE);
+  carveEllipse(trashC.x,trashC.y,2.4,2,RTRASH);
+  carveTunnel(ex,d0,queenC.x,queenC.y);
+  carveTunnel(ex,d0,nursC.x,nursC.y);
+  carveTunnel(queenC.x,queenC.y+2,storeC.x,storeC.y-2);
+  carveTunnel(storeC.x,storeC.y-2,trashC.x,trashC.y+1);
+  rooms.queen={x:queenC.x,y:queenC.y};
+  rebuildRooms(); // so pre-placement can find room tiles
+  // pre-place food in storage
+  for(let f=0;f<9;f++){const p=randRoomTile(RSTORE);if(p)spawnItem(f<6?'berry':(f<8?'sugar':'beetle'),p.x+.5,p.y+.6)}
+  for(let b=0;b<3;b++){const p=randRoomTile(RNURS);if(p)brood.push({x:p.x+.5,y:p.y+.5,st:0,t:0})}
+}
+function carveV(x,y0,y1,r){for(let y=y0;y<=y1;y++)carveDisc(x,y,r)}
+function carveDisc(cx,cy,r){for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+  if(dx*dx+dy*dy<=r*r){const x=(cx+dx)|0,y=(cy+dy)|0;if(inB(x,y)&&tiles[idx(x,y)]!==T.BEDROCK){tiles[idx(x,y)]=T.AIR;water[idx(x,y)]=0;}}}}
+function carveEllipse(cx,cy,rx,ry,room){
+  for(let dy=-5;dy<=5;dy++)for(let dx=-6;dx<=6;dx++){
+    const v=(dx/rx)**2+(dy/ry)**2;if(v<=1){const x=(cx+dx)|0,y=(cy+dy)|0;
+      if(inB(x,y)&&tiles[idx(x,y)]!==T.BEDROCK){tiles[idx(x,y)]=T.AIR;water[idx(x,y)]=0;if(room)roomG[idx(x,y)]=room;}}}
+}
+function carveTunnel(x0,y0,x1,y1){
+  const steps=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))*2+2;
+  for(let s=0;s<=steps;s++){const t=s/steps;
+    carveDisc(lerp(x0,x1,t)+(rng()-.5),lerp(y0,y1,t)+(rng()-.5),1.15);}
+}
+function randRoomTile(room){
+  const list=room===RSTORE?rooms.storage:room===RNURS?rooms.nursery:room===RTRASH?rooms.trash:null;
+  if(list&&list.length){
+    for(let i=0;i<12;i++){
+      const p=list[(Math.random()*list.length)|0];
+      if(tiles[idx(p.x,p.y)]===T.AIR)return p;
+    }
+    return list[(Math.random()*list.length)|0];
+  }
+  let tries=24;while(tries--){
+    const x=(rng()*TW)|0,y=(rng()*TH)|0;
+    if(roomG[idx(x,y)]===room&&tiles[idx(x,y)]===T.AIR)return{x,y};
+  }return null;
+}
+function centerOf(list){
+  if(!list.length)return null;let x=0,y=0;
+  for(const p of list){x+=p.x;y+=p.y}
+  return{x:x/list.length,y:y/list.length};
+}
+function rebuildRooms(){
+  rooms.storage=[];rooms.nursery=[];rooms.trash=[];let qc=null;const qs=[];
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){const r=roomG[idx(x,y)];
+    if(r===RSTORE)rooms.storage.push({x,y});
+    else if(r===RNURS)rooms.nursery.push({x,y});
+    else if(r===RTRASH)rooms.trash.push({x,y});
+    else if(r===RQUEEN){if(!qc)qc={x,y};qs.push({x,y});}}
+  if(qc)rooms.queen=qc;
+  rooms.cen={queen:centerOf(qs)||{x:rooms.queen.x,y:rooms.queen.y},
+    storage:centerOf(rooms.storage),nursery:centerOf(rooms.nursery),trash:centerOf(rooms.trash)};
+  roomsDirty=false;
+}
+
+/* ---------- initial colony ---------- */
+function spawnInitialColony(){
+  const q=rooms.queen;
+  const queen=spawnAnt('queen',q.x+.5,q.y+.5);
+  for(let i=0;i<8;i++){const p=randRoomTile(RSTORE)||randRoomTile(RNURS);
+    if(p)spawnAnt('worker',p.x+.5,p.y+.5)}
+  spawnAnt('soldier',rooms.entrance.x+.5,groundY[rooms.entrance.x]-.6);
+  spawnAnt('soldier',q.x+2.5,q.y+.5);
+  if(queen)queen.task='Ruling the colony 👑';
+}
+
+/* ---------- baking ---------- */
+function bakeTile(x,y){
+  const i=idx(x,y),t=tiles[i],cx=x*TPU,cy=y*TPU;
+  solidCtx.clearRect(cx,cy,TPU,TPU);
+  if(t===T.AIR){
+    if(y<surfaceY[x])return; // sky stays transparent
+    const d=clamp((y-surfaceY[x])/130,0,1);
+    const h=hash2(x,y,5)*.14;
+    solidCtx.fillStyle=`rgb(${(lerp(CAVE_TOP[0],CAVE_BOT[0],d)*(1+h))|0},${(lerp(CAVE_TOP[1],CAVE_BOT[1],d)*(1+h))|0},${(lerp(CAVE_TOP[2],CAVE_BOT[2],d)*(1+h))|0})`;
+    solidCtx.fillRect(cx,cy,TPU,TPU);return;
+  }
+  if(t===T.GRASS){
+    const g=SHADE[T.GRASS];solidCtx.fillStyle=g[(hash2(x,y,3)*g.length)|0];solidCtx.fillRect(cx,cy,TPU,1);
+    const s=SHADE[T.SOIL];solidCtx.fillStyle=s[(hash2(x,y,4)*s.length)|0];solidCtx.fillRect(cx,cy+1,TPU,1);return;
+  }
+  const arr=SHADE[t];
+  solidCtx.fillStyle=arr[(hash2(x,y,11)*arr.length)|0];solidCtx.fillRect(cx,cy,TPU,TPU);
+  const h2=hash2(x,y,23);
+  if(h2<.4){solidCtx.fillStyle=arr[arr.length-1];solidCtx.fillRect(cx+((hash2(x,y,31)*TPU)|0),cy+((hash2(x,y,37)*TPU)|0),1,1)}
+  if(t===T.ORE&&h2>.45){solidCtx.fillStyle='#e0a83c';solidCtx.fillRect(cx+(h2>.75?1:0),cy+(h2>.75?0:1),1,1)}
+  if(t===T.ROOT&&h2>.6){solidCtx.fillStyle='#7a5c38';solidCtx.fillRect(cx,cy+((h2*2)|0),TPU,1)}
+}
+function bakeWater(x,y){
+  const i=idx(x,y),w=water[i],cx=x*TPU,cy=y*TPU;
+  waterCtx.clearRect(cx,cy,TPU,TPU);
+  if(w>0){waterCtx.fillStyle=`rgba(64,116,196,${(.35+Math.min(1,w/8)*.45).toFixed(3)})`;
+    waterCtx.fillRect(cx,cy,TPU,TPU);
+    if(w>4){waterCtx.fillStyle='rgba(140,190,240,.5)';waterCtx.fillRect(cx,cy+((hash2(x,y,9)*TPU)|0),1,1)}}
+}
+function bakeAll(){dirtyS.clear();dirtyW.clear();
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){bakeTile(x,y);bakeWater(x,y)}}
+function flushDirty(){
+  if(dirtyS.size){for(const i of dirtyS){bakeTile(i%TW,(i/TW)|0)}dirtyS.clear()}
+  if(dirtyW.size){for(const i of dirtyW){bakeWater(i%TW,(i/TW)|0)}dirtyW.clear()}
+}/* =====================================================================
+   RENDERING
+   ===================================================================== */
+function resize(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  cv.width=Math.max(320,(window.innerWidth*dpr)|0);
+  cv.height=Math.max(400,(window.innerHeight*dpr)|0);
+  vw=cv.width;vh=cv.height;
+  gradKey='';
+}
+function curTS(){return Math.max(2.5,(vh/85)*cam.zoom)}
+function screenToWorld(sx,sy){const t=curTS();return{x:cam.x+(sx-vw/2)/t,y:cam.y+(sy-vh/2)/t}}
+function zoomAt(sx,sy,factor){
+  const t0=curTS(),w=screenToWorld(sx,sy);
+  cam.zoom=clamp(cam.zoom*factor,0.42,3.4);
+  const t1=curTS();
+  cam.x=w.x-(sx-vw/2)/t1;cam.y=w.y-(sy-vh/2)/t1;clampCam();
+}
+function clampCam(){
+  const t=curTS(),hw=vw/(2*t),hh=vh/(2*t);
+  cam.x=TW<=hw*2?TW/2:clamp(cam.x,hw-4,TW-hw+4);
+  cam.y=clamp(cam.y,-26+hh*0.4,TH-hh*0.55);
+}
+function px(wx,wy,ww,wh,col){
+  const t=curTS();
+  ctx.fillStyle=col;
+  ctx.fillRect(Math.round((wx-cam.x)*t+vw/2),Math.round((wy-cam.y)*t+vh/2),
+    Math.max(1,Math.round(ww*t)),Math.max(1,Math.round(wh*t)));
+}
+
+/* ---------- sky ---------- */
+const SKY_DAY=[[92,156,206],[148,194,220],[204,222,198]];
+const SKY_NIGHT=[[7,11,30],[14,20,44],[26,32,58]];
+let gradCache=null,gradKey='';
+function dayLight(){
+  const t=timeOfDay;
+  if(t<0.22||t>0.78)return 0.1;
+  if(t<0.3)return lerp(0.1,1,(t-0.22)/0.08);
+  if(t>0.7)return lerp(1,0.1,(t-0.7)/0.08);
+  return 1;
+}
+function mixc(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]}
+function css(c){return`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`}
+function drawSky(){
+  const day=dayLight(),t=timeOfDay;
+  let dusk=0;
+  if(t>0.18&&t<0.34)dusk=1-Math.abs(t-0.26)/0.08;
+  else if(t>0.66&&t<0.84)dusk=1-Math.abs(t-0.75)/0.09;
+  dusk=clamp(dusk,0,1);
+  const key=((day*16)|0)*1000+((dusk*8)|0)*10+((weather.intensity*4)|0)+':'+vh;
+  if(key!==gradKey){
+    gradKey=key;
+    const g=ctx.createLinearGradient(0,0,0,vh);
+    const top=mixc(SKY_NIGHT[0],SKY_DAY[0],day),mid=mixc(SKY_NIGHT[1],SKY_DAY[1],day),hor=mixc(SKY_NIGHT[2],SKY_DAY[2],day);
+    const hor2=mixc(hor,[236,142,78],dusk*0.65);
+    const dim=1-weather.intensity*0.45;
+    g.addColorStop(0,css([top[0]*dim,top[1]*dim,top[2]*dim*1.05]));
+    g.addColorStop(0.55,css(mid));
+    g.addColorStop(1,css(hor2));
+    gradCache=g;
+  }
+  ctx.fillStyle=gradCache;ctx.fillRect(0,0,vw,vh);
+  // stars
+  if(day<0.55){
+    ctx.fillStyle='#fff';
+    for(const s of STARS){
+      const a=(0.55-day)/0.45*(0.4+0.6*Math.abs(Math.sin(simTime*s.tw+s.ph)));
+      if(a<=0.02)continue;
+      ctx.globalAlpha=a*0.9;ctx.fillRect(s.x*vw,s.y*vh*0.6,s.s,s.s);
+    }
+    ctx.globalAlpha=1;
+  }
+  // sun & moon
+  const drawOrb=(frac,isSun)=>{
+    if(frac<0||frac>1)return;
+    const ox=vw*(0.06+0.88*frac),oy=vh*0.24-Math.sin(frac*Math.PI)*vh*0.17;
+    const r=Math.max(6,vh*0.016);
+    const g=ctx.createRadialGradient(ox,oy,0,ox,oy,r*4);
+    g.addColorStop(0,isSun?'rgba(255,214,94,.5)':'rgba(200,214,255,.3)');
+    g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(ox-r*4,oy-r*4,r*8,r*8);
+    ctx.fillStyle=isSun?'#ffd75e':'#dfe4f0';
+    ctx.fillRect(ox-r,oy-r*0.6,r*2,r*1.2);
+    ctx.fillRect(ox-r*0.6,oy-r,r*1.2,r*2);
+    if(isSun){ctx.fillStyle='#ffe9a8';ctx.fillRect(ox-r*0.4,oy-r*0.4,r*0.8,r*0.8)}
+    else{ctx.fillStyle='#c3c9dc';ctx.fillRect(ox+r*0.1,oy-r*0.2,r*0.5,r*0.5)}
+  };
+  const tN=timeOfDay;
+  if(tN>0.24&&tN<0.76)drawOrb((tN-0.24)/0.52,true);
+  else{const nf=tN>0.76?(tN-0.76)/0.48:(tN+0.24)/0.48;drawOrb(nf,false)}
+}
+const STARS=[];for(let i=0;i<70;i++)STARS.push({x:Math.random(),y:Math.random(),s:1+Math.random()*1.6,tw:0.5+Math.random()*2,ph:Math.random()*7});
+const CLOUDS=[];for(let i=0;i<7;i++)CLOUDS.push({fx:Math.random(),fy:0.05+Math.random()*0.2,s:0.5+Math.random(),spd:0.004+Math.random()*0.01});
+function drawClouds(dt){
+  const day=dayLight(),it=weather.intensity;
+  for(const c of CLOUDS){
+    c.fx-=c.spd*dt*(1+it*1.6);if(c.fx<-0.15)c.fx+=1.3;
+    const x=c.fx*(vw+260)-130,y=c.fy*vh*0.5+vh*0.03,s=c.s*vh*0.028;
+    let r=235,g=240,b=245;
+    if(it>0.05){r=lerp(r,90,it);g=lerp(g,100,it);b=lerp(b,120,it)}
+    const nl=0.35+0.65*day;r*=nl;g*=nl;b*=nl;
+    ctx.fillStyle=`rgba(${r|0},${g|0},${b|0},${0.5+it*0.3})`;
+    ctx.fillRect(x,y,s*2.4,s*0.6);
+    ctx.fillRect(x+s*0.5,y-s*0.4,s*1.4,s*0.6);
+    ctx.fillRect(x+s*1.4,y-s*0.1,s*1.1,s*0.5);
+    ctx.fillRect(x+s*0.3,y+s*0.45,s*1.9,s*0.4);
+  }
+}
+function drawHills(){
+  const horY=(SURF+2.5-cam.y)*curTS()+vh/2;
+  if(horY<-80||horY>vh+120)return;
+  const day=dayLight();
+  for(let k=0;k<2;k++){
+    const par=k?0.5:0.28,A=k?vh*0.02:vh*0.035,B=vh*0.012;
+    const base=k?0.9:0.75;
+    const c1=mixc([22,30,24],k?[47,74,46]:[62,90,58],day);
+    ctx.fillStyle=`rgba(${c1[0]|0},${c1[1]|0},${c1[2]|0},${base})`;
+    for(let sx=-6;sx<vw+6;sx+=6){
+      const wx=(sx-vw/2)/curTS()+cam.x*par;
+      const h=A*Math.sin(wx*0.05+k*9)+B*Math.sin(wx*0.13+k*3)+A*0.8;
+      ctx.fillRect(sx,horY-h,6,h+70);
+    }
+  }
+}
+
+/* ---------- decor baking ---------- */
+function dpx(tx,ty,w,h,col){decorCtx.fillStyle=col;decorCtx.fillRect(tx*TPU,ty*TPU,w*TPU,h*TPU)}
+function clearDecor(d){
+  let x0=d.x-6,y0=d.y-14,x1=d.x+6,y1=d.y+3;
+  if(d.type!=='tree'){x0=d.x-2;x1=d.x+2;y0=d.y-4;y1=d.y+1}
+  decorCtx.clearRect(x0*TPU,y0*TPU,(x1-x0+1)*TPU,(y1-y0+1)*TPU);
+}
+function drawDecor(d){
+  if(d.type==='tree'){
+    const t=d.ref,x=d.x,gy=d.y;
+    dpx(x-0.45,gy-t.h,0.9,t.h,'#5a4028');
+    dpx(x-0.45,gy-t.h,0.35,t.h,'#4c3520');
+    const r=Math.round(t.r),cy=gy-t.h;
+    for(let dy=-r;dy<=r+1;dy++)for(let dx=-r;dx<=r;dx++){
+      if(dx*dx+dy*dy*1.3<=r*r){
+        const h=hash2(x+dx,gy+dy,77);
+        const cols=['#3f6b30','#4c7c38','#578a40','#365c2a'];
+        dpx(x+dx-0.5,cy+dy-0.5,1,1,cols[(h*cols.length)|0]);
+      }
+    }
+    for(let b=0;b<t.berries;b++){
+      const a=hash2(x,b,91)*6.28,rr=hash2(x,b,92)*r*0.8;
+      dpx(x+Math.cos(a)*rr-0.2,cy+Math.sin(a)*rr*0.7-0.2,0.45,0.45,'#c23b4a');
+    }
+  }else if(d.type==='bush'){
+    for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=0;dy++){
+      if(dx*dx+dy*dy*1.6<=3.2){const h=hash2(d.x+dx,d.y+dy,55);
+        dpx(d.x+dx-0.5,d.y+dy-0.5,1,1,h<.5?'#3f6b30':'#4c7c38')}
+    }
+  }else if(d.type==='flower'){
+    dpx(d.x-0.1,d.y-2,0.2,2,'#4f8a3d');
+    if(d.bloom){
+      const cols=['#e07a9a','#e8c85a','#e8e2d0','#b07ad0'];
+      dpx(d.x-0.45,d.y-2.7,0.9,0.9,cols[(d.s*cols.length)|0]);
+      dpx(d.x-0.15,d.y-2.4,0.3,0.3,'#f0d060');
+    }else dpx(d.x-0.2,d.y-2.4,0.4,0.5,'#6aa04a');
+  }else if(d.type==='tuft'){
+    const h=hash2(d.x,d.y,33);
+    dpx(d.x-0.3,d.y-1-h*0.6,0.22,1+h*0.6,'#4f7c34');
+    dpx(d.x+0.1,d.y-1.2-h*0.4,0.22,1.2+h*0.4,'#578a3c');
+    if(h>0.6)dpx(d.x-0.05,d.y-1.5,0.2,1.5,'#46692f');
+  }
+}
+function bakeDecorAll(){decorCtx.clearRect(0,0,decorCv.width,decorCv.height);for(const d of decor)drawDecor(d)}
+function markDecor(d){clearDecor(d);drawDecor(d)}
+function killDecor(d){ // poison
+  const i=decor.indexOf(d);if(i>=0)decor.splice(i,1);clearDecor(d);
+}
+
+/* ---------- entity drawing ---------- */
+function antCols(role){
+  if(role===2)return['#b07a3e','#8a5a28','#ffd75e'];       // queen [body,head,crown]
+  if(role===1)return['#8a4a2a','#5f3320',null];             // soldier
+  if(role===3)return['#a33a2a','#7a2a1e',null];             // rival
+  return['#96653a','#71492a',null];                          // worker
+}
+function lp(a,ox,oy,w,h,col){ // ant-local pixel (flipped by facing)
+  const fx=a.fx>=0?1:-1;
+  px(a.x+(fx>0?ox:-ox-w),a.y+oy+(a.bob||0),w,h,col);
+}
+function drawAnt(a){
+  const[bc,hc,cc]=antCols(a.role);
+  const q=a.role===2?1.45:a.role===1?1.12:1;
+  const bob=Math.sin(a.anim*9)*0.035*q;
+  a.bob=bob;
+  // legs
+  const ph=Math.sin(a.anim*14)>0?1:-1;
+  lp(a,-0.2*q,0.16*q,0.1,0.14,'#3a2a18');lp(a,0.05*q,0.16*q,0.1,0.14*ph,'#3a2a18');
+  // body: abdomen, thorax, head
+  lp(a,-0.5*q,-0.2*q,0.42*q,0.42*q,bc);
+  lp(a,-0.1*q,-0.16*q,0.26*q,0.34*q,bc);
+  lp(a,0.14*q,-0.22*q,(a.role===1?0.36:0.28)*q,0.36*q,hc);
+  if(cc)lp(a,0.16*q,-0.42*q,0.24*q,0.18*q,cc);            // crown
+  if(a.role===1)lp(a,0.44*q,-0.14*q,0.14*q,0.1*q,'#d8c0a0'); // mandible
+  if(a.carry){const c=FOODCOL[a.carry]||'#fff';lp(a,-0.16,-0.62*q,0.34,0.34,c)}
+  if(a.carryDirt)lp(a,-0.16,-0.6,0.32,0.3,'#6b4a2e');
+  if(a.hp<a.maxhp){ // hurt flash
+    if((frameN>>2)%2===0)lp(a,-0.5*q,-0.2*q,1.1*q,0.5*q,'rgba(255,80,60,.25)');
+  }
+}
+function drawSpider(s){
+  const ph=Math.sin(s.anim*12)>0?1:-1;
+  const fx=s.fx>=0?1:-1;
+  const lx=(ox,oy,w,h,c)=>px(s.x+(fx>0?ox:-ox-w),s.y+oy,w,h,c);
+  for(let i=0;i<3;i++){
+    lx(-0.55,(-0.1+i*0.14)*1,0.16,0.08,'#1c1916');
+    lx(0.4,(-0.1+i*0.14)*1,0.16,0.08,'#1c1916');
+  }
+  lx(-0.42,-0.24,0.5,0.44,'#26221e');
+  lx(0.08,-0.16,0.26,0.28,'#1c1916');
+  lx(0.24,-0.1,0.07,0.07,'#d04030');
+  lx(-0.3,-0.16,0.14,0.1,'#6e2a2a');
+  if(s.hp<s.maxhp&&(frameN>>2)%2===0)lx(-0.42,-0.24,0.76,0.44,'rgba(255,80,60,.22)');
+}
+function drawItem(it){
+  const t=it.t,x=it.x,y=it.y;
+  if(t==='gem'){
+    px(x-0.16,y-0.16,0.32,0.32,'#e6b23e');px(x-0.06,y-0.26,0.12,0.12,'#ffe08a');
+    if((frameN>>3)%3===0)px(x+0.1,y-0.1,0.1,0.1,'#fff');
+  }else if(t==='berry'){px(x-0.16,y-0.12,0.32,0.32,'#c23b4a');px(x-0.02,y-0.24,0.1,0.14,'#4f8a3d')}
+  else if(t==='sugar'){px(x-0.14,y-0.1,0.16,0.16,'#ece5d2');px(x+0.02,y-0.16,0.14,0.14,'#ddd5c0')}
+  else if(t==='beetle'){px(x-0.26,y-0.14,0.52,0.3,'#3a2a1c');px(x-0.2,y-0.1,0.4,0.1,'#5d452a');
+    px(x-0.34,y-0.06,0.1,0.06,'#2a1e14');px(x+0.24,y-0.06,0.1,0.06,'#2a1e14')}
+  else if(t==='leaf'){px(x-0.22,y-0.1,0.44,0.22,'#5f9a43');px(x-0.02,y-0.16,0.06,0.1,'#41702c')}
+  else if(t==='seed'){px(x-0.1,y-0.1,0.2,0.2,'#b09a5a')}
+}
+function drawBrood(b){
+  if(b.st===0){px(b.x-0.13,b.y-0.18,0.26,0.36,'#f0ead8');px(b.x-0.06,b.y-0.1,0.12,0.16,'#ddd5c0')}
+  else if(b.st===1){const w=Math.sin(simTime*4+b.x)*0.05;
+    px(b.x-0.2,b.y-0.12+w,0.4,0.24,'#e8d9a0');px(b.x+0.14,b.y-0.1+w,0.14,0.16,'#c9b07a')}
+  else{px(b.x-0.2,b.y-0.15,0.4,0.3,'#c9b07a');px(b.x-0.12,b.y-0.08,0.24,0.16,'#b09a62')}
+}
+
+/* ---------- overlays ---------- */
+function drawBeacons(){
+  for(const b of beacons){
+    const t=curTS(),sx=(b.x-cam.x)*t+vw/2,sy=(b.y-cam.y)*t+vh/2;
+    if(sx<-60||sy<-60||sx>vw+60||sy>vh+60)continue;
+    const pulse=0.6+0.4*Math.sin(simTime*4+b.x);
+    const col=b.type==='dig'?'255,200,90':b.type==='gather'?'120,220,90':'240,90,70';
+    ctx.strokeStyle=`rgba(${col},${0.5*pulse+0.25})`;ctx.lineWidth=Math.max(1,t*0.12);
+    ctx.beginPath();ctx.arc(sx,sy,t*2.1*(0.9+0.1*pulse),0,7);ctx.stroke();
+    ctx.fillStyle=`rgba(${col},.9)`;
+    if(b.type==='dig'){ctx.fillRect(sx-t*0.5,sy-t*0.5,t,t*0.3);ctx.fillRect(sx-t*0.15,sy-t*0.5,t*0.3,t)}
+    else if(b.type==='gather'){ctx.fillRect(sx-t*0.5,sy-t*0.15,t*0.35,t*0.35);ctx.fillRect(sx+t*0.1,sy-t*0.4,t*0.35,t*0.35);ctx.fillRect(sx-t*0.1,sy+t*0.15,t*0.35,t*0.35)}
+    else{ctx.fillRect(sx-t*0.45,sy-t*0.45,t*0.9,t*0.25);ctx.fillRect(sx-t*0.12,sy-t*0.45,t*0.25,t*0.9)}
+    ctx.fillStyle=`rgba(${col},.14)`;
+    ctx.beginPath();ctx.arc(sx,sy,t*2.1,0,7);ctx.fill();
+  }
+}
+function drawPoison(){
+  for(const p of pois){
+    const t=curTS(),sx=(p.x-cam.x)*t+vw/2,sy=(p.y-cam.y)*t+vh/2,r=p.r*t;
+    if(sx<-r||sy<-r||sx>vw+r||sy>vh+r)continue;
+    const pulse=0.75+0.25*Math.sin(simTime*5+p.x);
+    ctx.fillStyle=`rgba(96,170,60,${0.2*pulse*Math.min(1,p.life/4)})`;
+    ctx.beginPath();ctx.arc(sx,sy,r,0,7);ctx.fill();
+    ctx.strokeStyle=`rgba(140,220,90,${0.4*Math.min(1,p.life/4)})`;ctx.lineWidth=Math.max(1,t*0.1);
+    ctx.beginPath();ctx.arc(sx,sy,r*pulse,0,7);ctx.stroke();
+  }
+}
+function computeSkyLight(){
+  skyD.fill(250);
+  let qh=0,qt=0;const q=SKYQ;
+  for(let x=0;x<TW;x++)for(let y=0;y<surfaceY[x];y++){
+    const i=idx(x,y);if(tiles[i]===T.AIR){skyD[i]=0;q[qt++]=i}
+  }
+  while(qh<qt){
+    const i=q[qh++],d=skyD[i];if(d>=22)continue;
+    const x=i%TW;
+    for(let k=0;k<4;k++){
+      const nx=x+NB4[k][0],ny=((i/TW)|0)+NB4[k][1];
+      if(nx<0||ny<0||nx>=TW||ny>=TH)continue;
+      const ni=ny*TW+nx;
+      if(tiles[ni]===T.AIR&&skyD[ni]>d+1){skyD[ni]=d+1;q[qt++]=ni}
+    }
+  }
+  skyDirty=false;
+}
+const SKYQ=new Int32Array(TW*TH);
+function computeLight(){
+  const day=dayLight(),d=lightImg.data;
+  const glows=[{x:rooms.queen.x,y:rooms.queen.y,r:9,s:0.5}];
+  for(const b of beacons)glows.push({x:b.x,y:b.y,r:6,s:0.42});
+  for(let y=0;y<TH;y++){
+    for(let x=0;x<TW;x++){
+      const i=y*TW+x;let L;
+      if(y<surfaceY[x])L=0.16+0.84*day;
+      else{
+        L=0.1*(0.35+0.65*day);
+        const sd=skyD[i];
+        if(sd<250)L=Math.max(L,0.05+(1-sd/22)*(0.22+0.78*day));
+      }
+      for(const g of glows){
+        const dd=(x-g.x)*(x-g.x)+(y-g.y)*(y-g.y);
+        if(dd<g.r*g.r)L+=g.s*(1-dd/(g.r*g.r));
+      }
+      if(L>1)L=1;
+      const o=i*4;d[o]=6;d[o+1]=8;d[o+2]=16;d[o+3]=(1-L)*236;
+    }
+  }
+  lightCtx.putImageData(lightImg,0,0);
+  lightDirty=false;
+}
+function updatePheroCanvas(){
+  const d=pheroImg.data;
+  for(let i=0;i<TW*TH;i++){
+    const f=foodP[i],al=alarmP[i],o=i*4;
+    if(f<3&&al<3){d[o+3]=0;continue}
+    let r=0,g=0,b=0,a=0;
+    if(f>=3){g=Math.min(150,f*0.7);b=Math.min(70,f*0.3);a=Math.min(110,f*0.55)}
+    if(al>=3){r=Math.min(220,al*0.9);g=Math.max(g,al*0.25);b=Math.max(b,al*0.2);a=Math.max(a,Math.min(140,al*0.7))}
+    d[o]=r;d[o+1]=g;d[o+2]=b;d[o+3]=a;
+  }
+  pheroCtx.putImageData(pheroImg,0,0);
+}
+
+/* ---------- main render ---------- */
+function render(dtR){
+  const t=curTS();ts=t;
+  clampCam();
+  const left=cam.x-vw/(2*t),top=cam.y-vh/(2*t);
+  ctx.imageSmoothingEnabled=false;
+  drawSky();
+  drawClouds(dtR||0.016);
+  drawHills();
+  // terrain (baked canvases, nearest-neighbour upscale)
+  ctx.drawImage(solidCv,left*TPU,top*TPU,(vw/t)*TPU,(vh/t)*TPU,0,0,vw,vh);
+  ctx.drawImage(waterCv,left*TPU,top*TPU,(vw/t)*TPU,(vh/t)*TPU,0,0,vw,vh);
+  ctx.drawImage(decorCv,left*TPU,top*TPU,(vw/t)*TPU,(vh/t)*TPU,0,0,vw,vh);
+  // pheromone overlay
+  ctx.globalAlpha=0.5;
+  ctx.drawImage(pheroCv,left,top,vw/t,vh/t,0,0,vw,vh);
+  ctx.globalAlpha=1;
+  // stored food + items + brood + creatures
+  for(const s of storedSpr)px(s.x-0.11,s.y-0.11,0.22,0.22,FOODCOL[s.t]||'#a88');
+  for(const it of items)drawItem(it);
+  for(const b of brood)drawBrood(b);
+  for(const s of spiders)drawSpider(s);
+  for(const a of ants)drawAnt(a);
+  // particles
+  for(const p of parts){
+    ctx.globalAlpha=clamp(p.life/p.max,0,1);
+    px(p.x,p.y,p.sz,p.sz,p.col);
+  }
+  ctx.globalAlpha=1;
+  // lighting
+  if(lightDirty||lightTimer>0.22){computeLight();lightTimer=0}
+  ctx.drawImage(lightCv,left,top,vw/t,vh/t,0,0,vw,vh);
+  // glowing overlays above darkness
+  drawPoison();
+  drawBeacons();
+  // selection
+  if(selected){
+    const sx=(selected.x-cam.x)*t+vw/2,sy=(selected.y-cam.y)*t+vh/2;
+    ctx.strokeStyle=`rgba(255,220,120,${0.6+0.4*Math.sin(simTime*6)})`;
+    ctx.lineWidth=Math.max(1,t*0.1);
+    ctx.beginPath();ctx.arc(sx,sy,t*0.9,0,7);ctx.stroke();
+  }
+  // rain (screen space)
+  drawRain(dtR||0.016);
+  // tints
+  const day=dayLight();
+  if(day<0.9){ctx.fillStyle=`rgba(8,12,34,${((1-day)*0.28).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
+  if(weather.intensity>0.02){ctx.fillStyle=`rgba(40,58,84,${(weather.intensity*0.16).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
+  if(weather.flash>0){ctx.fillStyle=`rgba(255,255,255,${(weather.flash*0.4).toFixed(3)})`;ctx.fillRect(0,0,vw,vh)}
+}
+let lightTimer=0;
+function surfaceScreenY(sx){
+  const wx=cam.x+(sx-vw/2)/curTS();
+  const cxi=clamp(wx|0,0,TW-1);
+  return(surfaceY[cxi]-cam.y)*curTS()+vh/2;
+}
+function drawRain(dt){
+  const it=weather.intensity;
+  const want=Math.min(240,(it*240*quality)|0);
+  while(dropsArr.length<want)dropsArr.push({x:Math.random()*vw,y:Math.random()*vh,v:vh*(0.9+Math.random()*0.7),l:vh*(0.012+Math.random()*0.02)});
+  if(dropsArr.length>want)dropsArr.length=want;
+  if(it<0.03){dropsArr.length=0;return}
+  ctx.fillStyle='rgba(158,190,235,.55)';
+  const slant=weather.wind*vh*0.03;
+  for(const d of dropsArr){
+    d.y+=d.v*dt*(0.6+it*0.7);d.x+=slant*dt*8;
+    if(d.x>vw+10)d.x-=vw+20;if(d.x<-10)d.x+=vw+20;
+    const sy=surfaceScreenY(d.x);
+    if(d.y>sy){
+      // splash into the world
+      const wx=cam.x+(d.x-vw/2)/curTS();
+      addParts(wx,surfaceY[clamp(wx|0,0,TW-1)]-0.3,1,'#9fc4e8',1.2,1.4);
+      d.y=-vh*0.05;d.x=Math.random()*vw;
+      continue;
+    }
+    ctx.fillRect(d.x,d.y,Math.max(1,vh*0.0016),d.l);
+  }
+}
+const dropsArr=[];
+
+/* ---------- HUD ---------- */
+let hudT=0;
+function syncHUD(){
+  let w=0,s=0,q=0,r=0;
+  for(const a of ants){if(a.role===0)w++;else if(a.role===1)s++;else if(a.role===2)q++;else r++}
+  $('statPop').innerHTML=`🐜 <b>${w+s+q}</b> <span class="dim">👑${q} ⚔${s} 🥚${brood.length}${r?` ☠${r}`:''}</span>`;
+  $('statFood').innerHTML=`🍎 <b>${stock|0}</b> <span class="dim">/50</span>`;
+  $('statGem').innerHTML=`✦ <b>${gems}</b> <span class="dim">mounds ${moundCount}</span>`;
+  const hr=Math.floor(((timeOfDay+0.25)%1)*24),mn=Math.floor((((timeOfDay+0.25)%1)*24%1)*60);
+  const icon=dayLight()>0.5?'☀️':'🌙';
+  const wIco=weather.intensity>0.75?'⛈':weather.intensity>0.05?'🌧':icon;
+  $('statTime').textContent=`${wIco} Day ${dayCount} · ${String(hr).padStart(2,'0')}:${String(mn).padStart(2,'0')} · ${Math.round(fpsAvg)}fps`;
+}/* =====================================================================
+   SIMULATION
+   ===================================================================== */
+const ROLE={worker:0,soldier:1,queen:2,rival:3};
+const TNAME=['air','grass','soft soil','dirt','hard dirt','clay','stone','bedrock','root','amber ore'];
+let accP=0,accW=0,accM=0,accR=0,treeT=0,beaconT=0,spId=1;
+
+function tileName(t){return TNAME[t]||'?'}
+function dropPher(arr,x,y,v){const i=idx(clamp(x|0,0,TW-1),clamp(y|0,0,TH-1));if(arr[i]<v)arr[i]=v}
+function dropAlarm(x,y,v){dropPher(alarmP,x,y,v)}
+function dropFoodP(x,y,v){dropPher(foodP,x,y,v)}
+
+/* ---------- spawning ---------- */
+function spawnAnt(role,x,y){
+  x=clamp(x,1,TW-2);y=clamp(y,-20,TH-2);
+  if(role!==ROLE.rival&&ants.length>=MAXANTS)return null;
+  if(role===ROLE.rival){let c=0;for(const a of ants)if(a.role===3)c++;if(c>=MAXRIVALS)return null}
+  const R=typeof role==='string'?ROLE[role]:role;
+  const st={0:{hp:20,spd:2.3,digPow:6,dmg:4},1:{hp:46,spd:2.6,digPow:4,dmg:9},
+            2:{hp:95,spd:0.9,digPow:3,dmg:0},3:{hp:18,spd:2.0,digPow:5,dmg:5}}[R];
+  const a={id:antId++,kind:'ant',role:R,x,y,fx:Math.random()<.5?1:-1,dir:Math.random()*6.28,
+    anim:Math.random()*9,bob:0,mod:1,hp:st.hp,maxhp:st.hp,spd:st.spd,digPow:st.digPow,dmg:st.dmg,
+    dig:true,hun:Math.random()*30,st:'idle',tx:x,ty:y,task:'Newly spawned',chewing:null,
+    carry:null,carryDirt:false,item:null,order:null,rally:null,target:null,home:null,
+    layT:8+Math.random()*8,scanT:Math.random()*0.4,digT:0,stuck:0,waitT:0,wpI:-1,
+    dgT:0,gT:0,haulToTrash:false,fed:0,dead:false,viaE:0,exN:0,surfT:0,trailT:0,wps:null,wpI:0};
+  ants.push(a);return a;
+}
+function spawnItem(t,x,y){
+  // defensive: tolerate accidentally swapped (x,y,type) call order
+  if(typeof t!=='string'&&typeof y==='string'){const nt=y,nx=t,ny=x;t=nt;x=nx;y=ny}
+  if(items.length>=MAXITEMS)items.shift();
+  const it={t,x:clamp(x,1,TW-2),y:clamp(y,-20,TH-2),val:FOODVAL[t]||0,gone:false,gt:0};
+  items.push(it);return it;
+}
+function spawnSpider(x,y){
+  const p=grounded(x,y);
+  const s={id:spId++,kind:'spider',x:p.x,y:p.y,hp:44,maxhp:44,spd:1.7,dir:0,fx:1,anim:0,mod:1,
+    dig:false,digPow:0,dmg:9,st:'wander',tx:p.x,ty:p.y,task:'Wandering the surface',chewing:null,
+    scanT:0,stuck:0,dead:false,target:null,hun:0,bob:0};
+  spiders.push(s);return s;
+}
+function rivalCount(){let c=0;for(const a of ants)if(a.role===3&&!a.dead)c++;return c}
+function spawnRivalColony(x,y){
+  const p=grounded(x,y);let n=0;
+  for(let i=0;i<7;i++){
+    const a=spawnAnt('rival',p.x+(Math.random()-.5)*3,p.y+(Math.random()-.5)*2);
+    if(a){a.home={x:p.x,y:p.y};a.task='Rival colony — hostiles! ⚔';n++}
+  }
+  if(n)toast('⚔ A rival colony emerges ('+n+' red ants)!');
+  else toast('Rival colony limit reached.');
+}
+function grounded(x,y){
+  const cx=clamp(x|0,0,TW-1),sy=groundY[cx];
+  let cy=clamp(y|0,0,TH-1);
+  if(cy<sy)cy=sy-1;                       // tapped the sky → stand on the ground
+  if(SOLID(tileAt(cx,cy))){               // inside solid → nearest air pocket above
+    let found=-1;
+    for(let yy=cy;yy>Math.max(0,cy-44);yy--)if(tiles[idx(cx,yy)]===T.AIR){found=yy;break}
+    cy=found>=0?found:Math.max(0,sy-1);
+  }
+  return{x:clamp(x,0.6,TW-1.6),y:cy+0.5};
+}
+function floodAt(wx,wy){
+  const cx=clamp(wx|0,1,TW-2),cy=clamp(wy|0,1,TH-2);
+  for(let dy=0;dy<3;dy++)for(let dx=-1;dx<=1;dx++){
+    const x=cx+dx,y=cy+dy;if(!inB(x,y))continue;const i=idx(x,y);
+    if(tiles[i]!==T.BEDROCK){tiles[i]=T.AIR;water[i]=dy===0?7:3;markDirty(x,y)}
+  }
+  skyDirty=true;recolSurface(cx);lightDirty=true;
+  toast('🌊 Water floods in!');
+}
+function poisonAt(wx,wy){
+  pois.push({x:wx,y:wy,r:3.2+Math.random()*1.8,life:16+Math.random()*6});
+  toast('☠ Toxic drops seep into the earth…');
+}
+function placeBeacon(x,y,type){
+  if(beacons.length>=6)beacons.shift();
+  beacons.push({x,y,type,life:type==='attack'?30:140,done:false});
+  lightDirty=true;
+  toast(type==='dig'?'📍 Order: DIG HERE — workers report!'
+    :type==='gather'?'📍 Order: GATHER HERE — foragers converge!'
+    :'📍 Order: ATTACK HERE — soldiers rally!');
+}
+
+/* ---------- particles ---------- */
+function addParts(x,y,n,col,spd,life){
+  for(let i=0;i<n;i++){
+    if(parts.length>=MAXPARTS)parts.shift();
+    const a=Math.random()*6.28,s=Math.random()*spd;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-spd*0.4,
+      life:life*(0.6+Math.random()*0.6),max:life,col,sz:0.07+Math.random()*0.13,g:5});
+  }
+}
+function updateParts(dt){
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];
+    p.life-=dt;
+    if(p.life<=0){parts.splice(i,1);continue}
+    p.vy+=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
+    if(p.g>0&&SOLID(tileAt(p.x|0,p.y|0))){p.vy=0;p.vx*=0.5;p.g=0;p.life=Math.min(p.life,0.35)}
+  }
+}
+
+/* ---------- pheromones ---------- */
+function diffusePhero(){
+  for(let y=1;y<TH-1;y++){
+    const row=y*TW;
+    for(let x=1;x<TW-1;x++){
+      const i=row+x;
+      if(SOLID(tiles[i])){foodP2[i]=foodP[i]*0.99;alarmP2[i]=alarmP[i]*0.99;continue}
+      const s=foodP[i],n=(foodP[i-1]+foodP[i+1]+foodP[i-TW]+foodP[i+TW])*0.25;
+      let v=(s+(n-s)*0.16)*0.985;foodP2[i]=v<0.25?0:v;
+      const s2=alarmP[i],n2=(alarmP[i-1]+alarmP[i+1]+alarmP[i-TW]+alarmP[i+TW])*0.25;
+      let v2=(s2+(n2-s2)*0.2)*0.977;alarmP2[i]=v2<0.25?0:v2;
+    }
+  }
+  let t=foodP;foodP=foodP2;foodP2=t;
+  t=alarmP;alarmP=alarmP2;alarmP2=t;
+  updatePheroCanvas();
+}
+
+/* ---------- water & moisture ---------- */
+function waterTick(){
+  let any=false;
+  for(let y=TH-2;y>=0;y--){
+    const row=y*TW;
+    for(let x=0;x<TW;x++){
+      const i=row+x,w=water[i];
+      if(w===0)continue;
+      if(tiles[i]!==T.AIR){water[i]=0;dirtyW.add(i);any=true;continue}
+      let moved=false;
+      if(y<TH-1){const b=i+TW;
+        if(tiles[b]===T.AIR&&water[b]<8){
+          const mv=Math.min(2,w,8-water[b]);water[i]-=mv;water[b]+=mv;
+          dirtyW.add(i);dirtyW.add(b);moved=true;any=true;
+        }}
+      if(!moved&&w>1){
+        const l=x>0?i-1:-1,r=x<TW-1?i+1:-1;
+        const canL=l>=0&&tiles[l]===T.AIR&&water[l]<w-1;
+        const canR=r>=0&&tiles[r]===T.AIR&&water[r]<w-1;
+        if(canL||canR){
+          if(canL&&(!canR||Math.random()<0.5)){water[l]++;water[i]--;dirtyW.add(i);dirtyW.add(l)}
+          else{water[r]++;water[i]--;dirtyW.add(i);dirtyW.add(r)}
+          moved=true;any=true;
+        }
+      }
+      if(water[i]===0){dirtyW.add(i);any=true}
+    }
+  }
+  if(any)lightDirty=true;
+}
+function moistTick(){
+  const it=weather.intensity;
+  for(let x=0;x<TW;x++){
+    const sy=surfaceY[x];
+    for(let d=0;d<10;d++){
+      const y=sy+d;if(y>=TH)break;const i=idx(x,y);
+      if(!SOLID(tiles[i]))break;
+      if(it>0.04)moist[i]=Math.min(100,moist[i]+it*5*(1-d/13));
+      else if(moist[i]>0)moist[i]=Math.max(0,moist[i]-1.4);
+    }
+  }
+  for(const d of decor){
+    if(d.type==='flower'&&!d.bloom){
+      const y=clamp(d.y+1,0,TH-1);
+      if(moist[idx(d.x,y)]>30){d.bloom=1;markDecor(d)}
+    }
+  }
+}
+function weatherUpdate(dt){
+  const w=weather;
+  w.timer-=dt;
+  if(w.timer<=0){
+    if(w.state==='clear'){
+      if(Math.random()<0.5){
+        w.state='rain';w.target=0.4+Math.random()*0.6;w.timer=70+Math.random()*120;
+        toast(w.target>0.82?'⛈ A storm rolls in…':'🌧 Rain begins to fall — the soil drinks.');
+      }else w.timer=110+Math.random()*200;
+    }else{w.state='clear';w.target=0;w.timer=130+Math.random()*220}
+  }
+  w.intensity+=clamp(w.target-w.intensity,-dt*0.3,dt*0.2);
+  w.flash=Math.max(0,w.flash-dt*2.5);
+  if(w.intensity>0.75&&Math.random()<dt*0.1)w.flash=1;
+  w.wind=0.25+Math.sin(simTime*0.13)*0.2+w.intensity*0.4;
+}
+
+/* ---------- movement core ---------- */
+function envMod(a,dt){
+  let m=1;
+  if(a.carry||a.carryDirt)m*=0.85;
+  const cx=clamp(a.x|0,0,TW-1),cy=clamp(a.y|0,0,TH-1),i=idx(cx,cy);
+  const w=water[i];
+  if(w>=5){m*=0.4;a.hp-=(w-4)*0.5*dt;if(Math.random()<dt*3)addParts(a.x,a.y,1,'#6fa0d8',0.8,1)}
+  else if(w>=2)m*=0.62;
+  if(a.y<groundY[cx]&&weather.intensity>0.04){
+    m*=1-0.3*weather.intensity;
+    if(a.role===0&&(a.st==='forage'||a.st==='trail'))m*=1-0.12*weather.intensity;
+  }
+  a.mod=m;
+}
+function dirScore(a,dx,dy,k){
+  const nx=a.x+dx*0.9,ny=a.y+dy*0.9;
+  if(nx<0||ny<-24||nx>=TW||ny>=TH)return-9;
+  const x=nx|0,y=ny|0,i=idx(x,y),t=tiles[i];
+  let s=0;
+  if(!SOLID(t))s+=2;else if(a.dig&&HARD[t]<1e8)s+=1.05;else s-=2.4;
+  const w=water[i];if(w>=5)s-=1.3;else if(w>=2)s-=0.3;
+  if(a.pherF){const f=foodP[i];if(f>1)s+=Math.min(2.2,f*0.012)}
+  if(a.pherA){const al=alarmP[i];if(al>1)s+=Math.min(2.6,al*0.014)}
+  s+=(Math.random()-0.5)*0.5;
+  if(k)s-=Math.abs(k)*0.22;
+  if(dy>0.3)s+=0.12;
+  return s;
+}
+function moveTo(a,tx,ty,dt){
+  const dx=tx-a.x,dy=ty-a.y,d=Math.sqrt(dx*dx+dy*dy);
+  if(d<0.55)return'arrived';
+  a.dir=Math.atan2(dy,dx);
+  if(Math.abs(dx)>0.05)a.fx=dx>0?1:-1;
+  let bestA=null,bs=-1e9;
+  for(let k=-2;k<=2;k++){
+    const ang=a.dir+k*0.55+(k?(Math.random()-0.5)*0.3:0);
+    const s=dirScore(a,Math.cos(ang),Math.sin(ang),k);
+    if(s>bs){bs=s;bestA=ang}
+  }
+  if(bestA===null)return'blocked';
+  a.dir=bestA;
+  const nx=a.x+Math.cos(bestA)*a.spd*a.mod*dt,ny=a.y+Math.sin(bestA)*a.spd*a.mod*dt;
+  const cx=clamp(nx|0,0,TW-1),cy=clamp(ny|0,0,TH-1),tt=tiles[idx(cx,cy)];
+  if(!SOLID(tt)){a.x=nx;a.y=ny;a.stuck=0;return'moving'}
+  if(a.dig&&HARD[tt]<1e8){
+    a.digT+=dt*a.digPow;
+    a.chewing=tileName(tt);
+    if(a.digT>=HARD[tt]){a.digT=0;a.chewing=null;breakTile(cx,cy,a)}
+    return'digging';
+  }
+  a.chewing=null;
+  a.stuck+=dt;
+  return'blocked';
+}
+
+/* ---------- queries ---------- */
+function nearestItem(x,y,r){
+  let best=null,bd=r*r;
+  for(const it of items){if(it.gone)continue;
+    const d=dist2(x,y,it.x,it.y);if(d<bd){bd=d;best=it}}
+  return best;
+}
+function nearestEnemy(x,y,r){
+  let best=null,bd=r*r,spider=false;
+  for(const s of spiders){if(s.dead)continue;const d=dist2(x,y,s.x,s.y);if(d<bd){bd=d;best=s;spider=true}}
+  for(const a of ants){if(a.role!==3||a.dead)continue;const d=dist2(x,y,a.x,a.y);if(d<bd){bd=d;best=a}}
+  return best?{ref:best,spider}:null;
+}
+function nearestHostile(x,y,r,self){
+  const myFac=self.role===3?1:0;let best=null,bd=r*r;
+  for(const s of spiders){if(s.dead)continue;const d=dist2(x,y,s.x,s.y);if(d<bd){bd=d;best=s}}
+  for(const a of ants){if(a===self||a.dead)continue;const fac=a.role===3?1:0;
+    if(fac===myFac)continue;const d=dist2(x,y,a.x,a.y);if(d<bd){bd=d;best=a}}
+  return best;
+}
+function pickRoomTile(room){
+  const list=room===RSTORE?rooms.storage:room===RNURS?rooms.nursery:room===RTRASH?rooms.trash:null;
+  if(list&&list.length)return list[(Math.random()*list.length)|0];
+  for(let t=0;t<20;t++){
+    const x=clamp((rooms.queen.x+(Math.random()-.5)*16)|0,1,TW-2),
+          y=clamp((rooms.queen.y+(Math.random()-.5)*12)|0,1,TH-2);
+    if(tiles[idx(x,y)]===T.AIR)return{x,y};
+  }
+  return{x:rooms.queen.x|0,y:rooms.queen.y|0};
+}
+
+/* ---------- combat & death ---------- */
+function bite(att,vic,dt){
+  vic.hp-=att.dmg*dt;
+  dropAlarm(vic.x,vic.y,130);
+  if(vic.hp<=0){
+    if(vic.kind==='spider')killSpider(vic);
+    else killAnt(vic);
+  }
+}
+function killAnt(a){
+  if(a.dead)return;a.dead=true;
+  dropAlarm(a.x,a.y,250);
+  if(a.carry)spawnItem(a.x,a.y,a.carry);
+  a.order=null;a.rally=null;
+  addParts(a.x,a.y,3,'#8a5a2b',1.4,1);
+  if(selected===a){selected=null;trackSel=false;$('inspect').classList.add('hidden')}
+  if(a.role===2)toast('👑💀 The queen has died! Spawn a new one with the 🐜 tool.');
+}
+function killSpider(s){
+  if(s.dead)return;s.dead=true;enemyKills++;
+  spawnItem(s.x,s.y,'beetle');
+  addParts(s.x,s.y,5,'#3a2a1c',2,1.2);
+  if(selected===s){selected=null;trackSel=false;$('inspect').classList.add('hidden')}
+}
+function cullDead(){
+  if(ants.some(a=>a.dead))ants=ants.filter(a=>!a.dead);
+  if(spiders.some(s=>s.dead))spiders=spiders.filter(s=>!s.dead);
+  if(items.some(i=>i.gone))items=items.filter(i=>!i.gone);
+}
+
+/* ---------- worker AI ---------- */
+function startEat(a){
+  a.st='eat';const p=pickRoomTile(RSTORE);
+  a.tx=p.x+.5;a.ty=p.y+.5;a.task='Hungry — heading to food stores';a.scanT=0;
+}
+function handleEat(a,dt){
+  if(a.carry){depositFood(a);a.hun=Math.max(0,a.hun-35);a.task='Dropped off lunch, then eating 🍎';}
+  const r=moveTo(a,a.tx,a.ty,dt);
+  if(r==='arrived'){
+    if(stock>0){stock--;a.hun=0;a.task='Eating 🍎';addParts(a.x,a.y-0.3,2,'#c23b4a',1,0.8);a.st='idle';a.scanT=0.8;}
+    else{a.hun=72;a.task='Starving! No food in stores…';a.scanT=0.5;a.st='idle';}
+  }
+}
+function depositFood(a){
+  if(!a.carry)return;
+  if(a.carry==='gem'){gems++;addParts(a.x,a.y,4,'#ffe08a',1.6,1.2);a.task='Gem stashed ✦';}
+  else{stock=Math.min(60,stock+(FOODVAL[a.carry]||1));a.task='Deposited '+(a.carry)+' in storage'}
+  storedSpr.push({x:a.x,y:a.y,t:a.carry});
+  if(storedSpr.length>90)storedSpr.shift();
+  a.carry=null;a.pherF=false;a.scanT=0;
+}
+function depositMound(a){
+  const ex=rooms.entrance.x;
+  for(let tr=0;tr<6;tr++){
+    let x=clamp(ex+((Math.random()*7)|0)-3,1,TW-2);
+    if(Math.abs(x-ex)<=1)x=clamp(ex+(x<ex?-2:2),1,TW-2); // keep the entrance hole open
+    const gy=groundY[x],ty=surfaceY[x]-1;
+    if(ty>gy-17&&ty<gy&&tiles[idx(x,ty)]===T.AIR){
+      setTile(x,ty,T.DIRT);moundCount++;
+      addParts(x+.5,ty+.5,3,'#7d5836',1.4,1.4);
+      a.task='Raising the mound ⛰';
+      return true;
+    }
+  }
+  return false;
+}
+function findDigTarget(cx,cy){
+  for(let tr=0;tr<16;tr++){
+    const ang=Math.random()*6.28,rr=2+Math.random()*7;
+    const x=clamp((cx+Math.cos(ang)*rr)|0,1,TW-2),y=clamp((cy+Math.sin(ang)*rr)|0,1,TH-2);
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const xx=x+dx,yy=y+dy;
+      if(!inB(xx,yy))continue;
+      const t2=tiles[idx(xx,yy)];
+      if(SOLID(t2)&&t2!==T.BEDROCK){
+        for(const[ax,ay]of NB4){
+          const axx=xx+ax,ayy=yy+ay;
+          if(inB(axx,ayy)&&tiles[idx(axx,ayy)]===T.AIR)return{x:xx,y:yy};
+        }
+      }
+    }
+  }
+  return null;
+}
+function routeUp(a){
+  const ex=rooms.entrance.x,gy=groundY[ex];
+  const qc=rooms.cen.queen||rooms.queen;
+  const wps=[];
+  if(a.y>qc.y+4)wps.push({x:qc.x,y:qc.y});
+  wps.push({x:ex+.5,y:clamp(SURF+20,1,TH-2)});
+  wps.push({x:ex+.5,y:gy-1.2});
+  return wps;
+}
+function routeDown(a,dest){
+  const ex=rooms.entrance.x,gy=groundY[ex];
+  const qc=rooms.cen.queen||rooms.queen;
+  const wps=[{x:ex+.5,y:gy-1.2},{x:ex+.5,y:clamp(SURF+20,1,TH-2)}];
+  if(dest&&dest.y>qc.y+4)wps.push({x:qc.x,y:qc.y});
+  if(dest)wps.push({x:dest.x,y:dest.y});
+  return wps;
+}
+function followRoute(a,dt){
+  if(!a.wps||!a.wps.length)return'arrived';
+  const wp=a.wps[Math.min(a.wpI,a.wps.length-1)];
+  const r=moveTo(a,wp.x,wp.y,dt);
+  if(r==='arrived'){
+    if(a.wpI<a.wps.length-1)a.wpI++;
+    else return'arrived';
+  }
+  if(a.stuck>3){a.stuck=0;a.wps=null}
+  return'moving';
+}
+function workerDecide(a){
+  a.pherF=false;a.pherA=false;
+  // sticky states: don't re-target mid-job (prevents oscillation at the entrance)
+  if(a.st==='forage'&&a.item&&!a.item.gone)return;
+  if(a.st==='return'&&a.carry)return;
+  if(a.st==='haul'&&a.carryDirt)return;
+  if(a.st==='plant'&&a.carry)return;
+  if(a.st==='eat')return;
+  if(a.st==='expand')return;
+  if(a.st==='surf'&&simTime-a.surfT<55)return;
+  if(a.carry){
+    if(a.carry==='seed'){
+      const cx=clamp(a.x|0,0,TW-1);
+      a.st='plant';a.tx=clamp(a.x,1,TW-2);a.ty=groundY[cx]-0.8;
+      a.task=a.y<groundY[cx]?'Planting seed 🌱':'Carrying seed up to plant it 🌱';
+      return;
+    }
+    a.st='return';
+    const cx=clamp(a.x|0,0,TW-1);
+    if(a.y<groundY[cx]+1){ // above ground → route down the entrance shaft first
+      a.viaE=1;a.tx=rooms.entrance.x+.5;a.ty=groundY[rooms.entrance.x]-0.8;
+      a.task='Bringing food into the nest';
+    }else{
+      a.viaE=0;const p=pickRoomTile(RSTORE);
+      a.tx=p.x+.5;a.ty=p.y+.5;a.task='Hauling '+(a.carry)+' down to storage';
+    }
+    return;
+  }
+  if(a.carryDirt){a.st='haul';a.haulToTrash=false;
+    a.tx=rooms.entrance.x+.5;a.ty=surfaceY[rooms.entrance.x]-0.6;
+    a.task='Hauling dirt up to build the mound';return}
+  const e=nearestHostile(a.x,a.y,5,a);
+  if(e){a.st='flee';a.fleeT=1.6;a.tx=clamp(a.x+(a.x-e.x)*3,1,TW-2);a.ty=clamp(a.y+(a.y-e.y)*3,-20,TH-2);
+    a.task='Fleeing from danger!!';dropAlarm(a.x,a.y,200);return}
+  if(a.order&&a.order.type==='dig'){a.st='digorder';a.task='Digging toward the beacon';return}
+  if(a.order&&a.order.type==='gather'){a.st='gatherord';a.task='Converging on gather beacon';return}
+  if(a.hun>=100){startEat(a);return}
+  const it=nearestItem(a.x,a.y,16);
+  if(it&&(dayLight()>0.22||Math.random()<0.55)){
+    a.st='forage';a.item=it;a.tx=it.x;a.ty=it.y;a.task='Foraging for '+(it.t);return}
+  const stockLow=stock<25;
+  // organise a surface foray — berries and treats fall above!
+  if(dayLight()>0.15&&((stockLow&&Math.random()<0.55)||Math.random()<0.13)){
+    a.st='surf';a.surfT=simTime;a.tx=rooms.entrance.x+.5;
+    a.ty=groundY[rooms.entrance.x]-0.8;a.task='Foray to the surface 🌤';return}
+  // follow strong fresh food trails (leashed: max ~9s per stretch)
+  const cx=clamp(a.x|0,0,TW-1),cy=clamp(a.y|0,0,TH-1);
+  if(!(a.st==='trail'&&simTime-(a.trailT||0)>9)&&foodP[idx(cx,cy)]>25&&Math.random()<(stockLow?0.3:0.8)){
+    if(a.st!=='trail')a.trailT=simTime;
+    a.st='trail';a.pherF=true;a.task='Following food pheromones';return}
+  // voluntary tunnel expansion
+  if(Math.random()<0.07&&stock>4){
+    const tgt=findDigTarget(rooms.queen.x,rooms.queen.y+8);
+    if(tgt){a.st='expand';a.exN=0;a.tx=tgt.x+.5;a.ty=tgt.y+.5;a.task='Expanding the tunnels ⛏';return}
+  }
+  if(brood.length&&Math.random()<0.3){
+    const b=brood[(Math.random()*brood.length)|0];
+    a.st='tend';a.tx=b.x;a.ty=b.y;a.task='Tending the brood 🥚';return}
+  a.st='idle';
+  a.tx=clamp(rooms.queen.x+(Math.random()-.5)*16,1,TW-2);
+  a.ty=clamp(rooms.queen.y+(Math.random()-.5)*12,1,TH-2);
+  a.task='Idle wander';
+}
+function runWorker(a,dt){
+  switch(a.st){
+    case'forage':{
+      if(!a.item||a.item.gone){a.scanT=0;break}
+      const r=moveTo(a,a.item.x,a.item.y,dt);
+      if(r==='arrived'){
+        a.item.gone=true;a.carry=a.item.t;a.item=null;a.scanT=0;
+        dropFoodP(a.x,a.y,255);a.pherF=true;
+        a.task='Picked up '+(a.carry)+'!';
+        addParts(a.x,a.y,2,FOODCOL[a.carry]||'#fff',1.2,0.8);
+      }else if(r==='blocked'&&a.stuck>0.9)a.scanT=0;
+      break}
+    case'return':{
+      if(!a.carry){a.st='idle';a.scanT=0.3;a.wps=null;break}
+      if(a.viaE===1){ // above ground → route down through the entrance
+        if(!a.wps){
+          const p=pickRoomTile(RSTORE);
+          a.wps=routeDown(a,p?{x:p.x+.5,y:p.y+.5}:null);a.wpI=0;a.viaE=2;
+        }
+        if(followRoute(a,dt)==='arrived'){a.viaE=0;a.wps=null;depositFood(a)}
+      }else{
+        if(!a.wps){
+          const p=pickRoomTile(RSTORE);
+          a.wps=p?[{x:p.x+.5,y:p.y+.5}]:null;a.wpI=0;
+        }
+        if(!a.wps){depositFood(a);break}
+        if(followRoute(a,dt)==='arrived'){a.wps=null;depositFood(a)}
+      }
+      if(Math.random()<dt*2)dropFoodP(a.x,a.y,110);
+      break}
+    case'surf':{
+      const ex=rooms.entrance.x;
+      const cx=clamp(a.x|0,0,TW-1);
+      if(a.y>groundY[cx]+1){ // underground → route up through the nest
+        if(!a.wps){a.wps=routeUp(a);a.wpI=0}
+        followRoute(a,dt);
+        a.task='Climbing to the surface ('+(a.wpI+1)+'/'+(a.wps?a.wps.length:1)+')';
+      }else{ // above ground: scan the land for treats
+        a.wps=null;
+        a.gT-=dt;
+        if(a.gT<=0){
+          a.gT=0.6;
+          const it2=nearestItem(a.x,a.y,24);
+          if(it2){a.st='forage';a.item=it2;a.scanT=0;a.task='Surface foraging for '+(it2.t);break}
+        }
+        if(Math.random()<dt*0.9){
+          a.tx=clamp(a.x+(Math.random()-.5)*22,2,TW-3);
+          a.ty=groundY[clamp(a.tx|0,0,TW-1)]-0.6;
+        }
+        a.task=a.task&&a.task.indexOf('Surface')===0?a.task:'Patrolling the surface for food';
+        moveTo(a,a.tx,a.ty,dt);
+        if(simTime-a.surfT>50&&stock>8){a.scanT=0;a.surfT=0}
+      }
+      break}
+    case'expand':{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived'){
+        a.exN++;
+        if(a.exN>=3+((Math.random()*3)|0)){a.st='idle';a.scanT=0.4;a.exN=0;a.task='Tunnel section complete';}
+        else{
+          const nt=findDigTarget(a.x,a.y);
+          if(nt){a.tx=nt.x+.5;a.ty=nt.y+.5;a.task='Expanding the tunnels ⛏'}
+          else{a.st='idle';a.scanT=0.4;a.exN=0}
+        }
+      }
+      break}
+    case'plant':{
+      const cx=clamp(a.x|0,0,TW-1);
+      if(a.y>groundY[cx]+1){
+        if(!a.wps){a.wps=routeUp(a);a.wpI=0}
+        followRoute(a,dt);
+        a.task='Carrying seed up to plant it 🌱';
+      }else{
+        a.wps=null;
+        const r=moveTo(a,a.tx,groundY[cx]-0.8,dt);
+        if(r==='arrived'){
+          const d={type:Math.random()<0.45?'flower':'tuft',x:cx,y:groundY[cx],s:Math.random(),bloom:0};
+          decor.push(d);markDecor(d);
+          a.carry=null;a.scanT=0;
+          a.task='Planted a seed 🌱';addParts(a.x,a.y-0.4,3,'#7ec850',1.2,1.2);
+        }
+      }
+      break}
+    case'haul':{
+      if(!a.carryDirt){a.st='idle';a.scanT=0.3;a.wps=null;break}
+      const cx=clamp(a.x|0,0,TW-1);
+      if(a.haulToTrash){
+        if(!a.wps){
+          const p=pickRoomTile(RTRASH);
+          a.wps=p&&a.y>groundY[cx]+1?routeDown(a,{x:p.x+.5,y:p.y+.5}):[{x:(p?p.x:a.x)+.5,y:(p?p.y:a.y)+.5}];
+          a.wpI=0;
+        }
+        if(followRoute(a,dt)==='arrived'){a.carryDirt=false;a.wps=null;a.scanT=0;a.task='Dumped dirt in the trash pit'}
+        else a.task='Hauling dirt to the trash pit';
+      }else if(a.y>groundY[cx]+1){
+        if(!a.wps){a.wps=routeUp(a);a.wpI=0}
+        followRoute(a,dt);
+        a.task='Hauling dirt up to build the mound';
+      }else{
+        a.wps=null;
+        const r=moveTo(a,rooms.entrance.x+.5,groundY[rooms.entrance.x]-0.8,dt);
+        if(r==='arrived'){
+          if(depositMound(a)){a.carryDirt=false;a.scanT=0}
+          else{a.haulToTrash=true;a.wps=null;a.task='Mound is full — dirt to the trash'}
+        }else a.task='Hauling dirt up to build the mound';
+      }
+      break}
+    case'eat':handleEat(a,dt);break;
+    case'tend':{
+      let b=null,bd=16;
+      for(const br of brood){if(br.st!==1)continue;const d=dist2(a.x,a.y,br.x,br.y);if(d<bd){bd=d;b=br}}
+      if(!b){a.scanT=0;break}
+      const r=moveTo(a,b.x,b.y,dt);
+      if(r==='arrived'){b.t+=5;a.scanT=0;a.task='Fed the larva';addParts(b.x,b.y,2,'#e8d9a0',1,0.7)}
+      break}
+    case'flee':{
+      a.fleeT-=dt;moveTo(a,a.tx,a.ty,dt);
+      if(a.fleeT<=0||dist2(a.x,a.y,a.tx,a.ty)<2)a.scanT=0;
+      break}
+    case'trail':{
+      const cx=clamp(a.x|0,1,TW-2),cy=clamp(a.y|0,1,TH-2),i=idx(cx,cy);
+      if(foodP[i]<6&&Math.random()<0.12){a.scanT=0;a.pherF=false;break}
+      a.pherF=true;
+      let bi=-1,bv=foodP[i];
+      for(const[dx,dy]of NB4){
+        const j=idx(cx+dx,cy+dy),v=foodP[j];
+        if(v>bv&&(!SOLID(tiles[j])||a.dig)){bv=v;bi=j}
+      }
+      if(bi>=0){a.tx=(bi%TW)+.5;a.ty=((bi/TW)|0)+.5;moveTo(a,a.tx,a.ty,dt)}
+      else moveTo(a,a.x+(Math.random()-.5)*4,a.y+(Math.random()-.5)*4,dt);
+      if(Math.random()<dt*1.6){
+        const it=nearestItem(a.x,a.y,4);
+        if(it){a.st='forage';a.item=it;a.scanT=0}
+      }
+      break}
+    case'idle':{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived'||a.stuck>1.2)a.scanT=0;
+      break}
+    case'digorder':{
+      const b=a.order;
+      if(!b){a.scanT=0;break}
+      if(dist2(a.x,a.y,b.x,b.y)>6){moveTo(a,b.x,b.y,dt);break}
+      if((a.digCount||0)>=13){b.done=true;a.order=null;a.scanT=0;toast('📍 A fresh chamber is dug!');break}
+      a.dgT-=dt;
+      if(a.dgT<=0){
+        a.dgT=0.3;let found=null;
+        for(let t=0;t<8&&!found;t++){
+          const ang=Math.random()*6.28,rr=0.8+Math.random()*1.9;
+          const x=clamp((b.x+Math.cos(ang)*rr)|0,1,TW-2),y=clamp((b.y+Math.sin(ang)*rr)|0,1,TH-2);
+          const tt=tiles[idx(x,y)];
+          if(SOLID(tt)&&tt!==T.BEDROCK)found={x,y};
+        }
+        if(found){a.tx=found.x+.5;a.ty=found.y+.5;a.task='Excavating a chamber…'}
+        else a.task='Loose earth — nothing left to dig';
+      }
+      moveTo(a,a.tx,a.ty,dt);
+      break}
+    case'gatherord':{
+      const b=a.order;
+      if(!b){a.scanT=0;break}
+      if(dist2(a.x,a.y,b.x,b.y)>9){moveTo(a,b.x,b.y,dt);a.task='Converging on the gather beacon';break}
+      a.gT-=dt;
+      if(a.gT<=0){
+        a.gT=0.8;
+        const it=nearestItem(a.x,a.y,14);
+        if(it){a.st='forage';a.item=it;a.task='Gathering '+(it.t);break}
+        dropFoodP(a.x,a.y,70);
+      }
+      if(Math.random()<dt*0.9){a.tx=b.x+(Math.random()-.5)*5;a.ty=b.y+(Math.random()-.5)*5}
+      moveTo(a,a.tx,a.ty,dt);
+      break}
+    default:a.scanT=0;
+  }
+}
+function updateWorker(a,dt){
+  a.scanT-=dt;
+  if(a.scanT<=0){a.scanT=0.3+Math.random()*0.3;workerDecide(a)}
+  runWorker(a,dt);
+  a.hun+=dt*0.4;
+  if(a.hun>=100&&a.st!=='eat'&&a.st!=='flee')startEat(a);
+  if(a.hp<a.maxhp&&(a.st==='idle'||a.st==='tend'||a.st==='eat'))a.hp=Math.min(a.maxhp,a.hp+dt*0.7);
+}
+
+/* ---------- soldier AI ---------- */
+function soldierDecide(a){
+  a.pherA=true;
+  if(a.rally&&a.rally.life>0&&!a.rally.done){
+    a.st='rally';a.tx=a.rally.x;a.ty=a.rally.y;a.task='Answering the attack beacon ⚔';return}
+  const e=nearestEnemy(a.x,a.y,16);
+  if(e){a.st='attack';a.target=e.ref;a.task='Attacking '+(e.spider?'a spider 🕷':'a rival ant');return}
+  const cx=clamp(a.x|0,1,TW-2),cy=clamp(a.y|0,1,TH-2);
+  let bv=45,bi=-1;
+  const i0=idx(cx,cy);if(alarmP[i0]>bv){bv=alarmP[i0];bi=i0}
+  for(const[dx,dy]of NB4){const j=idx(cx+dx,cy+dy);if(alarmP[j]>bv){bv=alarmP[j];bi=j}}
+  if(bi>=0){a.st='alarmpos';a.tx=(bi%TW)+.5;a.ty=((bi/TW)|0)+.5;
+    a.task='Rushing to alarm pheromones';return}
+  const q=rooms.queen;let qe=null;
+  for(const s of spiders)if(!s.dead&&dist2(s.x,s.y,q.x,q.y)<100){qe=s;break}
+  if(!qe)for(const r of ants)if(r.role===3&&!r.dead&&dist2(r.x,r.y,q.x,q.y)<144){qe=r;break}
+  if(qe){a.st='guard';a.tx=q.x+(Math.random()-.5)*5;a.ty=q.y+(Math.random()-.5)*4;
+    a.task='Guarding the queen 👑';return}
+  if(a.hun>=100){startEat(a);return}
+  a.st='patrol';
+  const ex=rooms.entrance.x;
+  const wps=[
+    {x:ex+.5,y:groundY[ex]-0.6},
+    {x:ex+.5,y:clamp(SURF+12,1,TH-2)},
+    {x:rooms.queen.x,y:rooms.queen.y},
+    pickRoomTile(RSTORE),
+    {x:clamp(ex+((Math.random()*21)|0)-10,1,TW-2)+.5,y:0}
+  ];
+  wps[4].y=groundY[clamp(wps[4].x|0,0,TW-1)]-0.6;
+  a.wpI=(a.wpI+1)%wps.length;
+  a.tx=wps[a.wpI].x;a.ty=wps[a.wpI].y;a.task='Patrolling the colony';
+}
+function runSoldier(a,dt){
+  switch(a.st){
+    case'attack':{
+      const e=a.target;
+      if(!e||e.hp<=0||e.dead){a.scanT=0;break}
+      const dx=e.x-a.x,dy=e.y-a.y,d=Math.sqrt(dx*dx+dy*dy);
+      if(d<1.0){
+        bite(a,e,dt);a.task='Fighting!';
+        if(Math.random()<dt*6)addParts((a.x+e.x)/2,(a.y+e.y)/2,1,'#b03a2a',1.4,0.8);
+      }else moveTo(a,e.x,e.y,dt);
+      break}
+    case'alarmpos':{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived')a.scanT=0;
+      break}
+    case'guard':{
+      moveTo(a,a.tx,a.ty,dt);
+      if(Math.random()<dt*0.5)a.scanT=0;
+      break}
+    case'rally':{
+      const e=nearestEnemy(a.x,a.y,12);
+      if(e){a.st='attack';a.target=e.ref;a.task='Attacking '+(e.spider?'a spider 🕷':'a rival ant');break}
+      moveTo(a,a.tx,a.ty,dt);
+      break}
+    case'patrol':{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived'){a.waitT+=dt;if(a.waitT>1.2+Math.random()*1.5){a.waitT=0;a.scanT=0}}
+      else if(a.stuck>1.4)a.scanT=0;
+      break}
+    case'eat':handleEat(a,dt);break;
+    default:a.scanT=0;
+  }
+}
+function updateSoldier(a,dt){
+  a.scanT-=dt;
+  if(a.scanT<=0){a.scanT=0.45+Math.random()*0.3;soldierDecide(a)}
+  runSoldier(a,dt);
+  a.hun+=dt*0.38;
+  if(a.hun>=100&&a.st!=='eat'&&a.st!=='attack')startEat(a);
+  if(a.hp<a.maxhp&&a.st!=='attack')a.hp=Math.min(a.maxhp,a.hp+dt*0.8);
+}
+
+/* ---------- queen AI ---------- */
+function updateQueen(a,dt){
+  a.scanT-=dt;
+  if(a.scanT<=0){
+    a.scanT=1.3;
+    a.tx=clamp(rooms.queen.x+(Math.random()-.5)*5,1,TW-2);
+    a.ty=clamp(rooms.queen.y+(Math.random()-.5)*3.5,1,TH-2);
+    a.task='Ruling the colony 👑';
+  }
+  a.layT-=dt;
+  if(a.layT<=0){
+    a.layT=19+Math.random()*13;
+    if(stock>=12&&ants.length+brood.length<MAXANTS){
+      stock-=3;
+      const p=pickRoomTile(RNURS);
+      brood.push({x:p.x+.5,y:p.y+.5,st:0,t:0});
+      a.task='Laid an egg 🥚';
+      addParts(p.x+.5,p.y+.5,2,'#f0ead8',1,0.9);
+    }
+  }
+  moveTo(a,a.tx,a.ty,dt*0.75);
+}
+
+/* ---------- rival AI ---------- */
+function updateRival(a,dt){
+  a.scanT-=dt;
+  if(a.scanT<=0){
+    a.scanT=0.4+Math.random()*0.3;
+    if(a.carry){a.st='rreturn';a.tx=a.home.x;a.ty=a.home.y;a.task='Returning loot to the rival nest'}
+    else if(Math.random()<0.35||a.fed>2){
+      a.st='raid';a.tx=rooms.queen.x+(Math.random()-.5)*6;a.ty=rooms.queen.y+(Math.random()-.5)*4;
+      a.task='Raiding the colony!! ⚔';
+    }else{
+      const it=nearestItem(a.x,a.y,20);
+      if(it){a.st='rforage';a.item=it;a.task='Rival foraging'}
+      else{a.st='rwander';a.tx=clamp(a.home.x+(Math.random()-.5)*34,1,TW-2);
+        a.ty=clamp(a.home.y+(Math.random()-.5)*12,-20,TH-2);a.task='Rival patrol'}
+    }
+  }
+  switch(a.st){
+    case'rforage':{
+      if(!a.item||a.item.gone){a.scanT=0;break}
+      const r=moveTo(a,a.item.x,a.item.y,dt);
+      if(r==='arrived'){a.item.gone=true;a.carry=a.item.t;a.item=null;a.scanT=0}
+      break}
+    case'rreturn':{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived'){a.carry=null;a.fed++;a.scanT=0}
+      break}
+    case'raid':{
+      moveTo(a,a.tx,a.ty,dt);
+      if(dist2(a.x,a.y,a.tx,a.ty)<3){a.tx=rooms.queen.x+(Math.random()-.5)*7;a.ty=rooms.queen.y+(Math.random()-.5)*5}
+      break}
+    default:{
+      const r=moveTo(a,a.tx,a.ty,dt);
+      if(r==='arrived'||a.stuck>1.2)a.scanT=0;
+    }
+  }
+  // opportunistic biting
+  const v=nearestHostile(a.x,a.y,1.3,a);
+  if(v&&dist2(a.x,a.y,v.x,v.y)<1.4)bite(a,v,dt);
+  if(a.hp<=0)killAnt(a);
+}
+
+/* ---------- spider AI ---------- */
+function updateSpider(s,dt){
+  s.scanT-=dt;s.anim+=dt*s.spd;
+  if(s.scanT<=0){
+    s.scanT=0.6;
+    if(s.st==='hunt'){
+      if(!s.target||s.target.dead||s.target.hp<=0){s.st='wander';s.scanT=0}
+    }
+    if(s.st!=='hunt'){
+      let best=null,bd=42;
+      for(const a of ants){if(a.role===3||a.dead)continue;
+        const d=dist2(s.x,s.y,a.x,a.y);if(d<bd){bd=d;best=a}}
+      if(best){s.st='hunt';s.target=best;s.task='Hunting ants 🕷';s.scanT=0.4}
+      else if(Math.abs(s.x-rooms.entrance.x)<3&&Math.random()<0.3){
+        s.st='descend';s.tx=rooms.entrance.x+.5;s.ty=SURF+18;s.task='Creeping down the nest entrance';
+      }else{
+        s.tx=clamp(s.x+(Math.random()-.5)*38,2,TW-3);
+        s.ty=groundY[clamp(s.tx|0,0,TW-1)]-0.6;
+        s.st='wander';s.task='Wandering the surface';
+      }
+    }
+  }
+  if(s.st==='hunt'&&s.target&&!s.target.dead){
+    const d=Math.hypot(s.target.x-s.x,s.target.y-s.y);
+    if(d<0.95){
+      s.target.hp-=9*dt;dropAlarm(s.target.x,s.target.y,160);
+      s.task='Biting!';
+      if(Math.random()<dt*5)addParts((s.x+s.target.x)/2,(s.y+s.target.y)/2,1,'#6e2a2a',1.2,0.7);
+      if(s.target.hp<=0)killAnt(s.target);
+    }else moveTo(s,s.target.x,s.target.y,dt);
+  }else if(s.st==='descend'){
+    const r=moveTo(s,s.tx,s.ty,dt);
+    if(r==='arrived'||s.stuck>1.5){s.st='wander';s.scanT=0}
+  }else{
+    const cx=clamp(s.tx|0,0,TW-1);
+    moveTo(s,s.tx,groundY[cx]-0.6,dt);
+    if(s.stuck>1){s.scanT=0}
+  }
+  if(s.hp<=0)killSpider(s);
+}
+
+/* ---------- brood / items / beacons / poison / trees ---------- */
+function updateBrood(dt){
+  for(let i=brood.length-1;i>=0;i--){
+    const b=brood[i];
+    if(b.st===0){b.t+=dt;if(b.t>15){b.st=1;b.t=0}}
+    else if(b.st===1){
+      if(stock>=0.04){stock-=0.035*dt;b.t+=dt}
+      else b.t+=dt*0.12;
+      if(b.t>20){b.st=2;b.t=0}
+    }else{
+      b.t+=dt;
+      if(b.t>11){
+        brood.splice(i,1);
+        const threatened=spiders.length>0||rivalCount()>0;
+        const role=(threatened&&Math.random()<0.55)||(Math.random()<0.28)?'soldier':'worker';
+        const na=spawnAnt(role,b.x,b.y);
+        if(na){na.task='Newly hatched! 🎉';addParts(b.x,b.y,3,'#f0ead8',1.2,1)}
+      }
+    }
+  }
+}
+function plantAt(x,y){
+  const cx=clamp(x|0,0,TW-1),sy=groundY[cx];
+  const d={type:Math.random()<0.4?'flower':'tuft',x:cx,y:sy,s:Math.random(),
+    bloom:Math.random()<0.25?1:0};
+  decor.push(d);markDecor(d);
+}
+function updateItems(dt){
+  for(const it of items){
+    if(it.gone)continue;
+    if(it.t==='seed'){
+      const cx=clamp(it.x|0,0,TW-1);
+      if(it.y<groundY[cx]+0.6){
+        it.gt+=dt;
+        const m=moist[idx(cx,clamp(groundY[cx]+1,0,TH-1))];
+        if(it.gt>14&&m>22){it.gone=true;plantAt(it.x,it.y)}
+      }
+    }
+  }
+}
+function updatePoison(dt){
+  for(let i=pois.length-1;i>=0;i--){
+    const p=pois[i];p.life-=dt;
+    if(p.life<=0){pois.splice(i,1);continue}
+    if(Math.random()<dt*9)addParts(p.x+(Math.random()-.5)*p.r*1.5,p.y+(Math.random()-.5)*p.r*1.5,1,'#7ec850',0.7,1.8);
+    const r2=p.r*p.r;
+    for(const a of ants){if(a.dead)continue;
+      if(dist2(a.x,a.y,p.x,p.y)<r2){a.hp-=3.4*dt;a.task='Poisoned!! ☠';if(a.hp<=0)killAnt(a)}}
+    for(const s of spiders){if(s.dead)continue;
+      if(dist2(s.x,s.y,p.x,p.y)<r2){s.hp-=3.4*dt;if(s.hp<=0)killSpider(s)}}
+    for(const it of items){if(!it.gone&&dist2(it.x,it.y,p.x,p.y)<r2&&Math.random()<dt*0.3)it.gone=true}
+    for(const d of decor.slice()){
+      if(d.type!=='tree'&&dist2(d.x,d.y-1,p.x,p.y)<(p.r+1)*(p.r+1))killDecor(d);
+    }
+  }
+}
+function updateBeacons(dt){
+  beaconT-=dt;if(beaconT>0)return;beaconT=1;
+  for(let i=beacons.length-1;i>=0;i--){
+    const b=beacons[i];
+    b.life-=1;
+    if(b.life<=0||b.done){beacons.splice(i,1);lightDirty=true;continue}
+    if(b.type==='dig'){
+      let air=0;
+      for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+        const x=(b.x+dx)|0,y=(b.y+dy)|0;
+        if(inB(x,y)&&dx*dx+dy*dy<=12&&tiles[idx(x,y)]===T.AIR)air++;
+      }
+      if(air>=7){b.done=true;toast('📍 Chamber excavated!');continue}
+      let n=0;
+      for(const a of ants)if(a.role===0&&!a.carry&&!a.carryDirt&&!a.order&&dist2(a.x,a.y,b.x,b.y)<1600){
+        a.order=b;a.st='digorder';a.tx=b.x;a.ty=b.y;a.scanT=0;a.digCount=0;a.task='Digging toward the beacon';n++;
+        if(n>=5)break;
+      }
+    }else if(b.type==='gather'){
+      let n=0;
+      for(const a of ants)if(a.role===0&&!a.carry&&!a.carryDirt&&!a.order&&dist2(a.x,a.y,b.x,b.y)<2500){
+        a.order=b;a.st='gatherord';a.scanT=0;n++;if(n>=6)break;
+      }
+    }else{
+      let n=0;
+      for(const a of ants)if(a.role===1&&!a.dead&&!a.rally&&dist2(a.x,a.y,b.x,b.y)<3600){
+        a.rally=b;n++;if(n>=6)break;
+      }
+    }
+  }
+  for(const a of ants){
+    if(a.order&&!beacons.includes(a.order)){a.order=null;a.scanT=0}
+    if(a.rally&&!beacons.includes(a.rally))a.rally=null;
+  }
+}
+function updateTrees(dt){
+  treeT-=dt;if(treeT>0)return;treeT=1.1;
+  for(const t of trees){
+    if(t.berries>0&&Math.random()<0.1){
+      t.berries--;
+      const bx=clamp(t.x+((Math.random()*7)|0)-3,1,TW-2);
+      spawnItem(Math.random()<0.82?'berry':'seed',bx+.5,groundY[bx]-0.4);
+      if(t.deco)markDecor(t.deco);
+    }
+    // berries slowly regrow — the forest is renewable
+    if(t.berries<t.maxB&&Math.random()<0.09){t.berries++;if(t.deco)markDecor(t.deco)}
+  }
+}
+
+/* ---------- master step ---------- */
+function stepSim(dt){
+  simTime+=dt;
+  timeOfDay+=dt/DAYLEN;
+  if(timeOfDay>=1){timeOfDay-=1;dayCount++}
+  weatherUpdate(dt);
+  lightTimer+=dt;
+  accP+=dt;if(accP>=0.125){accP=0;diffusePhero()}
+  accW+=dt;if(accW>=0.125){accW=0;waterTick()}
+  accM+=dt;if(accM>=0.5){accM=0;moistTick()}
+  accR+=dt;
+  if(roomsDirty&&accR>0.5){accR=0;rebuildRooms();lightDirty=true}
+  if(skyDirty&&frameN%8===0){computeSkyLight();lightDirty=true}
+  frameN++;
+  for(const a of ants){
+    if(a.dead)continue;
+    a.anim+=dt*2;
+    envMod(a,dt);
+    if(a.role===0)updateWorker(a,dt);
+    else if(a.role===1)updateSoldier(a,dt);
+    else if(a.role===2)updateQueen(a,dt);
+    else updateRival(a,dt);
+    if(a.hp<=0&&!a.dead)killAnt(a);
+  }
+  for(const s of spiders)if(!s.dead)updateSpider(s,dt);
+  cullDead();
+  updateBrood(dt);
+  updateItems(dt);
+  updatePoison(dt);
+  updateBeacons(dt);
+  updateTrees(dt);
+  updateParts(dt);
+}
+
+/* ---------- world-level resets ---------- */
+function clearWorld(){
+  for(let i=0;i<TW*TH;i++)if(water[i]>0)dirtyW.add(i);
+  water.fill(0);
+  ants=[];items=[];spiders=[];brood=[];parts=[];beacons=[];pois=[];storedSpr=[];
+  stock=0;gems=0;moundCount=0;selected=null;trackSel=false;
+  foodP.fill(0);alarmP.fill(0);
+  $('inspect').classList.add('hidden');
+  updatePheroCanvas();
+  toast('🧹 World cleared — the land is bare. Spawn life with the tools!');
+}/* =====================================================================
+   INPUT · UI · MAIN LOOP
+   ===================================================================== */
+const TOOLS=[
+  {id:'pan',icon:'✋',label:'Move'},
+  {id:'dig',icon:'⛏️',label:'Dig'},
+  {id:'fill',icon:'🧱',label:'Fill'},
+  {id:'ant',icon:'🐜',label:'Ants'},
+  {id:'food',icon:'🍎',label:'Food'},
+  {id:'hazard',icon:'☠️',label:'Threats'},
+  {id:'beacon',icon:'📍',label:'Orders'},
+  {id:'sky',icon:'🌦️',label:'Sky'},
+  {id:'inspect',icon:'🔎',label:'Inspect'}];
+let tool='dig',panelOpen=false,currentPanel=null;
+let subAnt='worker',subFood='berry',subHaz='spider',subBeacon='dig',subFill=T.DIRT,subBrush=1;
+
+/* ---------- toast ---------- */
+let toastT=null;
+function toast(msg,ms){
+  const el=$('toast');el.textContent=msg;
+  el.classList.remove('hidden');el.style.opacity='1';
+  if(toastT)clearTimeout(toastT);
+  toastT=setTimeout(()=>{el.style.opacity='0';
+    setTimeout(()=>el.classList.add('hidden'),320)},ms||2400);
+}
+
+/* ---------- toolbar & panel ---------- */
+function buildToolbar(){
+  const tb=$('toolbar');
+  for(const t of TOOLS){
+    const b=document.createElement('button');
+    b.className='tbtn';b.id='tb_'+t.id;
+    b.innerHTML=t.icon+'<span>'+t.label+'</span>';
+    b.addEventListener('click',()=>setTool(t.id));
+    tb.appendChild(b);
+  }
+}
+function setTool(id){
+  tool=id;
+  document.querySelectorAll('.tbtn').forEach(b=>b.classList.toggle('active',b.id==='tb_'+id));
+  if(panelOpen&&currentPanel===id)closePanel();
+  else openPanel(id);
+}
+function closePanel(){panelOpen=false;currentPanel=null;$('panel').classList.remove('open')}
+function mkChip(label,active,fn,cls){
+  const c=document.createElement('button');
+  c.className='chip'+(active?' active'+(cls?' '+cls:''):'');
+  c.textContent=label;
+  if(fn)c.addEventListener('click',fn);
+  $('panelChips').appendChild(c);
+  return c;
+}
+function sep(){const s=document.createElement('div');s.className='sep';$('panelChips').appendChild(s)}
+function openPanel(id){
+  panelOpen=true;currentPanel=id;
+  const P=$('panelChips');P.innerHTML='';
+  $('panelTitle').textContent=(TOOLS.find(t=>t.id===id)||{}).label||'Tool';
+  const refresh=()=>openPanel(id);
+  if(id==='dig'){
+    mkChip('⛏ Drag through soil to tunnel. Bedrock is eternal.',false,null);
+  }else if(id==='fill'){
+    mkChip('🟤 Dirt',subFill===T.DIRT,()=>{subFill=T.DIRT;refresh()});
+    mkChip('🟠 Clay',subFill===T.CLAY,()=>{subFill=T.CLAY;refresh()});
+    mkChip('⬜ Stone',subFill===T.STONE,()=>{subFill=T.STONE;refresh()});
+    sep();
+    mkChip('1×',subBrush===1,()=>{subBrush=1;refresh()});
+    mkChip('3×3',subBrush===3,()=>{subBrush=3;refresh()});
+    sep();
+    mkChip('🧱 Drag to build mounds & walls',false,null);
+  }else if(id==='ant'){
+    mkChip('🐜 Worker',subAnt==='worker',()=>{subAnt='worker';refresh()});
+    mkChip('⚔ Soldier',subAnt==='soldier',()=>{subAnt='soldier';refresh()});
+    mkChip('👑 Queen',subAnt==='queen',()=>{subAnt='queen';refresh()},'gold');
+    sep();
+    mkChip('Colony: '+ants.filter(a=>a.role!==3).length+' / '+MAXANTS,false,null);
+  }else if(id==='food'){
+    mkChip('🫐 Berry',subFood==='berry',()=>{subFood='berry';refresh()});
+    mkChip('🍚 Sugar',subFood==='sugar',()=>{subFood='sugar';refresh()});
+    mkChip('🪲 Beetle',subFood==='beetle',()=>{subFood='beetle';refresh()});
+    mkChip('🍃 Leaf',subFood==='leaf',()=>{subFood='leaf';refresh()});
+    mkChip('✦ Gem',subFood==='gem',()=>{subFood='gem';refresh()},'gold');
+  }else if(id==='hazard'){
+    mkChip('🕷 Spider',subHaz==='spider',()=>{subHaz='spider';refresh()},'warn');
+    mkChip('⚔ Rival Colony',subHaz==='rival',()=>{subHaz='rival';refresh()},'warn');
+    mkChip('🌊 Water Flood',subHaz==='flood',()=>{subHaz='flood';refresh()},'warn');
+    mkChip('☠ Poison',subHaz==='poison',()=>{subHaz='poison';refresh()},'warn');
+  }else if(id==='beacon'){
+    mkChip('⛏ Dig Here',subBeacon==='dig',()=>{subBeacon='dig';refresh()});
+    mkChip('🍎 Gather Here',subBeacon==='gather',()=>{subBeacon='gather';refresh()});
+    mkChip('⚔ Attack Here',subBeacon==='attack',()=>{subBeacon='attack';refresh()},'warn');
+    sep();
+    mkChip('🧹 Clear All Orders',false,()=>{beacons=[];lightDirty=true;toast('Orders cleared.')});
+  }else if(id==='sky'){
+    mkChip('☀️ Sunny',weather.target<0.05,()=>{setWeather('clear');refresh()},'gold');
+    mkChip('🌧 Rain',weather.target>=0.05&&weather.target<0.85,()=>{setWeather('rain');refresh()});
+    mkChip('⛈ Storm',weather.target>=0.85,()=>{setWeather('storm');refresh()});
+    sep();
+    const sl=document.createElement('input');
+    sl.type='range';sl.min='0';sl.max='100';sl.value=String(Math.round(weather.target*100));
+    sl.addEventListener('input',()=>{weather.target=sl.value/100;
+      weather.state=weather.target>0.05?'rain':'clear';weather.timer=9999});
+    P.appendChild(sl);
+    sep();
+    mkChip('1×',speed===1,()=>{setSpeed(1);refresh()});
+    mkChip('2×',speed===2,()=>{setSpeed(2);refresh()});
+    mkChip('5×',speed===5,()=>{setSpeed(5);refresh()});
+    sep();
+    mkChip('♻️ Regenerate World',false,()=>{genWorld();toast('🌍 A brand new world is born!');refresh()});
+    mkChip('🧹 Clear World',false,()=>{clearWorld();refresh()},'warn');
+  }else if(id==='inspect'){
+    mkChip('🔎 Tap any ant, spider or rival to read its mind.',false,null);
+    mkChip('Deselect',false,()=>{selected=null;trackSel=false;updateInspectCard()});
+  }
+  $('panel').classList.add('open');
+}
+function setWeather(kind){
+  if(kind==='clear'){weather.state='clear';weather.target=0;weather.timer=140+Math.random()*160}
+  else if(kind==='rain'){weather.state='rain';weather.target=0.55+Math.random()*0.2;weather.timer=90+Math.random()*90}
+  else{weather.state='rain';weather.target=1;weather.timer=70+Math.random()*70}
+}
+function setSpeed(s){
+  speed=s;
+  const c=$('speedChip');
+  c.textContent='⏩ '+s+'x';
+  c.classList.toggle('hidden',s===1);
+}
+
+/* ---------- tool application ---------- */
+function applyBrush(wx,wy){
+  const offs=subBrush===1?[0]:[-1,0,1];
+  for(const dy of offs)for(const dx of offs){
+    const x=(wx|0)+dx,y=(wy|0)+dy;
+    if(!inB(x,y))continue;
+    const i=idx(x,y);
+    if(tool==='dig'){
+      const t=tiles[i];
+      if(t!==T.AIR&&t!==T.BEDROCK)breakTile(x,y,null);
+    }else{
+      if(tiles[i]===T.AIR&&y<TH-1)setTile(x,y,subFill);
+    }
+  }
+}
+function applyTap(wx,wy){
+  if(tool==='ant'){
+    if(subAnt!=='queen'&&ants.filter(a=>a.role!==3).length>=MAXANTS){toast('Colony at capacity ('+MAXANTS+')');return}
+    const p=grounded(wx,wy);
+    const a=spawnAnt(subAnt,p.x,p.y);
+    if(a){addParts(p.x,p.y,4,'#ffd98a',1.5,1);
+      if(subAnt==='queen')toast('👑 A new queen arrives — she needs a chamber and food.');
+      else if(subAnt==='soldier')toast('⚔ Soldier deployed. She guards the tunnels.');
+      else toast('🐜 Worker hatched into the world.');}
+  }else if(tool==='food'){
+    const p=grounded(wx,wy);
+    spawnItem(subFood,p.x,p.y);
+    addParts(p.x,p.y,3,FOODCOL[subFood]||'#fff',1.2,0.9);
+  }else if(tool==='hazard'){
+    if(subHaz==='spider'){
+      if(spiders.length>=MAXSPIDERS){toast('Spider limit reached.');return}
+      spawnSpider(wx,wy);toast('🕷 A spider skitters in… the soldiers take notice.');
+    }
+    else if(subHaz==='rival')spawnRivalColony(wx,wy);
+    else if(subHaz==='flood')floodAt(wx,wy);
+    else poisonAt(wx,wy);
+  }else if(tool==='beacon'){
+    placeBeacon(clamp(wx,1,TW-2),clamp(wy,-20,TH-2),subBeacon);
+  }else if(tool==='inspect'){
+    let best=null,bd=3.2;
+    for(const a of ants){const d=dist2(wx,wy,a.x,a.y);if(d<bd){bd=d;best=a}}
+    for(const s of spiders){const d=dist2(wx,wy,s.x,s.y);if(d<bd){bd=d;best=s}}
+    selected=best;trackSel=false;
+    if(best)updateInspectCard();
+    else $('inspect').classList.add('hidden');
+  }
+}
+
+/* ---------- multi-touch input ---------- */
+const ptrs=new Map();
+let gest=null;
+function evPos(e){
+  const r=cv.getBoundingClientRect();
+  return{x:(e.clientX-r.left)*(cv.width/r.width),y:(e.clientY-r.top)*(cv.height/r.height)};
+}
+function bindInput(){
+  cv.addEventListener('pointerdown',e=>{
+    e.preventDefault();
+    try{cv.setPointerCapture(e.pointerId)}catch(_){}
+    const p=evPos(e);ptrs.set(e.pointerId,p);
+    if(ptrs.size===1){
+      const w=screenToWorld(p.x,p.y);
+      if(tool==='pan')gest={mode:'pan',lx:p.x,ly:p.y};
+      else if(tool==='dig'||tool==='fill'){gest={mode:'apply',lx:p.x,ly:p.y,lw:w};applyBrush(w.x,w.y)}
+      else{gest={mode:'tap'};applyTap(w.x,w.y)}
+    }else if(ptrs.size===2){
+      const ps=[...ptrs.values()];
+      const mx=(ps[0].x+ps[1].x)/2,my=(ps[0].y+ps[1].y)/2;
+      gest={mode:'pinch',d0:Math.max(24,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y)),
+        z0:cam.zoom,w0:screenToWorld(mx,my)};
+    }
+  },{passive:false});
+  cv.addEventListener('pointermove',e=>{
+    if(!ptrs.has(e.pointerId))return;
+    e.preventDefault();
+    const p=evPos(e);ptrs.set(e.pointerId,p);
+    if(!gest)return;
+    if(gest.mode==='pinch'&&ptrs.size>=2){
+      const ps=[...ptrs.values()];
+      const d=Math.max(24,Math.hypot(ps[0].x-ps[1].x,ps[0].y-ps[1].y));
+      const mx=(ps[0].x+ps[1].x)/2,my=(ps[0].y+ps[1].y)/2;
+      cam.zoom=clamp(gest.z0*d/gest.d0,0.42,3.4);
+      const t=curTS();
+      cam.x=gest.w0.x-(mx-vw/2)/t;
+      cam.y=gest.w0.y-(my-vh/2)/t;
+      clampCam();
+    }else if(gest.mode==='pan'){
+      const t=curTS();
+      cam.x-=(p.x-gest.lx)/t;cam.y-=(p.y-gest.ly)/t;
+      clampCam();gest.lx=p.x;gest.ly=p.y;
+    }else if(gest.mode==='apply'){
+      const w=screenToWorld(p.x,p.y);
+      if(tool==='dig'||tool==='fill'){
+        const dx=w.x-gest.lw.x,dy=w.y-gest.lw.y,d=Math.hypot(dx,dy);
+        const steps=Math.min(24,Math.max(1,Math.ceil(d/0.45)));
+        for(let s=1;s<=steps;s++)applyBrush(gest.lw.x+dx*s/steps,gest.lw.y+dy*s/steps);
+        gest.lw=w;
+      }
+    }
+  },{passive:false});
+  const endPtr=e=>{
+    ptrs.delete(e.pointerId);
+    if(ptrs.size===0)gest=null;
+    else if(ptrs.size===1&&gest&&gest.mode==='pinch'){
+      const p=[...ptrs.values()][0];
+      if(tool==='pan')gest={mode:'pan',lx:p.x,ly:p.y};
+      else if(tool==='dig'||tool==='fill')gest={mode:'apply',lx:p.x,ly:p.y,lw:screenToWorld(p.x,p.y)};
+      else gest={mode:'none'};
+    }
+  };
+  cv.addEventListener('pointerup',endPtr);
+  cv.addEventListener('pointercancel',endPtr);
+  cv.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const p=evPos(e);
+    zoomAt(p.x,p.y,e.deltaY<0?1.13:1/1.13);
+  },{passive:false});
+  document.addEventListener('contextmenu',e=>e.preventDefault());
+  document.addEventListener('gesturestart',e=>e.preventDefault());
+  window.addEventListener('keydown',e=>{
+    const k=e.key,st=5/cam.zoom;
+    if(k==='Escape'){closePanel();selected=null;trackSel=false;updateInspectCard();$('help').classList.add('hidden')}
+    else if(k==='ArrowLeft'||k==='a')cam.x-=st;
+    else if(k==='ArrowRight'||k==='d')cam.x+=st;
+    else if(k==='ArrowUp'||k==='w')cam.y-=st;
+    else if(k==='ArrowDown'||k==='s')cam.y+=st;
+    else if(k==='+'||k==='=')zoomAt(vw/2,vh/2,1.15);
+    else if(k==='-'||k==='_')zoomAt(vw/2,vh/2,1/1.15);
+    else if(k>='1'&&k<='9'){const t=TOOLS[+k-1];if(t)setTool(t.id)}
+    else return;
+    clampCam();
+  });
+}
+
+/* ---------- inspect card ---------- */
+function updateInspectCard(){
+  const el=$('inspect');
+  if(!selected||selected.dead||selected.hp<=0){el.classList.add('hidden');return}
+  el.classList.remove('hidden');
+  const s=selected;
+  const names=['Worker Ant','Soldier Ant','Queen 👑','Rival Ant ⚔'];
+  $('insName').textContent=s.kind==='spider'?('Spider 🕷 #'+s.id):(names[s.role]+' #'+s.id);
+  $('insHp').style.width=clamp(s.hp/s.maxhp*100,0,100)+'%';
+  const hunWrap=$('insHun').parentElement;
+  if(s.kind==='ant'&&s.role<2){hunWrap.style.display='';$('insHun').style.width=clamp(s.hun,0,100)+'%'}
+  else hunWrap.style.display='none';
+  const cx=clamp(s.x|0,0,TW-1);
+  const depth=Math.round(s.y-surfaceY[cx]);
+  let info='<b>Task:</b> '+(s.task||'—');
+  if(s.chewing)info+='<br><b>Chewing:</b> '+s.chewing;
+  if(s.carry)info+='<br><b>Carrying:</b> '+s.carry;
+  if(s.carryDirt)info+='<br><b>Carrying:</b> dirt ⛰';
+  if(s.order)info+='<br><b>Order:</b> '+s.order.type+' beacon';
+  info+='<br><b>Depth:</b> '+(depth>0?depth+' tiles down':depth<0?(-depth)+' tiles up':'surface');
+  if(s.kind==='spider')info+='<br><b>Habitat:</b> surface hunter';
+  $('insInfo').innerHTML=info;
+  $('insTrack').classList.toggle('active',trackSel);
+}
+function bindUI(){
+  $('btnZoomIn').addEventListener('click',()=>zoomAt(vw/2,vh/2,1.25));
+  $('btnZoomOut').addEventListener('click',()=>zoomAt(vw/2,vh/2,1/1.25));
+  $('btnHelp').addEventListener('click',()=>{
+    const h=$('help');
+    h.classList.toggle('hidden');
+    try{localStorage.setItem('fs_help_seen','1')}catch(_){}
+  });
+  $('helpClose').addEventListener('click',()=>{
+    $('help').classList.add('hidden');
+    try{localStorage.setItem('fs_help_seen','1')}catch(_){}
+  });
+  $('insTrack').addEventListener('click',()=>{trackSel=!trackSel;updateInspectCard()});
+  $('insClose').addEventListener('click',()=>{selected=null;trackSel=false;updateInspectCard()});
+}
+
+/* ---------- main loop ---------- */
+let lastT=0,acc=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  if(!lastT){lastT=t;return}
+  let dt=(t-lastT)/1000;lastT=t;
+  if(dt>0.1)dt=0.1;
+  fpsAvg=lerp(fpsAvg,1/Math.max(dt,0.001),0.06);
+  quality=fpsAvg<42?0.5:1;
+  if(!paused){
+    acc+=dt*speed;
+    let n=0;
+    while(acc>=STEP&&n<10){stepSim(STEP);acc-=STEP;n++}
+    if(n>=10)acc=0;
+  }
+  flushDirty();
+  render(dt);
+  hudT-=dt;
+  if(hudT<=0){hudT=0.25;syncHUD();updateInspectCard()}
+  if(trackSel&&selected&&!selected.dead){
+    cam.x=lerp(cam.x,selected.x,0.12);cam.y=lerp(cam.y,selected.y,0.12);clampCam();
+  }
+}
+document.addEventListener('visibilitychange',()=>{
+  paused=document.hidden;lastT=0;acc=0;
+});
+
+/* ---------- boot ---------- */
+function init(){
+  resize();
+  window.addEventListener('resize',resize);
+  window.addEventListener('orientationchange',()=>setTimeout(resize,160));
+  genWorld();
+  buildToolbar();
+  bindInput();
+  bindUI();
+  setTool('dig');
+  let seen=false;
+  try{seen=!!localStorage.getItem('fs_help_seen')}catch(_){}
+  if(!seen)$('help').classList.remove('hidden');
+  requestAnimationFrame(frame);
+}
+window.addEventListener('error',ev=>{try{toast('⚠ '+(ev.message||'error'))}catch(_){}});
+init();
+
+/* ---------- debug / test hooks ---------- */
+window.__FS={
+  tick(n){for(let i=0;i<(n||1);i++)stepSim(STEP)},
+  render(){flushDirty();render(0.016)},
+  counts:()=>({ants:ants.length,items:items.length,spiders:spiders.length,brood:brood.length,
+    stock:stock|0,gems,gems2:gems,parts:parts.length,beacons:beacons.length,
+    workers:ants.filter(a=>a.role===0).length,soldiers:ants.filter(a=>a.role===1).length,
+    queens:ants.filter(a=>a.role===2).length,rivals:ants.filter(a=>a.role===3).length}),
+  spawn:(role,x,y)=>spawnAnt(role,x,y),
+  item:(t,x,y)=>spawnItem(t,x,y),
+  dig:(x,y)=>breakTile(x,y,null),
+  flood:(x,y)=>floodAt(x,y),
+  poison:(x,y)=>poisonAt(x,y),
+  spider:(x,y)=>spawnSpider(x,y),
+  rivals:(x,y)=>spawnRivalColony(x,y),
+  beacon:(t,x,y)=>placeBeacon(x,y,t),
+  setSpeed:s=>setSpeed(s),
+  setWeather:k=>setWeather(k),
+  regen:()=>genWorld(),
+  clear:()=>clearWorld(),
+  ants:()=>ants,
+  dayLight:()=>dayLight(),
+  tileAt:(x,y)=>tileAt(x,y),
+  waterAt:(x,y)=>water[idx(clamp(x|0,0,TW-1),clamp(y|0,0,TH-1))],
+  cam,rooms,
+  weather:()=>weather,
+  setCam:(x,y,z)=>{cam.x=x;cam.y=y;if(z)cam.zoom=z;clampCam()},
+  tool:(id,sub)=>{tool=id;if(sub==='worker'||sub==='soldier'||sub==='queen')subAnt=sub;
+    if(['berry','sugar','beetle','leaf','gem'].includes(sub))subFood=sub;
+    if(['spider','rival','flood','poison'].includes(sub))subHaz=sub;
+    if(['dig','gather','attack'].includes(sub))subBeacon=sub;
+    applyTap(cam.x,cam.y)}
+};</script>
+</body>
+</html>
