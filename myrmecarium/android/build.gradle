@@ -1,0 +1,4 @@
+// Root build file for the Myrmecarium Android wrapper (a thin WebView around ../index.html).
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

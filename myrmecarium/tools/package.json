@@ -1,0 +1,18 @@
+{
+  "name": "myrmecarium-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless checks for the Myrmecarium single-file game (jsdom + @napi-rs/canvas).",
+  "scripts": {
+    "check": "node check.mjs",
+    "smoke": "node smoke.mjs",
+    "tools": "node god-tools.mjs",
+    "soak": "node soak.mjs",
+    "test": "node check.mjs && node smoke.mjs && node god-tools.mjs && node soak.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "jsdom": "^31.0.1"
+  }
+}

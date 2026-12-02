@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b120c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Myrmecarium - God Sandbox</title>
+<!--
+  MYRMECARIUM - a single-file pixel-art ant colony god sandbox (HTML5 Canvas, vanilla JS).
+  Embedded font: Silkscreen, Copyright 2001 The Silkscreen Project Authors
+  (https://github.com/googlefonts/silkscreen), licensed under the SIL Open Font License 1.1.
+-->
+<style>
+@font-face{font-family:"PX";font-weight:400;font-style:normal;src:url(data:font/woff2;base64,d09GMgABAAAAAAbcAA4AAAAAHOAAAAaIAAEAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbIBwgBmAAgTYRCAqnJJwqATYCJAODDAuBSAAEIAWHYgcgG6sVM6Nmc/IV2f9csDkr+HUNkTaUTIoBk7bxQ1wkFEB0Gwj0BcOiTi+UbRHWvecOnn/3K+97yU//Jj8zUwBwAKAAl/jPnllfUsSqGlBWriuxMNWo5vgqzMG6OqjEORgPYsFZOecv7Skmd79IMgqDLxpjv0iNxGayg+xDrBJKNblDduD//10r7eRwVJkPXYUDpUhVyCT//mySyRJM9rbM8t5LDrMFUoC6LPzZEgqFQla42roKXyPqK2Sd7TbSHXAF3byIi658SmPMRcoPx28dAhQAgKIICwmLrSEI4JllDtlz+1tJYQFSAgDsyVbfdIsM9KY+CrHv9fHSr+O3uP55GL5R2+87yJ95u8C65MA0/QYBkF/6ApjHAAoYYBKDmJmWx5+uxmBZbqMdnn1yBP53QUrAPCtsstOLLy6wL4P0JpFn/8tL33MIk8AKsAnsEgJguz1uHHr06d6tM+cOPFk7sXJkY+vNi1d77lw5du3DqW8XHlx6F0ZSogpAKQR8Au+QfYK7DThgGgBQDAZFECyCoBgERVCvjTUGmyegnghYKHWFAGyRnS1Ip2iBkD1yrM1jC5tbm+d5WeGtdXRH1B6rRT4phN7SQHGZH6X3qUmBPQjnJ+islC/CHc1VCrxWmWSzFUVupk2zs/ipjJrUavmRnM83lJdzwli+KOxLkYMJEgjqxWOC+JBFdnJ0F6EpaYjHQurHmKABcYib9mBqjSckq+zvkUjdcqIarA9CIsFK0JKzJdI6CB4GaqUQ64HWeqUW/X6NxgtDVK0MGxuYDLaBqriHluQQHmFXBoYDSEINU6062YBdDO6GweQiBtun2Y84akWMdOjWMlgVP0wJyG79u/AMUirRYFp5JD1vRFpZ/44xR8OuQCHPiQStIgVbTZAy8UC1MsI6k5GqCAGpEg1MuQBBZuUPGDsRajhL4vFoLAnMRYHfsQwghljveBlQ3tzzChbWsesAykvQqRGKCeXAb9fRYOvgGDvqN/id35HouDdtEumZzt8SQ0AD8tU93mlpCPlFFgY10HNp73XRjirnCWaTsTYi3f8KqJP71iKMHGobF1wPIEZRx0qP210WjQ9V53C6oOKc+SUFG8bmfYWXHfcSBjNCtYsjK7otqeuBg4/14cwEw8S2fOBgWyDo/ORTaX+MxHhCJpjIROskUZ7vaA/WzVBHD8TIc3baWaNMCrKIzbHbMWoyRxrAqEfc7h6IgGSRiQ64ELXgbR/x9B6GA0He1ecW2gso2lekLPxOyP8BNfA6aEVWNxCmxAMiPH1hxoWMZ1bBBwM9Y4hxtzGeQH9j0kJu48Q2LOyESnbzFcldpLooMhUVZMsk/mlipnakZQ0HyYTf7AyhPoXJ9gWE1fbiPUW28EPeEe7URCinRrf8ywLV2FzHk2L9Yq33XB+fJNZTJs4EvQDK2K2Ev2VQXBn9aO/o+PwWGr4x1YcAehKNkYLAOW8wTIzd44uMV/4svCSMPdBqVUyiR70Gbmd0ab44DXriWag9ENjpYPsC4HzF21/bX8ZRCSZaGz9QSFQecBBZRJi5QEzbzFVWgRZvjblTcjhk81SPkf/tToRpMCLbpdlyF3UtyWh1Nokkt441jXoV6xhjr5gG8yy7UZk3O6OfcZuNcAzFN5oHnFl8EZk7BBB2HeXxzUd15TOvmibA02muAnz9fD9Le5OzI9Av4VAABKxLDuzPtPfvdnmEBUxSLm7zD5fItu0usyA4v7RqR6J0viAe2T9HIsLGYE9YmEJOv64F6HD40CEFDBy6u+jcVoDuJre9YkkhO4kwUMrJrDtPb4oiQOQxg9gWYAyULmGSsS6lwqcuwyZfuiyLqnRltNYRDmq/2pUzrSd+i+kKLOndmkVXlAXS/F4rrBvPbkhiUzAoNA1YZYUVVpqnFY0AjmHwOKofCgJBBA5TIBbhhwbspNPQkEIFlhml0UhUE8stN0hh0Ml03xp+IAH42RCi8AgkJNKomlTBM5d1PP0agaLjfVG0NdQfO3Xn3Ek68/T+NHXSyPi6QNwbpehSiDhCClo1pK8uCAyKaYQZZVSJUSK9vkN1fb83/62sSxxnrcqZEyhybQ7RX5+DVWMeBGXVrY5DKrB/R2eUvhPSmL6MBlTwr+pHvreK8AtoIb9EyWjroXbk1JkLUp3D2nxKJrURO0YTrK+RJVFJ7YvhFNMB840HtbmGKMIlzdpVubtmAroBHTUMaU21N6y+PIoL+04Jhai4qXRXBw==) format("woff2")}
+@font-face{font-family:"PX";font-weight:700;font-style:normal;src:url(data:font/woff2;base64,d09GMgABAAAAAAYYAA4AAAAAGmQAAAXEAAEAQgAAAAAAAAAAAAAAAAAAAAAAAAAAGhwbIBwgBmAAgS4RCAqiTJhbATYCJAODCAuBRgAEIAWHSgcgG7gTEcVkIfniIFMZXywYasZLOH3odJI/snjKeixNpVvj4m08bEfvePhvP9p9M//POiKWxCUtVUNTj0QyHkkcGiSxSqNp2ozZmN/eNZMNLZOwS5Hf8dB4jOZqseqURoozjsNrN5vxgCq/SzSJX+2h0oWugmkYjAKsSN5X+gOKcSHsEc/BujqlMPEAvlWXmBVr+RS+ZGO/tU87e8cOsKyOXIWsrPE1ZmeT/rzZaXYOOAVilbktseLngYUlcFWmGki2StcIMtr1NVJPs9Yn1CpS4hGfUH9k/NIJ0AsgMXQQjhYLBN0mk8Tmrbv7YQ7UCgDnzU0+21UL6Vp6BHaFjxL7Eb91C2ef0L69u/b6TPG2KbcC5AEigPhqV0yRQQIZjJARjND4wzBDZOZkhfVGu9PrrxUwxXwrbTA5XPimFuoTSB7/b7oqbDEXy7EeYJ3NSkZn06hECa3HeJTFCbPRRKnlnMIqOKRamQXCWtEBhwFeiDOgnQ3tAxQwBpA0ZLiusRLqmJdNF99xY3CMXbkYmn15+tJ9v/SMkZ77ef7cFD58nbHxDU9jsDbFdh8jPbj3rC0BmC99v890T/Nuic0Yk0+WSJGX5FJNLCgFA1sJzdwgnmNnYJfIStikDQs8ue9pJRIEKq4UhiwaFCLxYGw8dUYrsowWBBnGu6SpMMAHVom1gAcjl39FcC6X78242B1icT3VthB7sMhwpBreVDKYpBToFiiGFFfixEYurkwVic/F/HfT/mnnkOfoiwnsRiaKjpS5Qjg4e+SGWMbybH0WkTjqySokRNmizyFPIEn1zpEp5ruI+BTuImgOL3IJbfjXz3zIshMfdDZ9hqhWvSwW7usTzhLT8z0nua1wF92UETbIN06RrFBT1ZhU5C9sq2yi/AUMdPuNTal8eVILm+q0Av3ddWh+F8jTHKW5WiZolIeknvuEeJ7U0HKkn1/MZKF1NXxnsOcBgXe58BUKo1gukh5Bdzn74ioM5x9bWyAy6r+6ew0Ie1V79v7DhxYVOncLQZZYuvIvLeOsMYUdPS6laxyS+6sFDhtST0HXrF80kAdGrvhIcOlm3j7Ue4NsHo/9CBPl6WN24+hFzdCQJXYZGxmtSEg7SMfIlfFPZUeasF3mn9XwlM04TMlAQZO0hqLTijLo1vi/raiX09yuaisPIX3D5yZQ0+I35YRsQqNdzg8f3lDEAmlt2bBNkpx/vwaSZGbKOfnf7/G9yTm/ak/867/faatON5AaI99HkoieFTgjejqpizX3L6ZHxXpqDEz0Au9QJseTdtwGmiO69LCuJCcdA/0d8jDWlng61bDTCIH1fc+/fOUvIWKeHj3mvc+1QKbhX5Xh/+nix9D9pZnG5KSfKPlSON6iK1ie85S7OVMc1L0v62W4kJ7jM/8LhI07/vYK0afflj0PwKMxduDd61ttLbU0n/KtUCQQNMT3oT1wK/+G+SfBPcrhZCLNCrSkZ4RdIj7poXwLJaXEqVUI0P8mtSg8cpgRn5LTBuVjadJJjk2oUIRBOWkmKZIhF1sUGf4HyeIwUDBBYax8wt7W554smi48JO4OI1x3J51edWeL3XQ3JkXqbvUHuELVHu/uNCaun9jlunvMivsL9nb3xbR486EOsjR99oQMIYtEIHKAtqamFnBBxAHnJCqFjWHhcHTghAXJOAwHWHE5RMhiA0Uih8NgG2toEEisx7lodQykEZMIg5+n4vCQzmFrsCufvqTnaWuQitVS17/rxKUj+3D6ySnUykoZ9SBXOEMiQSqq4sGg8CjrDjde0p8577HdEJJu/4GaHvZGaCVN2/ZQ7IqyD+tcXcG180SF9vW2O8H7CyXbbGDraEfQRgkvPsoxsLaoJIwCZwebWMCNEzaxgjP+h+86AI4Z/Fj85AMRUy1tGQDOp7LapGgLxUM1Jw0MDST7c8YyoLasnMa3doxBU7ClIjHmUE1dt+c+HNtyUCjyukXVGxYC) format("woff2")}
+:root{--bg:#140d09;--panel:#2a1b12;--panel2:#3d2818;--line:#6b4a2e;--ink:#f3e6c8;--dim:#b89b72;--sand:#d9b77a;--amber:#f2b632;--leaf:#6db33f;--red:#e0503c;--cyan:#5fd0e0;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);
+  font-family:"PX",ui-monospace,"Cascadia Mono",Menlo,Consolas,"Courier New",monospace;font-size:8px;line-height:1.25;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none;
+  -webkit-font-smoothing:none;font-smooth:never}
+#game{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated;image-rendering:crisp-edges}
+.hide{display:none!important}
+img{image-rendering:pixelated;-webkit-user-drag:none;pointer-events:none}
+button{font:inherit;color:inherit}
+.hud{position:fixed;left:calc(6px + var(--sal));top:calc(6px + var(--sat));display:grid;grid-template-columns:auto auto;gap:4px;justify-content:start;pointer-events:none;z-index:5}
+.chip{display:flex;align-items:center;gap:6px;background:rgba(24,15,10,.86);border:2px solid var(--line);padding:3px 7px 3px 4px;box-shadow:2px 2px 0 rgba(0,0,0,.5);min-height:22px}
+.chip img,.chip canvas{width:24px;height:24px;flex:0 0 auto}
+.chip.wide{grid-column:1 / span 2;justify-content:center;color:var(--dim);font-size:8px;min-height:0;padding:2px 6px;white-space:nowrap}
+.chip b{font-weight:700;font-size:16px;color:var(--ink)}
+.chip small{font-size:8px;color:var(--dim);margin-left:2px}
+#top{position:fixed;right:calc(6px + var(--sar));top:calc(6px + var(--sat));display:flex;gap:5px;z-index:5}
+.btn{-webkit-appearance:none;appearance:none;border:2px solid var(--line);background:var(--panel);color:var(--ink);padding:0;margin:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:2px 2px 0 rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation;outline:none}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(0,0,0,.5);background:var(--panel2)}
+.btn.on{background:#4f3318;border-color:var(--amber)}
+.btn img{width:24px;height:24px}
+.btn span{font-size:8px;color:var(--dim);white-space:nowrap}
+.btn.on span{color:var(--ink)}
+.sq{width:40px;height:40px}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:6px calc(6px + var(--sar)) calc(8px + var(--sab)) calc(6px + var(--sal));display:flex;gap:4px;justify-content:center;
+  background:linear-gradient(to top,rgba(14,9,6,.95),rgba(14,9,6,.7) 65%,rgba(14,9,6,0));pointer-events:none;z-index:5}
+#bar .btn{pointer-events:auto;flex:1 1 0;min-width:0;max-width:60px;height:48px}
+#sub{position:fixed;left:0;right:0;bottom:calc(64px + var(--sab));display:flex;gap:5px;overflow-x:auto;padding:4px calc(6px + var(--sar)) 6px calc(6px + var(--sal));scrollbar-width:none;touch-action:pan-x;z-index:5}
+#sub::-webkit-scrollbar{display:none}
+#sub .btn{flex:0 0 auto;flex-direction:row;gap:5px;height:38px;padding:0 9px;min-width:38px}
+#sub .btn img{width:24px;height:24px}
+#sub .btn span{font-size:8px;color:var(--ink)}
+#sub .btn.on{border-color:var(--amber)}
+#sub .sep{flex:0 0 auto;width:2px;background:var(--line);margin:4px 3px;opacity:.7}
+#toast{position:fixed;left:50%;top:calc(104px + var(--sat));transform:translateX(-50%);background:rgba(24,15,10,.92);border:2px solid var(--sand);padding:6px 10px;font-size:8px;color:var(--ink);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .25s;z-index:8;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#toast.show{opacity:1}
+#inspect{position:fixed;left:calc(6px + var(--sal));right:calc(6px + var(--sar));bottom:calc(66px + var(--sab));background:rgba(24,15,10,.92);border:2px solid var(--line);box-shadow:2px 2px 0 rgba(0,0,0,.5);padding:7px 8px;z-index:6;display:flex;gap:8px;align-items:center}
+body.sub #inspect{bottom:calc(114px + var(--sab))}
+#inspect .ic{width:34px;height:34px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;background:var(--panel);border:2px solid var(--line)}
+#inspect .ic img{width:24px;height:24px}
+#inspect .tx{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:3px;align-items:center}
+#inspect .k{color:var(--dim);font-size:8px}
+#inspect .v{color:var(--ink);font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#inspect .side{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
+#inspect .side .btn{width:34px;height:28px}
+.hp{height:8px;background:#120b07;border:2px solid var(--line);width:100%;min-width:60px}
+.hp i{display:block;height:100%;background:var(--leaf)}
+#help{position:fixed;inset:0;background:rgba(8,5,3,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+#help .card{width:min(360px,100%);max-height:100%;overflow:auto;background:var(--panel);border:2px solid var(--sand);box-shadow:4px 4px 0 rgba(0,0,0,.6);padding:14px 14px 12px}
+#help h1{margin:0;font-size:16px;font-weight:700;color:var(--amber);letter-spacing:1px}
+#help h2{margin:2px 0 10px;font-size:8px;font-weight:400;color:var(--dim)}
+#help p{margin:0 0 7px;font-size:8px;line-height:1.6;color:var(--ink)}
+#help p b{color:var(--amber);font-weight:700}
+#help .btn{margin:8px auto 0;padding:9px 18px;font-size:8px;flex-direction:row}
+#boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--sand);font-size:8px;z-index:30}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud" id="hud">
+  <div class="chip"><img id="i-ant" alt=""><b id="s-pop">0</b></div>
+  <div class="chip"><img id="i-food" alt=""><b id="s-food">0</b></div>
+  <div class="chip"><img id="i-gem" alt=""><b id="s-gem">0</b></div>
+  <div class="chip"><canvas id="i-time" width="24" height="24"></canvas><b id="s-time">DAY 1</b></div>
+  <div class="chip wide" id="s-pop2"></div>
+</div>
+<div id="top">
+  <button class="btn sq" id="b-eye" aria-label="Pheromone view"><img alt=""></button>
+  <button class="btn sq" id="b-pause" aria-label="Pause"><img alt=""></button>
+  <button class="btn sq" id="b-help" aria-label="Help"><img alt=""></button>
+</div>
+<div id="toast"></div>
+<div id="inspect" class="hide">
+  <div class="ic"><img id="in-ic" alt=""></div>
+  <div class="tx">
+    <span class="k">ROLE</span><span class="v big" id="in-role">-</span>
+    <span class="k">TASK</span><span class="v" id="in-task">-</span>
+    <span class="k">CARRY</span><span class="v" id="in-carry">-</span>
+    <span class="k">HP</span><span class="v"><span class="hp"><i id="in-hp"></i></span></span>
+  </div>
+  <div class="side">
+    <button class="btn" id="in-follow" aria-label="Follow"><img alt=""></button>
+    <button class="btn" id="in-close" aria-label="Close"><img alt=""></button>
+  </div>
+</div>
+<div id="sub" class="hide"></div>
+<div id="bar"></div>
+<div id="help" class="hide">
+  <div class="card">
+    <h1>MYRMECARIUM</h1>
+    <h2>GOD SANDBOX</h2>
+    <p><b>PAN</b> - DRAG TO MOVE, PINCH TO ZOOM. TWO FINGERS ALWAYS ZOOM AND PAN.</p>
+    <p><b>DIG / FILL</b> - TAP OR DRAG TO TUNNEL THROUGH EARTH OR BUILD IT BACK UP.</p>
+    <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS.</p>
+    <p><b>ORDER</b> - DROP A <b>DIG HERE</b>, <b>GATHER HERE</b> OR <b>ATTACK HERE</b> BEACON AND WATCH THE COLONY ANSWER.</p>
+    <p><b>WORLD</b> - WEATHER, TIME SPEED, CLEAR OR REGENERATE THE WORLD.</p>
+    <p><b>INSP</b> - TAP ANY ANT TO TRACK ITS TASK, CARGO AND HEALTH.</p>
+    <p>ANTS NAVIGATE BY PHEROMONE TRAILS. TAP THE EYE BUTTON TO SEE THEM.</p>
+    <button class="btn" id="b-ok">START</button>
+  </div>
+</div>
+<div id="boot">GENERATING WORLD...</div>
+
+<script>
+'use strict';
+(function () {
+/* =====================================================================
+ *  MYRMECARIUM - God Sandbox
+ *  Everything is procedural: terrain, creatures, sprites, UI icons.
+ * ===================================================================== */
+const TEST = /[#&?]test\b/.test(location.href);
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+let rngState = ((Date.now() ^ 0x9e3779b9) >>> 0) || 1;
+function rand() {      // mulberry32: every random draw of the simulation goes through here
+  rngState = (rngState + 0x6d2b79f5) >>> 0;
+  let t = rngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy * dy; };
+
+/* ---------- world dimensions (tiles) and art pixels per tile ---------- */
+const TW = 240, TH = 400, TP = 4, N = TW * TH, SKY = 100, PW = TW * TP, PH = TH * TP, SURF_BAND = 4;
+
+/* ---------- tile / decor / item / task constants ---------- */
+const T_AIR = 0, T_SOIL = 1, T_DIRT = 2, T_CLAY = 3, T_STONE = 4, T_BEDROCK = 5, T_SAND = 6, T_ROOT = 7;
+const DIGGABLE = new Uint8Array(8); [T_SOIL, T_DIRT, T_CLAY, T_SAND, T_ROOT].forEach((t) => { DIGGABLE[t] = 1; });
+const DIG_TIME = [0.5, 0.45, 0.8, 1.2, 0, 0, 0.3, 1.0];
+const TILE_NAME = ['AIR', 'SOFT SOIL', 'HARD DIRT', 'CLAY', 'STONE', 'BEDROCK', 'SAND', 'ROOT'];
+const D_LEAF = 1, D_TRUNK = 2, D_BERRY = 3, D_BUSH = 4, D_BBERRY = 5, D_STEM = 6, D_BUD = 7;
+const E_SEED = 1, E_ORE = 2, E_GEM = 3, E_CHEST = 4;
+const I_SEED = 1, I_BERRY = 2, I_SUGAR = 3, I_BEETLE = 4, I_LEAF = 5, I_CORPSE = 6, I_SPIDER = 7, I_DIRT = 20, I_EGG = 21;
+const FOOD_VAL = [0, 2, 4, 6, 12, 1, 0, 30];
+const ITEM_NAME = ['-', 'SEED', 'BERRY', 'SUGAR', 'BEETLE', 'LEAF', 'CORPSE', 'SPIDER', '', '', '', '', '', '', '', '', '', '', '', '', 'DIRT', 'EGG'];
+const TREASURE = [0, 0, 1, 5, 25];
+const C_QUEEN = 0, C_STORAGE = 1, C_NURSERY = 2, C_TRASH = 3;
+const CH_NAME = ['QUEEN CHAMBER', 'STORAGE', 'NURSERY', 'TRASH DUMP'];
+const R_WORKER = 0, R_SOLDIER = 1, R_QUEEN = 2;
+const ROLE_NAME = ['WORKER', 'SOLDIER', 'QUEEN'];
+const HP = [10, 30, 160], SPEED = [5.2, 4.6, 0.8];
+const B_EGG = 0, B_LARVA = 1, B_PUPA = 2;
+const MAX_ANTS = 380, MAX_ITEMS = 420;
+const TK_IDLE = 0, TK_FORAGE = 1, TK_TOITEM = 2, TK_TOFOOD = 3, TK_DIG = 4, TK_DIRT = 5, TK_FETCH = 6, TK_FEED = 7, TK_EGG = 8,
+  TK_TRASH = 9, TK_FLEE = 10, TK_GUARD = 11, TK_ALARM = 12, TK_FIGHT = 13, TK_QUEEN = 14, TK_RAID = 15;
+const TASK_NAME = ['IDLE', 'FORAGING', 'GOING TO FOOD', 'STORING FOOD', 'DIGGING', 'HAULING DIRT', 'FETCHING FOOD', 'FEEDING',
+  'MOVING AN EGG', 'CLEANING', 'FLEEING', 'GUARDING', 'ANSWERING ALARM', 'FIGHTING', 'LAYING EGGS', 'RAIDING'];
+const B_DIG = 0, B_GATHER = 1, B_ATTACK = 2;
+
+/* ---------- seeded RNG + value noise ---------- */
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash2(x, y, s) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x, y, s, oct) {
+  let a = 0, amp = 0.5, f = 1, n = 0;
+  for (let i = 0; i < oct; i++) { a += vnoise(x * f, y * f, s + i * 17) * amp; n += amp; amp *= 0.5; f *= 2; }
+  return a / n;
+}
+
+/* ---------- world grids ---------- */
+const tile = new Uint8Array(N), water = new Uint8Array(N), moist = new Uint8Array(N), toxic = new Uint8Array(N);
+const item = new Uint8Array(N), aux = new Uint8Array(N), decor = new Uint8Array(N), tex = new Uint8Array(N);
+const solid = new Uint8Array(N), walk = new Uint8Array(N), origTile = new Uint8Array(N), origDecor = new Uint8Array(N);
+const surf = new Int16Array(TW), ground = new Int16Array(TW), mound = new Float32Array(TW);   // surf: first solid tile, ground: nominal ground line
+const nz = new Uint8Array(PW * PH);
+let navVersion = 1;
+let worldSeed = 1;
+
+/* ---------- terrain canvas (one art pixel per texel, redrawn per dirty tile) ---------- */
+const terrain = document.createElement('canvas'); terrain.width = PW; terrain.height = PH;
+const tctx = terrain.getContext('2d');
+const timg = tctx.createImageData(PW, PH);
+const td = new Uint32Array(timg.data.buffer);
+const rgb = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+const hex = (h) => rgb((h >> 16) & 255, (h >> 8) & 255, h & 255);
+const PAL = [];
+PAL[T_SOIL] = [hex(0x6e4a2c), hex(0x7a5433), hex(0x63412a), hex(0x5a3a25)];
+PAL[T_DIRT] = [hex(0x573a24), hex(0x62422a), hex(0x4d321f), hex(0x442b1a)];
+PAL[T_CLAY] = [hex(0x9a5b3a), hex(0xa8663f), hex(0x8b5033), hex(0x7c462d)];
+PAL[T_STONE] = [hex(0x7b756f), hex(0x8a847d), hex(0x6c6660), hex(0x5d5852)];
+PAL[T_BEDROCK] = [hex(0x3a3538), hex(0x454043), hex(0x2f2b2d), hex(0x262325)];
+PAL[T_SAND] = [hex(0xd9b77a), hex(0xe3c48a), hex(0xcba96c), hex(0xbd9b60)];
+PAL[T_ROOT] = [hex(0x4a2f1c), hex(0x573823), hex(0x3f2817), hex(0x362112)];
+const PALB = [hex(0x3a281c), hex(0x432e20), hex(0x33231a), hex(0x2c1e15)];   // tunnel back wall
+const GRASS = [hex(0x6db33f), hex(0x5a9e35), hex(0x4a8a2c)];
+const LEAF = [hex(0x3f8f3a), hex(0x4fa544), hex(0x357d33), hex(0x2c6b2c)];
+const BUSH = [hex(0x57a845), hex(0x6dbb4f), hex(0x4a963c), hex(0x3f8233)];
+const WCOL = [hex(0x2f7fd0), hex(0x3b8fd9), hex(0x4a9fe0), hex(0x8fd0f4)];
+const BUDS = [hex(0xf2d03b), hex(0xe85a8a), hex(0xf4f0e0), hex(0xb77be0)];
+const NIDX = [0, 0, 1, 0, 2, 0, 1, 3];
+const depthMul = new Uint16Array(TH);
+for (let y = 0; y < TH; y++) depthMul[y] = 256 - Math.round(clamp((y - 92) / 300, 0, 1) * 92);
+const CHEST = ['kkkkkkkk', 'kbbbbbbk', 'kbggggbk', 'kbgwwgbk', 'kbggggbk', 'kbBBBBbk', 'kbbbbbbk', 'kkkkkkkk'];
+
+/* ---------- dirty-tile tracking (per 48x48 tile region -> putImageData rect) ---------- */
+const RG = 48, RGW = Math.ceil(TW / RG), RGH = Math.ceil(TH / RG), RN = RGW * RGH;
+const rOn = new Uint8Array(RN), rMinX = new Int16Array(RN), rMaxX = new Int16Array(RN), rMinY = new Int16Array(RN), rMaxY = new Int16Array(RN);
+const dList = new Int32Array(N), dFlag = new Uint8Array(N);
+let dCount = 0;
+function markDirty(x, y) {
+  if (x < 0 || y < 0 || x >= TW || y >= TH) return;
+  const i = x + y * TW; if (dFlag[i]) return;
+  dFlag[i] = 1; dList[dCount++] = i;
+}
+function flushDirty() {
+  if (!dCount) return;
+  for (let k = 0; k < dCount; k++) {
+    const i = dList[k]; dFlag[i] = 0;
+    const x = i % TW, y = (i / TW) | 0;
+    shadeTile(x, y);
+    const r = ((x / RG) | 0) + ((y / RG) | 0) * RGW;
+    if (!rOn[r]) { rOn[r] = 1; rMinX[r] = rMaxX[r] = x; rMinY[r] = rMaxY[r] = y; }
+    else {
+      if (x < rMinX[r]) rMinX[r] = x; if (x > rMaxX[r]) rMaxX[r] = x;
+      if (y < rMinY[r]) rMinY[r] = y; if (y > rMaxY[r]) rMaxY[r] = y;
+    }
+  }
+  dCount = 0;
+  for (let r = 0; r < RN; r++) {
+    if (!rOn[r]) continue; rOn[r] = 0;
+    tctx.putImageData(timg, 0, 0, rMinX[r] * TP, rMinY[r] * TP, (rMaxX[r] - rMinX[r] + 1) * TP, (rMaxY[r] - rMinY[r] + 1) * TP);
+  }
+}
+
+/* ---------- tile shading ---------- */
+function shadeEmbedded(em, i, x, y, px0, py0) {
+  const m = depthMul[y];
+  const put = (dx, dy, c) => {
+    const pi = px0 + dx + (py0 + dy) * PW;
+    td[pi] = 0xff000000 | (((((c >> 16) & 255) * m) >> 8) << 16) | (((((c >> 8) & 255) * m) >> 8) << 8) | (((c & 255) * m) >> 8);
+  };
+  if (em === E_SEED) { put(1, 1, 0xe6c88a); put(2, 1, 0xc9a565); put(1, 2, 0xc9a565); put(2, 2, 0xb08a4c); }
+  else if (em === E_ORE) { put(1, 1, 0xf2c94c); put(2, 2, 0xd98a4a); if (tex[i] & 1) put(2, 1, 0xffe08a); else put(1, 2, 0xc8763a); }
+  else if (em === E_GEM) { put(1, 0, 0x8ff0f0); put(0, 1, 0x5fd0e0); put(1, 1, 0xd8ffff); put(2, 1, 0x5fd0e0); put(1, 2, 0x2a8fa8); }
+  else if (em === E_CHEST) {
+    const q = aux[i]; if (!q) return;
+    const ox = (q & 1) * 4, oy = ((q >> 1) & 1) * 4;
+    for (let dy = 0; dy < 4; dy++) for (let dx = 0; dx < 4; dx++) {
+      const ch = CHEST[oy + dy][ox + dx];
+      if (ch !== '.') put(dx, dy, ch === 'k' ? 0x2a1a10 : ch === 'b' ? 0x8a5a2c : ch === 'B' ? 0x6e4420 : ch === 'g' ? 0xf2c94c : 0xfff2a0);
+    }
+  }
+}
+function shadeTunnel(i, x, y, px0, py0) {
+  const w = water[i], tx = toxic[i] >> 4, mul = depthMul[y];
+  const upW = y > 0 ? water[i - TW] : 0, full = (w + 1) >> 1;
+  const sD = y < TH - 1 && tile[i + TW] !== 0, sU = y > 0 && tile[i - TW] !== 0;      // floor / ceiling of the gallery
+  for (let py = 0; py < TP; py++) {
+    let pi = px0 + (py0 + py) * PW;
+    for (let px = 0; px < TP; px++, pi++) {
+      const n = nz[pi];
+      let c;
+      if (w && py >= TP - full) c = (py === TP - full && !upW) ? WCOL[3] : WCOL[1 + (n & 1)];
+      else if (tx && ((px + py + (n >> 3)) & 1) === 0 && tx > 1 + ((px * 3 + py * 7) & 3) * 2) c = (n & 4) ? 0x9be04a : 0x7a4ad0;
+      else c = PALB[NIDX[n & 7]];
+      let r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+      if (!w && !tx) {
+        if (sD && py === TP - 1) { r += (255 - r) >> 4; g += (255 - g) >> 4; b += (255 - b) >> 4; }      // lit floor
+        else if (sU && py === 0) { r = (r * 176) >> 8; g = (g * 176) >> 8; b = (b * 176) >> 8; }           // ceiling shadow
+      }
+      r = (r * mul) >> 8; g = (g * mul) >> 8; b = (b * mul) >> 8;
+      td[pi] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+}
+function drawDecor(d, i, x, y, px0, py0) {
+  const same = (j, a, b) => { const q = decor[j]; return q === a || q === b; };
+  if (d === D_TRUNK) {
+    const l = x > 0 && decor[i - 1] === D_TRUNK, r = x < TW - 1 && decor[i + 1] === D_TRUNK;
+    for (let py = 0; py < TP; py++) {
+      let pi = px0 + (py0 + py) * PW;
+      for (let px = 0; px < TP; px++, pi++) {
+        const edge = (px === 0 && !l) || (px === 3 && !r);
+        const n = nz[pi];
+        td[pi] = edge ? 0xff1a2e4a : (n & 6) === 0 ? 0xff223a5a : px === 1 ? 0xff30527a : 0xff26446a;
+      }
+    }
+    return;
+  }
+  if (d === D_STEM) {
+    for (let py = 0; py < TP; py++) td[px0 + 1 + (py0 + py) * PW] = 0xff2f9a4f;
+    return;
+  }
+  if (d >= D_BUD) {
+    const c = BUDS[d - D_BUD];
+    td[px0 + 1 + py0 * PW] = c; td[px0 + 2 + py0 * PW] = c;
+    td[px0 + 1 + (py0 + 1) * PW] = c; td[px0 + 2 + (py0 + 1) * PW] = (c >> 1) & 0x7f7f7f;
+    td[px0 + 1 + (py0 + 2) * PW] = 0xff2f9a4f; td[px0 + 2 + (py0 + 2) * PW] = 0xff2f9a4f;
+    return;
+  }
+  // leaves / bushes
+  const bush = d === D_BUSH || d === D_BBERRY, pal = bush ? BUSH : LEAF, a = bush ? D_BUSH : D_LEAF, b = bush ? D_BBERRY : D_BERRY;
+  const eU = y > 0 && !same(i - TW, a, b), eD = y < TH - 1 && !same(i + TW, a, b);
+  const eL = x > 0 && !same(i - 1, a, b), eR = x < TW - 1 && !same(i + 1, a, b);
+  for (let py = 0; py < TP; py++) {
+    let pi = px0 + (py0 + py) * PW;
+    for (let px = 0; px < TP; px++, pi++) {
+      const n = nz[pi];
+      if ((py === 0 && eU && (n & 1)) || (py === 3 && eD && (n & 2)) || (px === 0 && eL && (n & 4)) || (px === 3 && eR && (n & 8))) continue;
+      td[pi] = pal[Math.min(3, NIDX[n & 7] + (py >= 2 ? 1 : 0))];
+    }
+  }
+  if (d === D_BERRY || d === D_BBERRY) {
+    const p = px0 + 1 + (py0 + 1) * PW;
+    td[p] = 0xff4a34d8; td[p + 1] = 0xff7a6af0; td[p + PW] = 0xff3a20a8; td[p + PW + 1] = 0xff4a34d8;
+  }
+}
+function shadeSky(i, x, y, px0, py0) {
+  for (let py = 0; py < TP; py++) { let pi = px0 + (py0 + py) * PW; for (let px = 0; px < TP; px++, pi++) td[pi] = 0; }
+  const d = decor[i];
+  if (d) { drawDecor(d, i, x, y, px0, py0); return; }
+  if (y === surf[x] - 1 && mound[x] > 0.02) {
+    const m = mound[x];
+    {
+      const h = Math.min(4, Math.max(1, Math.round(m * TP)));
+      for (let py = 4 - h; py < 4; py++) {
+        let p = px0 + (py0 + py) * PW;
+        for (let px = 0; px < TP; px++, p++) td[p] = (py === 4 - h && (nz[p] & 1)) ? 0xff8ac4e3 : (nz[p] & 2) ? 0xff7ab7d9 : 0xff6ca9cb;
+      }
+    }
+  } else if (y === ground[x] - 1) {
+    const below = tile[i + TW];
+    if (below === T_SOIL || below === T_DIRT) {
+      let pi = px0 + (py0 + 3) * PW;
+      for (let px = 0; px < TP; px++, pi++) { const h = nz[pi] & 7; if (h < 5) td[pi] = GRASS[h & 1]; if (h === 0) td[pi - PW] = GRASS[2]; }
+    }
+  }
+}
+function shadeTile(x, y) {
+  if (x < 0 || y < 0 || x >= TW || y >= TH) return;
+  const i = x + y * TW, px0 = x * TP, py0 = y * TP, t = tile[i];
+  if (t === T_AIR) { if (y >= ground[x]) shadeTunnel(i, x, y, px0, py0); else shadeSky(i, x, y, px0, py0); return; }
+  const pal = PAL[t];
+  const eU = y > 0 && tile[i - TW] === 0, eD = y < TH - 1 && tile[i + TW] === 0;
+  const eL = x > 0 && tile[i - 1] === 0, eR = x < TW - 1 && tile[i + 1] === 0;
+  const grass = eU && y === ground[x] && t === T_SOIL;
+  const mul = (depthMul[y] * (256 - (moist[i] >> 2))) >> 8;
+  for (let py = 0; py < TP; py++) {
+    let pi = px0 + (py0 + py) * PW;
+    for (let px = 0; px < TP; px++, pi++) {
+      const n = nz[pi];
+      let c = pal[NIDX[n & 7]];
+      let r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+      if (grass) {
+        if (py === 0) { c = GRASS[n & 1]; r = c & 255; g = (c >> 8) & 255; b = (c >> 16) & 255; }
+        else if (py === 1 && (n & 6) === 0) { c = GRASS[2]; r = c & 255; g = (c >> 8) & 255; b = (c >> 16) & 255; }
+      } else if (py === 0 && eU) { r += (255 - r) >> 3; g += (255 - g) >> 3; b += (255 - b) >> 3; }
+      else if (py === 3 && eD) { r = (r * 192) >> 8; g = (g * 192) >> 8; b = (b * 192) >> 8; }
+      else if (px === 0 && eL) { r = (r * 204) >> 8; g = (g * 204) >> 8; b = (b * 204) >> 8; }
+      else if (px === 3 && eR) { r = (r * 204) >> 8; g = (g * 204) >> 8; b = (b * 204) >> 8; }
+      r = (r * mul) >> 8; g = (g * mul) >> 8; b = (b * mul) >> 8;
+      td[pi] = 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+  }
+  const em = item[i];
+  if (em) shadeEmbedded(em, i, x, y, px0, py0);
+}
+
+/* ---------- procedural world generation ---------- */
+const trees = [], bushes = [];
+function generate(seed) {
+  const R = mulberry32(seed >>> 0);
+  const s0 = (R() * 1e6) | 0;
+  tile.fill(0); water.fill(0); moist.fill(0); toxic.fill(0); item.fill(0); aux.fill(0); decor.fill(0); mound.fill(0);
+  trees.length = 0; bushes.length = 0;
+  for (let x = 0; x < TW; x++) {
+    surf[x] = SKY + Math.round((fbm(x * 0.018, 3.3, s0, 3) - 0.5) * 16 + (fbm(x * 0.08, 9.1, s0 + 5, 2) - 0.5) * 5);
+  }
+  ground.set(surf);
+  // layered strata
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const i = x + y * TW, sy = surf[x];
+    if (y < sy) continue;
+    const d = y - sy, dep = d + (fbm(x * 0.045, y * 0.045, s0 + 11, 3) - 0.5) * 34;
+    const n2 = fbm(x * 0.09, y * 0.09, s0 + 23, 2), n3 = fbm(x * 0.13, y * 0.13, s0 + 31, 2);
+    let t;
+    if (y >= TH - 7 - ((fbm(x * 0.07, 1.7, s0 + 41, 2) * 5) | 0)) t = T_BEDROCK;
+    else if (dep < 2) t = T_SOIL;
+    else if (dep < 48) t = n2 > 0.66 ? T_SAND : (n3 > 0.72 && dep > 8) ? T_DIRT : T_SOIL;
+    else if (dep < 125) t = n2 > 0.7 ? T_SOIL : n2 < 0.27 ? T_CLAY : n3 > 0.8 ? T_SAND : T_DIRT;
+    else if (dep < 215) t = n2 > 0.68 ? T_DIRT : n3 < 0.2 ? T_STONE : T_CLAY;
+    else t = n2 > 0.66 ? T_CLAY : T_STONE;
+    tile[i] = t;
+  }
+  // stone boulders via cellular automata
+  const cur = new Uint8Array(tile), nxt = new Uint8Array(N);
+  for (let y = SKY + 12; y < TH - 9; y++) for (let x = 1; x < TW - 1; x++) {
+    const i = x + y * TW; if (y > surf[x] + 12 && R() < 0.006) cur[i] = T_STONE;
+  }
+  for (let k = 0; k < 3; k++) {
+    nxt.set(cur);
+    for (let y = 1; y < TH - 1; y++) for (let x = 1; x < TW - 1; x++) {
+      const i = x + y * TW;
+      if (y < surf[x] + 10 || cur[i] === T_BEDROCK) continue;
+      let c = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (cur[i + dx + dy * TW] === T_STONE) c++;
+      if (cur[i] === T_STONE) { if (c <= 2) nxt[i] = T_DIRT; } else if (c >= 5) nxt[i] = T_STONE;
+    }
+    cur.set(nxt);
+  }
+  for (let y = SKY; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const i = x + y * TW; if (y >= surf[x] + 10 && cur[i] !== T_BEDROCK) tile[i] = cur[i];
+  }
+  // water pockets
+  let pockets = 0, tries = 0;
+  while (pockets < 9 && tries++ < 300) {
+    const cx = 8 + Math.floor(R() * (TW - 16)), cy = SKY + 45 + Math.floor(R() * (TH - SKY - 80));
+    const rx = 3 + R() * 5, ry = 2.5 + R() * 4;
+    let ok = true;
+    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2 && ok; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
+      const i = x + y * TW;
+      if (tile[i] === T_BEDROCK || water[i] || y < surf[x] + 25) { ok = false; break; }
+    }
+    if (!ok) continue;
+    for (let y = Math.floor(cy - ry); y <= cy + ry; y++) for (let x = Math.floor(cx - rx); x <= cx + rx; x++) {
+      const dx = (x - cx) / rx, dy = (y - cy) / ry, n = (fbm(x * 0.3, y * 0.3, s0 + 77, 2) - 0.5) * 0.5;
+      if (dx * dx + dy * dy + n < 1) { const i = x + y * TW; tile[i] = T_AIR; water[i] = 8; }
+    }
+    pockets++;
+  }
+  // embedded seeds, ore, gems, treasure chests
+  const put = (kind, count, minD, maxD) => {
+    for (let k = 0; k < count; k++) {
+      const x = 2 + Math.floor(R() * (TW - 4)), y = SKY + minD + Math.floor(R() * (maxD - minD)), i = x + y * TW;
+      if (y > surf[x] + 3 && tile[i] !== T_BEDROCK && tile[i] !== T_AIR && !item[i]) item[i] = kind;
+    }
+  };
+  put(E_SEED, 80, 4, 95); put(E_ORE, 150, 25, 285); put(E_GEM, 30, 110, 290);
+  for (let k = 0; k < 9; k++) {
+    const x = 6 + Math.floor(R() * (TW - 12)), y = SKY + 55 + Math.floor(R() * (TH - SKY - 75));
+    let ok = true;
+    for (let dy = 0; dy < 2 && ok; dy++) for (let dx = 0; dx < 2; dx++) {
+      const i = x + dx + (y + dy) * TW;
+      if (tile[i] === T_AIR || tile[i] === T_BEDROCK || item[i] || y + dy < surf[x + dx] + 20) { ok = false; break; }
+    }
+    if (ok) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) { const i = x + dx + (y + dy) * TW; item[i] = E_CHEST; aux[i] = 1 + dx + dy * 2; }
+  }
+  // trees with canopies and roots
+  let tx = 10 + Math.floor(R() * 14);
+  while (tx < TW - 12) {
+    const th = 12 + Math.floor(R() * 11), base = surf[tx];
+    for (let k = 1; k <= th; k++) { const yy = base - k; if (yy < 3) break; decor[tx + yy * TW] = D_TRUNK; decor[tx + 1 + yy * TW] = D_TRUNK; }
+    const top = base - th, crx = 6 + R() * 4, cry = 4 + R() * 2.5, ccx = tx + 1, ccy = top - 2;
+    for (let y = Math.floor(ccy - cry - 1); y <= ccy + cry + 1; y++) for (let x = Math.floor(ccx - crx - 1); x <= ccx + crx + 1; x++) {
+      if (x < 0 || x >= TW || y < 1) continue;
+      const dx = (x - ccx) / crx, dy = (y - ccy) / cry, n = (fbm(x * 0.35, y * 0.35, s0 + 91, 2) - 0.5) * 0.7;
+      if (dx * dx + dy * dy + n < 1 && y < surf[x] - 1) { const i = x + y * TW; if (!decor[i]) decor[i] = D_LEAF; }
+    }
+    trees.push({ x: tx + 1, base, cx: ccx, cy: ccy, rx: crx, ry: cry, t: 4 + R() * 12, dead: false });
+    let rx = tx, ry = base;
+    const rl = 8 + Math.floor(R() * 14);
+    for (let k = 0; k < rl; k++) {
+      if (ry >= TH - 8) break;
+      const i = rx + ry * TW, tt = tile[i];
+      if (tt === T_SOIL || tt === T_DIRT || tt === T_SAND) tile[i] = T_ROOT;
+      ry++;
+      if (R() < 0.45) rx = clamp(rx + (R() < 0.5 ? -1 : 1), 1, TW - 2);
+      if (R() < 0.14) {
+        let bx = rx, by = ry;
+        const bl = 3 + Math.floor(R() * 6), dir = R() < 0.5 ? -1 : 1;
+        for (let m = 0; m < bl; m++) {
+          bx += dir; if (R() < 0.5) by++;
+          if (bx < 1 || bx >= TW - 1 || by >= TH - 8) break;
+          const j = bx + by * TW, t2 = tile[j];
+          if (t2 === T_SOIL || t2 === T_DIRT || t2 === T_SAND) tile[j] = T_ROOT;
+        }
+      }
+    }
+    tx += 18 + Math.floor(R() * 22);
+  }
+  // bushes
+  for (let k = 0; k < 30; k++) {
+    const bx = 3 + Math.floor(R() * (TW - 6)), by = surf[bx] - 1, r = 1.5 + R() * 1.6;
+    if (decor[bx + by * TW]) continue;
+    for (let y = Math.floor(by - r); y <= by; y++) for (let x = Math.floor(bx - r); x <= bx + r; x++) {
+      if (x < 0 || x >= TW || y < 1) continue;
+      const dx = (x - bx) / r, dy = (y - by) / r;
+      if (dx * dx + dy * dy <= 1 && !decor[x + y * TW] && y < surf[x]) decor[x + y * TW] = D_BUSH;
+    }
+    bushes.push({ x: bx, t: 6 + R() * 14 });
+  }
+  // flowers
+  for (let k = 0; k < 80; k++) {
+    const fx = 2 + Math.floor(R() * (TW - 4)), fy = surf[fx] - 1;
+    if (fy < 2 || decor[fx + fy * TW]) continue;
+    const h = 1 + Math.floor(R() * 3), kind = Math.floor(R() * 4);
+    for (let m = 0; m < h; m++) decor[fx + (fy - m) * TW] = D_STEM;
+    decor[fx + (fy - h) * TW] = D_BUD + kind;
+  }
+  // per-pixel noise texture
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) nz[x + y * PW] = (hash2(x, y, s0 + 7) * 256) | 0;
+  for (let i = 0; i < N; i++) tex[i] = (hash2(i % TW, (i / TW) | 0, s0 + 5) * 256) | 0;
+  origTile.set(tile); origDecor.set(decor); ground.set(surf);
+}
+function surfY(x) {
+  let y = ground[x];
+  if (solid[x + y * TW]) { while (y > 0 && solid[x + (y - 1) * TW]) y--; return y; }      // top of the ground / mound stack
+  while (y > 0 && !solid[x + y * TW]) y--;
+  return y > 0 ? y : ground[x];      // an open column (shaft / trench) keeps the nominal ground line
+}
+function rebuildAll() {
+  for (let i = 0; i < N; i++) solid[i] = tile[i] ? 1 : 0;
+  for (let x = 0; x < TW; x++) surf[x] = surfY(x);
+  for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
+    const i = x + y * TW; solid[i] = tile[i] ? 1 : 0; walk[i] = !solid[i] && (y >= ground[x] || y >= surf[x] - SURF_BAND) ? 1 : 0;
+  }
+  navVersion++;
+  for (let i = 0; i < N; i++) shadeTile(i % TW, (i / TW) | 0);
+  tctx.putImageData(timg, 0, 0);
+  dCount = 0; dFlag.fill(0);
+  wCount = 0; wFlag.fill(0); wTarget = wList;
+  for (let i = 0; i < N; i++) if (water[i]) wakeWater(i);
+  for (let i = 0; i < N; i++) if (water[i]) moistAround(i);
+}
+function carveRect(x0, y0, x1, y1) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = x + y * TW; tile[i] = T_AIR; water[i] = 0; }
+}
+/* ---------- tile operations ---------- */
+function updateSurf(x) {
+  const y = surfY(x);
+  const old = surf[x];
+  if (y === old) return;
+  surf[x] = y;
+  const g = ground[x];
+  const a = Math.max(0, Math.min(old, y) - 4), b = Math.min(TH - 1, Math.max(old, y) + 4);
+  for (let yy = a; yy <= b; yy++) {
+    const i = x + yy * TW; walk[i] = !solid[i] && (yy >= g || yy >= y - SURF_BAND) ? 1 : 0; markDirty(x, yy);
+    if (x > 0) markDirty(x - 1, yy); if (x < TW - 1) markDirty(x + 1, yy);
+  }
+}
+function setTile(x, y, t) {
+  if (x < 0 || y < 0 || x >= TW || y >= TH) return;
+  const i = x + y * TW;
+  if (tile[i] === t) return;
+  tile[i] = t; solid[i] = t ? 1 : 0; navVersion++; fieldsDirty = true;
+  if (t && water[i]) water[i] = 0;
+  updateSurf(x);
+  const s = surf[x], g = ground[x];
+  for (let yy = Math.max(0, y - SURF_BAND - 1); yy <= Math.min(TH - 1, y + SURF_BAND + 1); yy++) {
+    const j = x + yy * TW; walk[j] = !solid[j] && (yy >= g || yy >= s - SURF_BAND) ? 1 : 0;
+  }
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) markDirty(x + dx, y + dy);
+  wakeWater(i); wakeWater(i - TW); wakeWater(i + TW); wakeWater(i - 1); wakeWater(i + 1);
+  if (!t && y > 0 && decor[i - TW] === D_TRUNK) fellTree(x, y - 1);
+}
+function fellTree(x) {
+  let tr = null;
+  for (const t of trees) if (!t.dead && Math.abs(t.x - 1 - x) <= 1) { tr = t; break; }
+  if (!tr) return;
+  tr.dead = true;
+  const x0 = Math.max(0, Math.floor(tr.cx - tr.rx - 3)), x1 = Math.min(TW - 1, Math.ceil(tr.cx + tr.rx + 3));
+  const y0 = Math.max(1, Math.floor(tr.cy - tr.ry - 3)), y1 = Math.min(TH - 1, tr.base + 2);
+  for (let yy = y0; yy <= y1; yy++) for (let xx = x0; xx <= x1; xx++) { const i = xx + yy * TW; if (decor[i]) { decor[i] = 0; markDirty(xx, yy); } }
+  for (let k = 0; k < 4; k++) {
+    const lx = clamp(tr.x + Math.round((rand() * 2 - 1) * tr.rx), 1, TW - 2);
+    spawnItem(k < 2 ? I_LEAF : I_BERRY, lx + 0.5, surf[lx] - 0.6);
+  }
+}
+function gainTreasure(e, x, y) {
+  colonies[0].treasure += TREASURE[e];
+  floats.push({ x: x * TP + 2, y: y * TP, txt: '+' + TREASURE[e], t: 1.4, col: e === E_ORE ? '#f2c94c' : '#7ff0f0' });
+  burst(x * TP + 2, y * TP + 2, 8, e === E_ORE ? 0xf2c94c : 0x8ff0f0, 40);
+}
+function digCell(x, y, force) {
+  const i = x + y * TW;
+  if (tile[i] === T_BEDROCK || (!force && !DIGGABLE[tile[i]])) return 0;
+  const e = item[i];
+  if (e) {
+    item[i] = 0;
+    if (e === E_SEED) spawnItem(I_SEED, x + 0.5, y + 0.5);
+    else {
+      const q = aux[i], bx = x - (q & 1), by = y - ((q >> 1) & 1);
+      aux[i] = 0;
+      if (e === E_CHEST) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+        const j = bx + dx + (by + dy) * TW; if (item[j] === E_CHEST) { item[j] = 0; aux[j] = 0; markDirty(bx + dx, by + dy); }
+      }
+      gainTreasure(e, x, y);
+    }
+  }
+  setTile(x, y, T_AIR);
+  return 1;
+}
+function pickMoundX(C) {
+  const e = C.entrance % TW;
+  let best = e + (rand() < 0.5 ? -3 : 3), bs = 1e9;
+  for (let k = 0; k < 14; k++) {
+    const x = clamp(e + Math.round((rand() * 2 - 1) * 7), 1, TW - 2);
+    if (Math.abs(x - e) < 2 || Math.abs(x - e - 1) < 2) continue;
+    const s = mound[x] + Math.abs(x - e) * 0.12 + (ground[x] < SKY - 6 ? 5 : 0);
+    if (s < bs) { bs = s; best = x; }
+  }
+  return best;
+}
+function addMound(x) {
+  mound[x] += 0.34;
+  markDirty(x, surf[x] - 1);
+  if (mound[x] >= 1) {
+    const y = surf[x] - 1;
+    if (y > ground[x] - 2 && !solid[x + y * TW]) { mound[x] -= 1; setTile(x, y, T_SAND); }
+    else mound[x] = 0.99;
+  }
+}
+
+/* ---------- water: level-based cellular automaton over an active list ---------- */
+let wList = new Int32Array(N), wNext = new Int32Array(N), wTarget = wList, wCount = 0;
+const wFlag = new Uint8Array(N);
+let wFlip = false;
+function wakeWater(i) { if (i < 0 || i >= N || wFlag[i]) return; wFlag[i] = 1; wTarget[wCount++] = i; }
+function setWater(i, v) {
+  v = v < 0 ? 0 : v > 8 ? 8 : v;
+  if (water[i] === v) return;
+  water[i] = v; markDirty(i % TW, (i / TW) | 0);
+  wakeWater(i); wakeWater(i - TW); wakeWater(i + TW); wakeWater(i - 1); wakeWater(i + 1);
+}
+function moistAround(i) {
+  for (let k = 0; k < 4; k++) {
+    const j = i + (k === 0 ? -TW : k === 1 ? TW : k === 2 ? -1 : 1);
+    if (j < 0 || j >= N || !solid[j]) continue;
+    const m = moist[j];
+    if (m < 255) { const nm = m + 3 > 255 ? 255 : m + 3; moist[j] = nm; if ((nm >> 5) !== (m >> 5)) markDirty(j % TW, (j / TW) | 0); }
+  }
+}
+function stepWater() {
+  wFlip = !wFlip;
+  const list = wList, n = wCount, nxt = wNext;
+  wTarget = nxt; wCount = 0;
+  for (let k = 0; k < n; k++) {
+    const i = wFlip ? list[n - 1 - k] : list[k];
+    wFlag[i] = 0;
+    let cur = water[i];
+    if (!cur) continue;
+    const x = i % TW, b = i + TW;
+    if (b < N && !solid[b]) { const sp = 8 - water[b]; if (sp > 0) { const m = cur < sp ? cur : sp; setWater(b, water[b] + m); cur -= m; } }
+    if (cur > 0) {
+      let d = rand() < 0.5 ? -1 : 1;
+      for (let s = 0; s < 2; s++, d = -d) {
+        const nx = x + d; if (nx < 0 || nx >= TW) continue;
+        const j = i + d; if (solid[j]) continue;
+        const wj = water[j];
+        if (wj < cur - 1) { const m = (cur - wj) >> 1; setWater(j, wj + m); cur -= m; }
+      }
+    }
+    if (cur !== water[i]) setWater(i, cur);
+    else if (cur > 0) { wFlag[i] = 1; nxt[wCount++] = i; }
+  }
+  wList = nxt; wNext = list; wTarget = wList;
+}
+let sweepPos = 0;
+function sweep() {
+  const evap = rain > 0.3 ? 0.12 : 0.5;
+  for (let k = 0; k < 3000; k++) {
+    sweepPos = (sweepPos + 7919) % N;
+    const i = sweepPos, w = water[i];
+    if (w) {
+      if (i >= TW && !water[i - TW] && rand() < evap) setWater(i, w - 1);
+      if ((k & 3) === 0) moistAround(i);
+    } else if (solid[i]) {
+      const m = moist[i];
+      if (m) { const nm = m - (rain > 0.3 ? 0 : 1); moist[i] = nm; if ((nm >> 5) !== (m >> 5)) markDirty(i % TW, (i / TW) | 0); }
+    }
+    const tx = toxic[i];
+    if (tx) { const nt = tx > 3 ? tx - 3 : 0; toxic[i] = nt; if ((nt >> 4) !== (tx >> 4)) markDirty(i % TW, (i / TW) | 0); }
+  }
+}
+
+/* ---------- pheromones: sparse diffusing + evaporating grids ---------- */
+function mkPhero() { return { v: new Float32Array(N), flag: new Uint8Array(N), list: new Int32Array(N), next: new Int32Array(N), n: 0 }; }
+const phFood = mkPhero(), phAlarm = mkPhero(), phDig = mkPhero();
+function phAdd(p, i, amt) {
+  if (i < 0 || i >= N || solid[i]) return;
+  const v = p.v[i] + amt; p.v[i] = v > 24 ? 24 : v;
+  if (!p.flag[i]) { p.flag[i] = 1; p.list[p.n++] = i; }
+}
+function phStep(p, evap, diff) {
+  const list = p.list, n = p.n, nxt = p.next, v = p.v, fl = p.flag;
+  const keep = 1 - diff, sp = diff * 0.25;
+  let nc = 0;
+  for (let k = 0; k < n; k++) {
+    const i = list[k]; fl[i] = 0;
+    const x = i % TW, y = (i / TW) | 0;
+    const iu = i - TW, id = i + TW, il = i - 1, ir = i + 1;
+    let s = 0;
+    if (y > 0 && !solid[iu]) s += v[iu];
+    if (y < TH - 1 && !solid[id]) s += v[id];
+    if (x > 0 && !solid[il]) s += v[il];
+    if (x < TW - 1 && !solid[ir]) s += v[ir];
+    const nv = (v[i] * keep + s * sp) * evap;
+    if (nv < 0.003) { v[i] = 0; continue; }
+    v[i] = nv; fl[i] = 1; nxt[nc++] = i;
+    if (y > 0 && !solid[iu] && !fl[iu]) { fl[iu] = 1; nxt[nc++] = iu; }
+    if (y < TH - 1 && !solid[id] && !fl[id]) { fl[id] = 1; nxt[nc++] = id; }
+    if (x > 0 && !solid[il] && !fl[il]) { fl[il] = 1; nxt[nc++] = il; }
+    if (x < TW - 1 && !solid[ir] && !fl[ir]) { fl[ir] = 1; nxt[nc++] = ir; }
+  }
+  p.list = nxt; p.next = list; p.n = nc;
+}
+function phClear(p) { p.v.fill(0); p.flag.fill(0); p.n = 0; }
+
+/* ---------- navigation: BFS distance fields + budgeted A* ---------- */
+const bfsQ = new Int32Array(N);
+function computeField(field, src, n) {
+  field.fill(65535);
+  let qh = 0, qt = 0;
+  for (let k = 0; k < n; k++) { const s = src[k]; if (s >= 0 && s < N && walk[s] && field[s] === 65535) { field[s] = 0; bfsQ[qt++] = s; } }
+  while (qh < qt) {
+    const i = bfsQ[qh++], d = field[i] + 1, x = i % TW, y = (i / TW) | 0;
+    if (y < ground[x]) {            // surface band: step sideways (whole band of the neighbour column) or down into the ground
+      for (let nx = x - 1; nx <= x + 1; nx += 2) {
+        if (nx < 0 || nx >= TW) continue;
+        for (let yy = surf[nx] - SURF_BAND; yy < surf[nx]; yy++) { const j = nx + yy * TW; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; } }
+        const j = nx + ground[nx] * TW; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; }
+      }
+      const j = x + ground[x] * TW; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; }
+      continue;
+    }
+    let j;
+    if (y > 0) { j = y - 1 < ground[x] ? x + (surf[x] - 1) * TW : i - TW; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; } }
+    j = i + TW; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; }
+    if (x > 0) { j = y < ground[x - 1] ? x - 1 + (surf[x - 1] - 1) * TW : i - 1; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; } }
+    if (x < TW - 1) { j = y < ground[x + 1] ? x + 1 + (surf[x + 1] - 1) * TW : i + 1; if (walk[j] && field[j] === 65535) { field[j] = d; bfsQ[qt++] = j; } }
+  }
+}
+const aG = new Float32Array(N), aFrom = new Int32Array(N), aMark = new Uint32Array(N), aClosed = new Uint32Array(N);
+const heapI = new Int32Array(N + 1), heapF = new Float32Array(N + 1);
+const DX8 = [1, -1, 0, 0, 1, 1, -1, -1], DY8 = [0, 0, 1, -1, 1, -1, 1, -1];
+let aId = 0, heapN = 0, aBudget = 0;
+function hpush(i, f) {
+  let n = heapN++;
+  if (n >= heapI.length) { heapN--; return; }
+  while (n > 0) { const p = (n - 1) >> 1; if (heapF[p] <= f) break; heapI[n] = heapI[p]; heapF[n] = heapF[p]; n = p; }
+  heapI[n] = i; heapF[n] = f;
+}
+function hpop() {
+  const top = heapI[0], li = heapI[--heapN], lf = heapF[heapN];
+  let n = 0;
+  for (;;) {
+    let c = 2 * n + 1; if (c >= heapN) break;
+    if (c + 1 < heapN && heapF[c + 1] < heapF[c]) c++;
+    if (heapF[c] >= lf) break;
+    heapI[n] = heapI[c]; heapF[n] = heapF[c]; n = c;
+  }
+  heapI[n] = li; heapF[n] = lf;
+  return top;
+}
+function astar(start, goal, maxNodes) {
+  if (start === goal) return [];
+  const gid = ++aId, gx = goal % TW, gy = (goal / TW) | 0;
+  heapN = 0; aG[start] = 0; aMark[start] = gid; aFrom[start] = -1; hpush(start, 0);
+  let n = 0;
+  while (heapN > 0) {
+    const cur = hpop();
+    if (aClosed[cur] === gid) continue;
+    aClosed[cur] = gid;
+    if (cur === goal) { const out = []; let c = goal; while (c !== start && c >= 0) { out.push(c); c = aFrom[c]; } out.reverse(); return out; }
+    if (++n > maxNodes) return null;
+    const cx = cur % TW, cy = (cur / TW) | 0, g = aG[cur];
+    for (let k = 0; k < 8; k++) {
+      const dx = DX8[k], dy = DY8[k], nx = cx + dx, ny = cy + dy;
+      if (nx < 0 || nx >= TW || ny < 0 || ny >= TH) continue;
+      const j = nx + ny * TW;
+      if (!walk[j] || aClosed[j] === gid) continue;
+      if (dx && dy && (!walk[cur + dx] || !walk[cur + dy * TW])) {      // corner cutting: only when the straight step stays in open cells
+        nodePos(cur); const x0 = _nx, y0 = _ny;
+        nodePos(j);
+        if (!lineWalkable(x0, y0, _nx, _ny)) continue;
+      }
+      const ng = g + (dx && dy ? 1.4142 : 1);
+      if (aMark[j] === gid && aG[j] <= ng) continue;
+      aMark[j] = gid; aG[j] = ng; aFrom[j] = cur;
+      const ax = Math.abs(nx - gx), ay = Math.abs(ny - gy);
+      hpush(j, ng + (ax > ay ? ax + 0.4142 * ay : ay + 0.4142 * ax));
+    }
+  }
+  return null;
+}
+let _nx = 0, _ny = 0;
+function nodePos(i) {
+  const x = i % TW, y = (i / TW) | 0;
+  let px = x + 0.5, py = y + 0.5;
+  if (y < surf[x] && y >= surf[x] - SURF_BAND) py = surf[x] - 0.9;
+  else {
+    const su = y > 0 ? solid[i - TW] : 1, sd = y < TH - 1 ? solid[i + TW] : 1;
+    if (su && !sd) py += 0.4; else if (!su && sd) py -= 0.4;      // +-0.4 keeps the point inside this cell
+    const sl = x > 0 ? solid[i - 1] : 1, sr = x < TW - 1 ? solid[i + 1] : 1;
+    if (sl && !sr) px += 0.4; else if (!sl && sr) px -= 0.4;
+  }
+  _nx = px; _ny = py;
+}
+function nearestWalkable(x, y, r, underground) {
+  for (let d = 0; d <= r; d++) for (let dy = -d; dy <= d; dy++) for (let dx = -d; dx <= d; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) !== d) continue;
+    const xx = x + dx, yy = y + dy;
+    if (xx < 0 || yy < 0 || xx >= TW || yy >= TH) continue;
+    if (underground && yy < ground[xx]) continue;
+    if (walk[xx + yy * TW]) return xx + yy * TW;
+  }
+  return -1;
+}
+function surfaceCell(x) {      // cell a surface walker stands on in column x (or -1)
+  const top = surf[x] - 1;
+  for (let y = top; y <= top + SURF_BAND && y < TH; y++) if (walk[x + y * TW]) return x + y * TW;
+  return -1;
+}
+function walkSurface(e, tx) {      // aim at the surface cell of column tx; false when that column cannot be walked on
+  const c = surfaceCell(tx);
+  if (c < 0) return false;
+  nodePos(c); e.tx = _nx; e.ty = _ny;
+  return true;
+}
+function lineWalkable(x0, y0, x1, y1) {
+  const dx = x1 - x0, dy = y1 - y0, n = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * 2);
+  for (let k = 1; k <= n; k++) { const t = k / n; if (!walk[((x0 + dx * t) | 0) + ((y0 + dy * t) | 0) * TW]) return false; }
+  return true;
+}
+function followField(a, field, centre) {
+  const c = a.cell;
+  let best = -1, bv = field[c];
+  if (bv === 65535) {
+    const c0 = surfaceCell(c % TW);
+    if (c0 < 0 || c0 === c) return false;
+    nodePos(c0); a.tx = _nx; a.ty = _ny;
+    return true;
+  }
+  const k0 = (a.id + tick) & 7;
+  let bxx = 0, byy = 0;
+  for (let q = 0; q < 8; q++) {
+    const k = (k0 + q) & 7, dx = DX8[k], dy = DY8[k], j = c + dx + dy * TW;
+    if (!walk[j]) continue;
+    const v = field[j];
+    if (v >= bv) continue;
+    let px, py;
+    if (centre) { px = (j % TW) + 0.5; py = ((j / TW) | 0) + 0.5; }
+    else { nodePos(j); px = _nx; py = _ny; }
+    if (dx && dy && !lineWalkable(a.x, a.y, px, py)) {
+      // a diagonal that would clip a corner: climb / descend inside this column first
+      if (!walk[(a.x | 0) + (py | 0) * TW] || !lineWalkable(a.x, a.y, a.x, py)) continue;
+      px = a.x;
+    }
+    bv = v; best = j; bxx = px; byy = py;
+  }
+  if (best < 0) return false;
+  a.tx = bxx; a.ty = byy;
+  return true;
+}
+function followPath(a) {
+  if (!a.path) return false;
+  while (a.pi < a.path.length) { const j = a.path[a.pi++]; if (walk[j]) { nodePos(j); a.tx = _nx; a.ty = _ny; return true; } }
+  a.path = null;
+  return false;
+}
+function navTo(a, x, y) {
+  if (aBudget <= 0) return false;
+  let g = (x | 0) + (y | 0) * TW;
+  if (g < 0 || g >= N || !walk[g]) { g = nearestWalkable(x | 0, y | 0, 4, false); if (g < 0) return false; }
+  aBudget--;
+  const p = astar(a.cell, g, 2600);
+  if (!p) return false;
+  a.path = p; a.pi = 0;
+  if (!p.length) { a.path = null; a.tx = x; a.ty = y; return true; }
+  return followPath(a);
+}
+function wanderNear(a, r) {
+  for (let k = 0; k < 5; k++) {
+    const j = a.cell + Math.round((rand() * 2 - 1) * r) + Math.round((rand() * 2 - 1) * r) * TW;
+    if (j < 0 || j >= N || !walk[j]) continue;
+    nodePos(j);
+    if (lineWalkable(a.x, a.y, _nx, _ny)) { a.tx = _nx; a.ty = _ny; return true; }
+  }
+  a.tx = a.x; a.ty = a.y;
+  return false;
+}
+function stepToward(e, sp) {
+  const dx = e.tx - e.x, dy = e.ty - e.y, d = Math.sqrt(dx * dx + dy * dy);
+  if (d <= sp || d < 0.02) { e.x = e.tx; e.y = e.ty; e.arrived = true; return true; }
+  const nx = e.x + (dx / d) * sp, ny = e.y + (dy / d) * sp, cx = e.x | 0, cy = e.y | 0;
+  let mx = 0, my = 0;
+  if (walk[(nx | 0) + (ny | 0) * TW]) { mx = nx; my = ny; }
+  else if ((nx | 0) !== cx && walk[(nx | 0) + cy * TW]) mx = nx;          // slide along one axis, but only if that really moves
+  else if ((ny | 0) !== cy && walk[cx + (ny | 0) * TW]) my = ny;
+  if (!mx && !my) { e.arrived = true; e.blocked = true; return true; }      // boxed in: the caller picks another target
+  if (mx) e.x = mx;
+  if (my) e.y = my;
+  e.arrived = false;
+  if (Math.abs(dx) >= Math.abs(dy)) e.dir = dx > 0 ? 0 : 1; else e.dir = dy > 0 ? 3 : 2;
+  return false;
+}
+
+/* ---------- entities ---------- */
+const ants = [], brood = [], items = [], spiders = [], beacons = [], plans = [], chambers = [], alarms = [], floats = [];
+const planCells = new Set();
+let nextId = 1;
+function mkColony(id) {
+  const f = () => new Uint16Array(N).fill(65535);
+  return { id, queen: null, entrance: -1, home: f(), fQueen: f(), fStorage: f(), fNursery: f(), fTrash: f(),
+    pop: 0, nW: 0, nS: 0, broodN: 0, foodN: 0, food: 0, treasure: 0, diggers: 0, foragers: 0, nurses: 0, cleaners: 0, active: true };
+}
+const colonies = [mkColony(0), mkColony(1)];
+function spawnAnt(role, col, x, y) {
+  if (ants.length >= MAX_ANTS) return null;
+  const a = { isAnt: true, id: nextId++, role, col, x, y, cell: (x | 0) + (y | 0) * TW, tx: x, ty: y, arrived: true,
+    task: role === R_QUEEN ? TK_QUEEN : TK_IDLE, st: 0, goal: -1, path: null, pi: 0, carry: 0, carryVal: 0,
+    hp: HP[role], maxHp: HP[role], age: 0, cd: 0, hurt: 0, wait: rand() * 2, think: 0, dir: rand() < 0.5 ? 0 : 1, anim: rand() * 10,
+    tSince: 0, dead: false, ref: null, plan: null, prog: 0, wdir: 1, last: -1, post: 0, resume: 0, hunger: 0, lay: 5, blk: 0, blocked: false };
+  ants.push(a);
+  if (role === R_QUEEN) colonies[col].queen = a;
+  return a;
+}
+function spawnItem(kind, x, y, stored) {
+  if (items.length >= MAX_ITEMS) return null;
+  const it = { id: nextId++, kind, val: FOOD_VAL[kind] || 0, x, y, taken: 0, stored: !!stored, cell: -1, ch: null, dead: false, age: 0, decay: 0 };
+  items.push(it);
+  return it;
+}
+function addChamber(type, x0, y0, x1, y1, col) {
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  const c = { type, col: col || 0, x0, y0, x1, y1, w, h, cells: new Int32Array(w * h), occ: new Uint8Array(w * h), n: 0, cap: w * h };
+  let k = 0;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) c.cells[k++] = x + y * TW;
+  chambers.push(c);
+  return c;
+}
+function chIndex(ch, cell) { return (cell % TW) - ch.x0 + (((cell / TW) | 0) - ch.y0) * ch.w; }
+function chamberAt(cell) {
+  const x = cell % TW, y = (cell / TW) | 0;
+  for (const c of chambers) if (x >= c.x0 && x <= c.x1 && y >= c.y0 && y <= c.y1) return c;
+  return null;
+}
+function freeCell(ch) {
+  for (let t = 0; t < 10; t++) { const k = (rand() * ch.cap) | 0; if (!ch.occ[k]) return k; }
+  for (let k = 0; k < ch.cap; k++) if (!ch.occ[k]) return k;
+  return -1;
+}
+function storeItem(ch, kind, val, decay) {
+  const k = freeCell(ch);
+  if (k < 0) return false;
+  const cell = ch.cells[k];
+  const it = spawnItem(kind, (cell % TW) + 0.3 + rand() * 0.4, ((cell / TW) | 0) + 0.45 + rand() * 0.3, true);
+  if (!it) return false;
+  ch.occ[k] = 1; ch.n++;
+  it.cell = cell; it.ch = ch; it.decay = decay || 0; it.val = val;
+  return true;
+}
+function takeStored(ch) {
+  let k = -1;
+  for (let q = 0; q < ch.cap; q++) if (ch.occ[q]) { k = q; if (rand() < 0.3) break; }
+  if (k < 0) return null;
+  const c = ch.cells[k];
+  for (const it of items) if (it.stored && it.cell === c && !it.dead) {
+    it.dead = true; ch.occ[k] = 0; ch.n--; return it;
+  }
+  ch.occ[k] = 0; ch.n--;
+  return null;
+}
+function chamberCells(type) {
+  let n = 0;
+  for (const c of chambers) if (c.type === type && c.col === 0) n += c.cap;
+  if (!n) return null;
+  const out = new Int32Array(n);
+  let k = 0;
+  for (const c of chambers) if (c.type === type && c.col === 0) for (let q = 0; q < c.cap; q++) out[k++] = c.cells[q];
+  return out;
+}
+function fieldAround(field, cell) {
+  const src = [];
+  if (cell >= 0) { const x = cell % TW, y = (cell / TW) | 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < TW && yy < TH && walk[xx + yy * TW]) src.push(xx + yy * TW); } }
+  if (src.length) computeField(field, src, src.length); else field.fill(65535);
+}
+let fieldsDirty = true;
+function refreshFields() {
+  fieldsDirty = false;
+  const C = colonies[0], q = C.queen;
+  const home = C.entrance >= 0 && walk[C.entrance] ? C.entrance : q ? q.cell : -1;
+  if (home >= 0) computeField(C.home, [home], 1); else C.home.fill(65535);
+  if (q && walk[q.cell]) computeField(C.fQueen, [q.cell], 1); else C.fQueen.fill(65535);
+  let src = chamberCells(C_STORAGE);
+  if (src) computeField(C.fStorage, src, src.length); else fieldAround(C.fStorage, q ? q.cell : -1);
+  src = chamberCells(C_NURSERY);
+  if (src) computeField(C.fNursery, src, src.length); else fieldAround(C.fNursery, q ? q.cell : -1);
+  src = chamberCells(C_TRASH);
+  if (src) computeField(C.fTrash, src, src.length); else C.fTrash.fill(65535);
+  const R = colonies[1];
+  if (R.queen && walk[R.queen.cell]) computeField(R.home, [R.queen.cell], 1); else R.home.fill(65535);
+}
+/* ---------- particles & floating numbers ---------- */
+const PMAX = 700;
+const pX = new Float32Array(PMAX), pY = new Float32Array(PMAX), pVX = new Float32Array(PMAX), pVY = new Float32Array(PMAX),
+  pL = new Float32Array(PMAX), pG = new Float32Array(PMAX), pC = new Uint32Array(PMAX);
+let pN = 0;
+function particle(x, y, vx, vy, life, col, grav) {
+  if (pN >= PMAX) return;
+  const k = pN++; pX[k] = x; pY[k] = y; pVX[k] = vx; pVY[k] = vy; pL[k] = life; pC[k] = col; pG[k] = grav;
+}
+function burst(x, y, n, col, grav) {
+  for (let i = 0; i < n; i++) particle(x, y, (rand() - 0.5) * 34, 6 - rand() * 30, 0.25 + rand() * 0.45, col, grav);
+}
+function tickParticles(dt) {
+  for (let k = 0; k < pN; k++) {
+    pL[k] -= dt;
+    if (pL[k] <= 0) {
+      const l = --pN;
+      pX[k] = pX[l]; pY[k] = pY[l]; pVX[k] = pVX[l]; pVY[k] = pVY[l]; pL[k] = pL[l]; pC[k] = pC[l]; pG[k] = pG[l];
+      k--; continue;
+    }
+    pVY[k] += pG[k] * dt; pX[k] += pVX[k] * dt; pY[k] += pVY[k] * dt;
+  }
+}
+const TILE_COL = [0x2c1d15, 0x6e4a2c, 0x573a24, 0x9a5b3a, 0x7b756f, 0x3a3538, 0xd9b77a, 0x4a2f1c];
+
+/* ---------- ant helpers ---------- */
+let tick = 0, simTime = 0, fieldBudget = 0, selected = null;
+function setTask(a, t) { a.task = t; a.st = 0; a.path = null; a.arrived = true; a.wait = 0; a.think = 0; a.repath = 0; }
+function isSurface(a) { return (a.y | 0) < ground[a.x | 0]; }
+function dropCarry(a) {
+  if (a.carry && a.carry !== I_EGG && a.carry !== I_DIRT) spawnItem(a.carry, a.x, a.y);
+  a.carry = 0;
+  const r = a.ref;
+  if (r) { if (r.feeder === a.id) r.feeder = 0; if (r.carrier === a.id) r.carrier = 0; if (r.taken === a.id) r.taken = 0; }
+  a.ref = null;
+}
+function releaseAll(a) {
+  const r = a.ref;
+  if (r) {
+    if (r.feeder === a.id) r.feeder = 0;
+    if (r.carrier === a.id) r.carrier = 0;
+    if (r.taken === a.id) r.taken = 0;
+    if (r.digger === a.id) { r.st = 0; r.digger = 0; }
+  }
+  a.ref = null;
+  if (a.plan) { a.plan.workers--; a.plan = null; }
+}
+function nearestEnemy(a, R) {
+  let best = null, bd = R * R;
+  if (a.col === 0) for (const s of spiders) { if (s.dead) continue; const d = d2(a, s); if (d < bd) { bd = d; best = s; } }
+  for (const o of ants) { if (o.col === a.col || o.dead) continue; const d = d2(a, o); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+function nearestFood(a, R) {
+  let best = null, bd = R * R;
+  for (const it of items) {
+    if (it.dead || it.stored || it.taken || it.kind === I_CORPSE) continue;
+    const dx = it.x - a.x;
+    if (dx > R || dx < -R) continue;
+    const d = dx * dx + (it.y - a.y) * (it.y - a.y);
+    if (d < bd && walk[(it.x | 0) + (it.y | 0) * TW]) { bd = d; best = it; }
+  }
+  return best;
+}
+function raiseAlarm(x, y, col) {
+  if (col !== 0) return;
+  for (const al of alarms) if (Math.abs(al.x - x) + Math.abs(al.y - y) < 8) { al.x = x; al.y = y; al.cell = (x | 0) + (y | 0) * TW; al.t = simTime; return; }
+  alarms.push({ x, y, cell: (x | 0) + (y | 0) * TW, t: simTime });
+  if (alarms.length > 10) alarms.shift();
+}
+function attack(a, e) {
+  if (a.cd > 0) return;
+  a.cd = a.role === R_SOLDIER ? 0.45 : 0.7;
+  e.hp -= a.role === R_SOLDIER ? 6 : a.role === R_QUEEN ? 3 : 2;
+  e.hurt = 0.18;
+  burst(e.x * TP + 2, e.y * TP + 2, 3, 0xe0503c, 60);
+  if (a.col === 0) { raiseAlarm(e.x, e.y, 0); phAdd(phAlarm, a.cell, 0.6); }
+  if (e.isSpider) { if (e.hp <= 0) killSpider(e); }
+  else if (e.hp <= 0) killAnt(e);
+}
+function killAnt(a) {
+  if (a.dead) return;
+  a.dead = true; releaseAll(a);
+  burst(a.x * TP + 2, a.y * TP + 2, 6, a.col === 0 ? 0xc8691f : 0xb3262b, 70);
+  if (walk[a.cell]) spawnItem(I_CORPSE, a.x, a.y);
+  if (a.role === R_QUEEN) { colonies[a.col].queen = null; if (a.col === 0) toast('THE QUEEN HAS DIED'); }
+}
+function escapeSolid(a) {
+  const c = a.cell;
+  if (DIGGABLE[tile[c]]) { digCell(c % TW, (c / TW) | 0); return true; }
+  const j = nearestWalkable(a.x | 0, a.y | 0, 4, false);
+  if (j < 0) return false;
+  nodePos(j); a.x = _nx; a.y = _ny; a.tx = a.x; a.ty = a.y; a.arrived = true; a.path = null;
+  return true;
+}
+function gatherBeacon() { for (const b of beacons) if (b.kind === B_GATHER && !b.dead) return b; return null; }
+function hasNursery() { for (const c of chambers) if (c.type === C_NURSERY && c.col === 0) return true; return false; }
+
+/* ---------- brood ---------- */
+function layEgg(q) {
+  const ch = chamberAt(q.cell);
+  let c = -1, use = null;
+  if (ch && ch.type === C_QUEEN && ch.col === q.col) { const k = freeCell(ch); if (k >= 0) { c = ch.cells[k]; use = ch; } }
+  if (c < 0) c = nearestWalkable(q.x | 0, q.y | 0, 3, false);
+  if (c < 0) return;
+  const b = { id: nextId++, kind: B_EGG, col: q.col, x: (c % TW) + 0.3 + rand() * 0.4, y: ((c / TW) | 0) + 0.45 + rand() * 0.3, cell: c,
+    t: 8, age: 0, fed: false, feeder: 0, carrier: 0, ch: null, dead: false };
+  if (use) { const k = chIndex(use, c); use.occ[k] = 1; use.n++; b.ch = use; }
+  brood.push(b);
+  burst(q.x * TP, q.y * TP, 2, 0xffffff, 5);
+}
+function hatch(b) {
+  const C = colonies[b.col];
+  if (b.ch) { b.ch.occ[chIndex(b.ch, b.cell)] = 0; b.ch.n--; }
+  const wantS = b.col === 0 ? Math.max(3, C.nW * 0.22) : Math.max(2, C.nW * 0.3);
+  const a = spawnAnt(C.nS < wantS && rand() < 0.6 ? R_SOLDIER : R_WORKER, b.col, b.x, b.y);
+  if (a) { a.wait = rand() * 3; burst(b.x * TP, b.y * TP, 4, 0xf3e6c8, 10); }
+}
+function tickBrood(dt) {
+  for (const b of brood) {
+    if (b.dead) continue;
+    b.age += dt;
+    if (b.kind === B_EGG) { if ((b.t -= dt) <= 0) { b.kind = B_LARVA; b.t = 12; b.fed = false; b.carrier = 0; } }
+    else if (b.kind === B_LARVA) { if (b.fed && (b.t -= dt) <= 0) { b.kind = B_PUPA; b.t = 9; } }
+    else if ((b.t -= dt) <= 0) { b.dead = true; hatch(b); }
+  }
+}
+
+/* ---------- decision making ---------- */
+const nestCells = new Int32Array(N);
+let nestN = 0;
+function scanNest() {
+  let n = 0;
+  const home = colonies[0].home;
+  for (let y = SKY - 4; y < TH; y++) for (let x = 0; x < TW; x++) { const i = x + y * TW; if (walk[i] && y >= ground[x] + 1 && home[i] !== 65535) nestCells[n++] = i; }
+  nestN = n;
+}
+function randomNestCell() { return nestN ? nestCells[(rand() * nestN) | 0] : -1; }
+function pickPost(a) {
+  const r = rand();
+  if (a.col !== 0) { a.post = 0; return; }
+  if (r < 0.4) a.post = 0;
+  else if (r < 0.7) a.post = 1;
+  else { a.goal = randomNestCell(); a.post = a.goal >= 0 ? 2 : 0; }
+}
+function rivalDecide(a) {
+  const C = colonies[1];
+  if (a.role === R_WORKER) {
+    if (nearestEnemy(a, 5)) { setTask(a, TK_FLEE); return; }
+    if (C.foragers < C.nW * 0.7 && C.foodN < 24) { C.foragers++; setTask(a, TK_FORAGE); return; }
+    setTask(a, TK_IDLE); return;
+  }
+  const e = nearestEnemy(a, 12);
+  if (e) { a.ref = e; setTask(a, TK_FIGHT); return; }
+  if (colonies[0].pop > 0 && rand() < 0.22) { setTask(a, TK_RAID); return; }
+  a.post = 0; setTask(a, TK_GUARD);
+}
+function soldierDecide(a) {
+  const e = nearestEnemy(a, 14);
+  if (e) { a.ref = e; setTask(a, TK_FIGHT); return; }
+  if (a.col !== 0) { rivalDecide(a); return; }
+  let best = null, bd = 60 * 60;
+  for (const al of alarms) { if (simTime - al.t > 14) continue; const d = d2(a, al); if (d < bd) { bd = d; best = al; } }
+  if (best) { a.goal = best.cell; setTask(a, TK_ALARM); return; }
+  pickPost(a); setTask(a, TK_GUARD);
+}
+function workerDecide(a) {
+  const C = colonies[a.col];
+  if (a.col !== 0) { rivalDecide(a); return; }
+  if (nearestEnemy(a, 7)) { raiseAlarm(a.x, a.y, 0); phAdd(phAlarm, a.cell, 1); setTask(a, TK_FLEE); return; }
+  const q = C.queen;
+  if (q && !q.dead && q.hunger > 0.7 && !q.feeder && C.foodN > 0) { q.feeder = a.id; a.ref = q; setTask(a, TK_FETCH); return; }
+  if (C.nurses < C.nW * 0.3 && C.foodN > 0) {
+    for (const b of brood) if (b.kind === B_LARVA && !b.fed && !b.feeder && !b.dead && b.col === 0) { b.feeder = a.id; a.ref = b; C.nurses++; setTask(a, TK_FETCH); return; }
+  }
+  if (hasNursery()) {
+    for (const b of brood) if (b.kind === B_EGG && !b.carrier && !b.dead && b.col === 0 && (!b.ch || b.ch.type !== C_NURSERY)) { b.carrier = a.id; a.ref = b; setTask(a, TK_EGG); return; }
+  }
+  if (C.cleaners < C.nW * 0.2) {
+    for (const it of items) if (it.kind === I_CORPSE && !it.taken && !it.stored && !it.dead) { it.taken = a.id; a.ref = it; C.cleaners++; setTask(a, TK_TRASH); return; }
+  }
+  if (C.diggers < Math.min(8, C.nW * 0.45)) {
+    let best = null;
+    for (const p of plans) { if (p.done || p.workers >= 5) continue; if (!best || p.prio > best.prio) best = p; }
+    if (best) { best.workers++; a.plan = best; setTask(a, TK_DIG); return; }
+  }
+  if (C.foragers < C.nW * 0.5) { C.foragers++; setTask(a, TK_FORAGE); return; }
+  setTask(a, TK_IDLE);
+}
+function decide(a) { if (a.role === R_WORKER) workerDecide(a); else soldierDecide(a); }
+function forageDir(a) {
+  if (a.col === 0) {
+    const c = colonies[0].entrance >= 0 ? colonies[0].entrance : a.cell, x = c % TW;
+    const pl = x > 3 ? phFood.v[c - 3] : 0, pr = x < TW - 4 ? phFood.v[c + 3] : 0;
+    if (pl > 0.05 || pr > 0.05) return pl > pr ? -1 : 1;
+  }
+  return rand() < 0.5 ? -1 : 1;
+}
+
+/* ---------- ant update ---------- */
+function tickAnt(a, dt) {
+  a.age += dt;
+  if (a.cd > 0) a.cd -= dt;
+  if (a.hurt > 0) a.hurt -= dt;
+  const cx = a.x | 0, cy = a.y | 0, ci = cx + cy * TW;
+  a.cell = ci;
+  if (!walk[ci] && !escapeSolid(a)) { killAnt(a); return; }
+  let sp = SPEED[a.role];
+  if (water[ci] > 4) { a.hp -= 3 * dt; sp *= 0.5; }
+  if (toxic[ci] > 40) a.hp -= 7 * dt;
+  if (a.hp <= 0) { killAnt(a); return; }
+  if (cy < ground[cx]) sp *= surfaceSpeed;
+  if (a.role !== R_QUEEN && (tick + a.id) % 10 === 0 && a.task !== TK_FLEE) { const e = nearestEnemy(a, 1.5); if (e) attack(a, e); }
+  const C = colonies[a.col];
+  switch (a.task) {
+    case TK_IDLE: {
+      if (!a.arrived) break;
+      if (a.wait > 0) { a.wait -= dt; break; }
+      decide(a);
+      if (a.task === TK_IDLE) { wanderNear(a, 3); a.wait = 0.6 + rand() * 1.6; }
+      break;
+    }
+    case TK_FORAGE: {
+      if (a.st === 0) {
+        if (!a.arrived) break;
+        if (isSurface(a)) { a.st = 1; a.goal = 0; a.wdir = forageDir(a); }
+        else if (!followField(a, C.home)) setTask(a, TK_IDLE);
+      } else if (a.st === 1) {
+        if (!a.arrived) break;
+        const it = nearestFood(a, a.col === 0 ? 13 : 10);
+        if (it) { it.taken = a.id; a.ref = it; setTask(a, TK_TOITEM); break; }
+        if (++a.goal > 130) { setTask(a, TK_IDLE); break; }
+        if (!isSurface(a)) { a.st = 0; break; }
+        if (a.col === 0) {
+          const pl = cx > 2 ? phFood.v[ci - 2] : 0, pr = cx < TW - 3 ? phFood.v[ci + 2] : 0;
+          if (pl > 0.04 || pr > 0.04) { if (pl > pr) a.wdir = -1; else if (pr > pl) a.wdir = 1; else if (rand() < 0.3) a.wdir = -a.wdir; }
+          else if (rand() < 0.07) a.wdir = -a.wdir;
+          const b = gatherBeacon();
+          if (b) {
+            a.wdir = b.x > a.x ? 1 : -1;
+            if (b.y >= surf[clamp(b.x | 0, 0, TW - 1)] && d2(a, b) > 16 && navTo(a, b.x, b.y)) { a.st = 2; break; }
+          }
+        } else if (rand() < 0.07) a.wdir = -a.wdir;
+        let tx = (a.x | 0) + a.wdir;
+        if (tx < 1 || tx > TW - 2) { a.wdir = -a.wdir; tx = (a.x | 0) + a.wdir; }
+        if (!walkSurface(a, tx)) { a.wdir = -a.wdir; a.tx = a.x; a.ty = a.y; }
+      } else {
+        if (!a.arrived) break;
+        if (a.path && followPath(a)) break;
+        a.st = 1; a.goal += 12;
+      }
+      break;
+    }
+    case TK_TOITEM: {
+      const it = a.ref;
+      if (!it || it.dead || it.taken !== a.id) { a.ref = null; a.task = TK_FORAGE; a.st = 1; a.arrived = true; a.path = null; break; }
+      if (!a.arrived) break;
+      if (d2(a, it) < 0.5) {
+        it.dead = true; a.carry = it.kind; a.carryVal = it.val; a.tSince = 0; a.ref = null; a.last = -1;
+        setTask(a, TK_TOFOOD); break;
+      }
+      let ok;
+      if (lineWalkable(a.x, a.y, it.x, it.y)) { a.tx = it.x; a.ty = it.y; a.path = null; ok = true; }
+      else ok = a.path ? followPath(a) : navTo(a, it.x, it.y);
+      if (!ok) { a.think += dt; if (a.think > 1.5) { it.taken = 0; a.ref = null; setTask(a, TK_IDLE); } } else a.think = 0;
+      break;
+    }
+    case TK_TOFOOD: {
+      const f = a.col === 0 ? C.fStorage : C.home;
+      if (a.arrived) {
+        if (f[a.cell] === 0) {
+          const ch = chamberAt(a.cell);
+          if (!(ch && ch.col === a.col && (ch.type === C_STORAGE || a.col === 1) && storeItem(ch, a.carry, a.carryVal, 0))) spawnItem(a.carry, a.x, a.y);
+          a.carry = 0; setTask(a, TK_IDLE);
+        } else if (!followField(a, f)) { spawnItem(a.carry, a.x, a.y); a.carry = 0; setTask(a, TK_IDLE); }
+      } else if (a.col === 0 && a.cell !== a.last) {
+        a.last = a.cell; a.tSince += dt;
+        phAdd(phFood, a.cell, 0.16 * Math.exp(-a.tSince / 25) * (0.5 + a.carryVal / 8));
+      }
+      break;
+    }
+    case TK_DIG: {
+      const p = a.plan;
+      if (!p || p.done) { if (p) { p.workers--; a.plan = null; } a.ref = null; setTask(a, TK_IDLE); break; }
+      if (a.st === 0) {
+        if (!a.arrived) break;
+        if ((p.fieldVer !== navVersion || p.fieldIdx !== p.i) && fieldBudget > 0) { fieldBudget--; planField(p); }
+        const v = p.field[a.cell], b = p.blocks[p.i];
+        if (v === 0) {
+          if (b.st === 0) { b.st = 1; b.digger = a.id; a.ref = b; a.st = 1; a.prog = 0; a.goal = p.i; a.think = 0; }
+          else { a.think += dt; if (a.think > 2.5) { a.think = 0; wanderNear(a, 1); } }      // someone else is digging this block
+        } else if (v === 65535 || !followField(a, p.field, true)) {
+          a.think += dt; if (a.think > 1.5) { p.fails++; p.workers--; a.plan = null; setTask(a, TK_IDLE); }
+        } else a.think = 0;
+      } else {
+        const b = p.blocks[p.i];
+        if (p.i !== a.goal || b.st !== 1 || b.digger !== a.id) { a.st = 0; a.arrived = true; a.ref = null; break; }
+        a.prog += dt / b.hard;
+        if (rand() < dt * 10) particle((b.x + rand() * 2) * TP, (b.y + rand() * 2) * TP, (rand() - 0.5) * 20, -rand() * 22, 0.3, TILE_COL[tile[b.x + b.y * TW]] || 0x6e4a2c, 70);
+        if (a.prog >= 1) {
+          for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) digCell(b.x + dx, b.y + dy);
+          b.st = 2; b.digger = 0; a.ref = null;
+          phAdd(phDig, b.x + b.y * TW, 2);
+          advancePlan(p);
+          a.carry = I_DIRT; p.workers--; a.plan = null;
+          setTask(a, TK_DIRT);
+        }
+      }
+      break;
+    }
+    case TK_DIRT: {
+      if (!a.arrived) break;
+      if (a.st === 0) {
+        if (isSurface(a)) {
+          a.st = 1; a.goal = pickMoundX(C);
+          const c = surfaceCell(clamp(a.goal, 1, TW - 2));
+          if (c >= 0) { nodePos(c); a.tx = _nx; a.ty = _ny; } else { a.tx = a.x; a.ty = a.y; }
+        } else if (!followField(a, C.home)) { a.carry = 0; setTask(a, TK_IDLE); }
+      } else {      // on the surface: walk one column at a time towards the mound spot, re-aiming every tick
+        const gx = clamp(a.goal, 1, TW - 2);
+        let drop = Math.abs(a.x - (gx + 0.5)) < 1.3 || !isSurface(a);
+        if (!drop) {
+          const tx = clamp((a.x | 0) + (gx + 0.5 > a.x ? 1 : -1), 1, TW - 2);
+          if (!(walkSurface(a, tx) && lineWalkable(a.x, a.y, a.tx, a.ty))) { a.tx = a.x; a.ty = a.y; drop = true; }
+        }
+        if (drop) { addMound(gx); burst(a.x * TP, a.y * TP + 3, 3, 0xd9b77a, 50); a.carry = 0; setTask(a, TK_IDLE); }
+      }
+      break;
+    }
+    case TK_FETCH: {
+      if (!a.arrived) break;
+      if (C.fStorage[a.cell] === 0) {
+        const ch = chamberAt(a.cell);
+        const it = ch && ch.type === C_STORAGE && ch.col === 0 ? takeStored(ch) : null;
+        if (!it) { dropCarry(a); setTask(a, TK_IDLE); break; }
+        a.carry = it.kind; a.carryVal = it.val;
+        setTask(a, TK_FEED);
+      } else if (!followField(a, C.fStorage)) { dropCarry(a); setTask(a, TK_IDLE); }
+      break;
+    }
+    case TK_FEED: {
+      const r = a.ref;
+      if (!r || r.dead) { dropCarry(a); setTask(a, TK_IDLE); break; }
+      if (!a.arrived) break;
+      if (d2(a, r) < 2.2) {
+        if (r.isAnt) { r.hunger = 0; r.feeder = 0; } else { r.fed = true; r.feeder = 0; }
+        a.carry = 0; a.ref = null; burst(r.x * TP, r.y * TP, 4, 0xf3e6c8, 20);
+        setTask(a, TK_IDLE); break;
+      }
+      let ok = false;
+      if (r.isAnt) {
+        if (C.fQueen[a.cell] > 1) ok = followField(a, C.fQueen); else { a.tx = r.x; a.ty = r.y; ok = true; }
+      } else if (lineWalkable(a.x, a.y, r.x, r.y)) { a.tx = r.x; a.ty = r.y; a.path = null; ok = true; }
+      else if (a.path ? followPath(a) : navTo(a, r.x, r.y)) ok = true;
+      else if (C.fNursery[a.cell] > 1) ok = followField(a, C.fNursery);
+      if (!ok) { a.think += dt; if (a.think > 2) { dropCarry(a); setTask(a, TK_IDLE); } } else a.think = 0;
+      break;
+    }
+    case TK_EGG: {
+      const b = a.ref;
+      if (!b || b.dead || b.kind !== B_EGG) { a.ref = null; a.carry = 0; setTask(a, TK_IDLE); break; }
+      if (!a.arrived) break;
+      if (a.st === 0) {
+        if (d2(a, b) < 1.3) { a.st = 1; a.carry = I_EGG; b.carrier = 0; a.think = 0; break; }
+        let ok;
+        if (lineWalkable(a.x, a.y, b.x, b.y)) { a.tx = b.x; a.ty = b.y; a.path = null; ok = true; }
+        else ok = a.path ? followPath(a) : navTo(a, b.x, b.y);
+        if (!ok) { a.think += dt; if (a.think > 2) { b.carrier = 0; a.ref = null; setTask(a, TK_IDLE); } } else a.think = 0;
+      } else if (C.fNursery[a.cell] === 0) {
+        const ch = chamberAt(a.cell);
+        if (ch && ch.type === C_NURSERY && ch.col === 0) {
+          const k = freeCell(ch);
+          if (k >= 0) {
+            if (b.ch) { b.ch.occ[chIndex(b.ch, b.cell)] = 0; b.ch.n--; }
+            b.cell = ch.cells[k]; ch.occ[k] = 1; ch.n++; b.ch = ch;
+            b.x = (b.cell % TW) + 0.3 + rand() * 0.4; b.y = ((b.cell / TW) | 0) + 0.45 + rand() * 0.3;
+          }
+        }
+        a.carry = 0; a.ref = null; setTask(a, TK_IDLE);
+      } else if (!followField(a, C.fNursery)) { a.carry = 0; a.ref = null; setTask(a, TK_IDLE); }
+      break;
+    }
+    case TK_TRASH: {
+      const it = a.ref;
+      if (a.st === 0) {
+        if (!it || it.dead || it.taken !== a.id) { a.ref = null; setTask(a, TK_IDLE); break; }
+        if (!a.arrived) break;
+        if (d2(a, it) < 0.7) { it.dead = true; a.carry = I_CORPSE; a.ref = null; a.st = 1; a.think = 0; break; }
+        let ok;
+        if (lineWalkable(a.x, a.y, it.x, it.y)) { a.tx = it.x; a.ty = it.y; a.path = null; ok = true; }
+        else ok = a.path ? followPath(a) : navTo(a, it.x, it.y);
+        if (!ok) { a.think += dt; if (a.think > 2) { it.taken = 0; a.ref = null; setTask(a, TK_IDLE); } } else a.think = 0;
+      } else if (!a.arrived) break;
+      else if (a.st === 1) {
+        if (C.fTrash[a.cell] === 0) {
+          const ch = chamberAt(a.cell);
+          if (!(ch && ch.type === C_TRASH && ch.col === 0 && storeItem(ch, I_CORPSE, 0, 45 + rand() * 30))) spawnItem(I_CORPSE, a.x, a.y);
+          a.carry = 0; setTask(a, TK_IDLE);
+        } else if (!followField(a, C.fTrash)) a.st = 2;
+      } else if (a.st === 2) {
+        if (isSurface(a)) { a.st = 3; a.goal = 0; a.wdir = rand() < 0.5 ? -1 : 1; }
+        else if (!followField(a, C.home)) { spawnItem(I_CORPSE, a.x, a.y); a.carry = 0; setTask(a, TK_IDLE); }
+      } else if (++a.goal > 16) { spawnItem(I_CORPSE, a.x, a.y); a.carry = 0; setTask(a, TK_IDLE); }
+      else {
+        const tx = (a.x | 0) + a.wdir;
+        if (tx < 1 || tx > TW - 2 || !walkSurface(a, tx)) a.wdir = -a.wdir;
+      }
+      break;
+    }
+    case TK_FLEE: {
+      a.think += dt;
+      if (a.think > 3.5) { setTask(a, TK_IDLE); break; }
+      if (a.arrived && !followField(a, C.home)) { a.tx = a.x; a.ty = a.y; }
+      break;
+    }
+    case TK_GUARD: {
+      if (!a.arrived) break;
+      if (a.st === 0) {
+        if (a.post === 2) {
+          if (!a.path) { a.st = 1; a.wait = 5 + rand() * 8; }
+          else if (!followPath(a)) { a.path = null; a.st = 1; a.wait = 3; }
+          break;
+        }
+        const f = a.col === 0 && a.post === 1 ? C.fQueen : C.home;
+        if (f[a.cell] <= 2 || !followField(a, f)) { a.st = 1; a.wait = 5 + rand() * 8; }
+      } else { a.wait -= dt; if (a.wait <= 0) soldierDecide(a); }
+      break;
+    }
+    case TK_ALARM: {
+      if (!a.arrived) break;
+      const e = nearestEnemy(a, 10);
+      if (e) { a.ref = e; setTask(a, TK_FIGHT); break; }
+      if (a.st === 0) {
+        const gx = (a.goal % TW) + 0.5, gy = ((a.goal / TW) | 0) + 0.5, dx = gx - a.x, dy = gy - a.y;
+        if (dx * dx + dy * dy < 6 || !(a.path ? followPath(a) : navTo(a, gx, gy))) { a.st = 1; a.wait = 4 + rand() * 4; a.path = null; }
+      } else { a.wait -= dt; if (a.wait <= 0) setTask(a, TK_GUARD); else wanderNear(a, 3); }
+      break;
+    }
+    case TK_FIGHT: {
+      const e = a.ref;
+      if (!e || e.dead || e.hp <= 0) {
+        a.ref = null;
+        if (a.resume) { const r = a.resume; a.resume = 0; setTask(a, r); } else soldierDecide(a);
+        break;
+      }
+      const dd = d2(a, e);
+      if (dd < 2.6) { attack(a, e); if (dd > 0.5) { a.tx = e.x; a.ty = e.y; } }
+      else if (a.arrived || (a.repath -= dt) <= 0) {
+        a.repath = 0.5;
+        if (dd < 64 && lineWalkable(a.x, a.y, e.x, e.y)) { a.tx = e.x; a.ty = e.y; a.path = null; a.think = 0; }
+        else if (a.path ? followPath(a) : navTo(a, e.x, e.y)) a.think = 0;
+        else { a.think += 0.5; if (a.think > 2) { a.ref = null; a.think = 0; soldierDecide(a); } }
+      }
+      break;
+    }
+    case TK_QUEEN: {
+      a.hunger += dt / 22;
+      a.lay -= dt;
+      if (a.lay <= 0) { a.lay = 9 + rand() * 5; if (a.hunger < 1.15 && C.pop + C.broodN < (a.col === 0 ? 150 : 34)) layEgg(a); }
+      if (a.arrived && (a.wait -= dt) <= 0) { a.wait = 3 + rand() * 5; wanderNear(a, 2); }
+      break;
+    }
+    case TK_RAID: {
+      a.think += dt;
+      if (a.think > 55) { setTask(a, TK_GUARD); break; }
+      if (!a.arrived) break;
+      const e = nearestEnemy(a, 9);
+      if (e) { a.ref = e; a.resume = TK_RAID; setTask(a, TK_FIGHT); break; }
+      if (!followField(a, colonies[0].home)) setTask(a, TK_GUARD);
+      break;
+    }
+  }
+  stepToward(a, sp * dt);
+  if (!a.arrived) a.anim += dt * 10;
+  if (a.blocked) {      // no way towards the current target: shuffle sideways, then give the job up
+    a.blocked = false;
+    if (++a.blk === 4 || a.blk === 9) { a.path = null; if (wanderNear(a, 1)) a.arrived = false; }
+    else if (a.blk > 16 && a.task !== TK_QUEEN && a.task !== TK_IDLE) {
+      a.blk = 0;
+      releaseAll(a);
+      if (a.carry === I_DIRT) a.carry = 0;
+      else if (a.carry && a.carry !== I_EGG) { spawnItem(a.carry, a.x, a.y); a.carry = 0; }
+      setTask(a, TK_IDLE);
+    }
+  } else if (a.arrived) a.blk = 0;
+}
+
+/* ---------- spiders ---------- */
+function spawnSpider(x, y) {
+  const c = nearestWalkable(x | 0, y | 0, 8, false);
+  if (c < 0) return null;
+  const s = { isSpider: true, id: nextId++, x: (c % TW) + 0.5, y: ((c / TW) | 0) + 0.5, cell: c, tx: (c % TW) + 0.5, ty: ((c / TW) | 0) + 0.5, arrived: true,
+    hp: 140, cd: 0, think: 0, rest: 0, path: null, pi: 0, dir: 1, anim: 0, ref: null, dead: false, hurt: 0, home: c, age: 0 };
+  spiders.push(s);
+  return s;
+}
+function killSpider(s) {
+  if (s.dead) return;
+  s.dead = true;
+  burst(s.x * TP, s.y * TP, 14, 0x6a5a70, 60);
+  if (walk[s.cell]) spawnItem(I_SPIDER, s.x, s.y);
+  toast('SPIDER SLAIN');
+}
+function spiderPos(i) {
+  const x = i % TW, y = (i / TW) | 0;
+  if (y < surf[x] && y >= surf[x] - SURF_BAND) { _nx = x + 0.5; _ny = surf[x] - 1.5; }
+  else { _nx = x + 0.5; _ny = y + 0.5; }
+}
+function tickSpider(s, dt) {
+  s.age += dt; if (s.cd > 0) s.cd -= dt; if (s.hurt > 0) s.hurt -= dt;
+  const ci = (s.x | 0) + (s.y | 0) * TW;
+  s.cell = ci;
+  if (!walk[ci]) {
+    const c = nearestWalkable(s.x | 0, s.y | 0, 4, false);
+    if (c < 0) { s.hp = 0; } else { s.x = (c % TW) + 0.5; s.y = ((c / TW) | 0) + 0.5; s.tx = s.x; s.ty = s.y; s.path = null; s.arrived = true; }
+  }
+  if (water[ci] > 4) s.hp -= 6 * dt;
+  if (toxic[ci] > 40) s.hp -= 10 * dt;
+  if (s.hp <= 0) { killSpider(s); return; }
+  if (s.rest > 0) { s.rest -= dt; return; }
+  if ((s.think -= dt) <= 0) {
+    s.think = 0.45 + rand() * 0.3;
+    let best = null, bd = 20 * 20;
+    for (const a of ants) { if (a.dead) continue; const d = d2(s, a); if (d < bd) { bd = d; best = a; } }
+    if (best) {
+      s.ref = best;
+      if (bd < 3.2) {
+        if (s.cd <= 0) { s.cd = 0.7; best.hp -= 9; best.hurt = 0.2; burst(best.x * TP, best.y * TP, 4, 0xe0503c, 60); raiseAlarm(best.x, best.y, best.col); if (best.hp <= 0) { killAnt(best); s.rest = 2.5; } }
+        s.path = null;
+      } else if (bd < 49 && lineWalkable(s.x, s.y, best.x, best.y)) { s.tx = best.x; s.ty = best.y; s.path = null; }
+      else if (aBudget > 0) {
+        aBudget--;
+        const g = walk[best.cell] ? best.cell : nearestWalkable(best.x | 0, best.y | 0, 3, false);
+        if (g >= 0) { const p = astar(ci, g, 4000); if (p && p.length) { s.path = p; s.pi = 0; } }
+      }
+    } else {
+      s.ref = null;
+      if (s.arrived && !s.path) {
+        const hx = s.home % TW, nx = clamp(hx + Math.round((rand() * 2 - 1) * 28), 1, TW - 2), c = surfaceCell(nx);
+        if (c >= 0) { spiderPos(c); s.tx = _nx; s.ty = _ny; }
+      }
+    }
+  }
+  if (s.path && s.arrived) {
+    if (s.pi < s.path.length) { const j = s.path[s.pi++]; if (walk[j]) { spiderPos(j); s.tx = _nx; s.ty = _ny; } else s.path = null; }
+    else s.path = null;
+  }
+  const sp = (s.y | 0) < ground[s.x | 0] ? 3.6 : 2.2;
+  stepToward(s, sp * dt);
+  if (!s.arrived) s.anim += dt * 9;
+}
+
+/* ---------- items ---------- */
+function tickItem(it, dt) {
+  it.age += dt;
+  if (it.stored) {
+    if (it.decay > 0 && (it.decay -= dt) <= 0) { it.dead = true; if (it.ch) { it.ch.occ[chIndex(it.ch, it.cell)] = 0; it.ch.n--; } }
+    return;
+  }
+  const cx = it.x | 0, cy = it.y | 0;
+  if (cy < surf[cx] && cy >= surf[cx] - SURF_BAND) { it.y = surf[cx] - 0.3; return; }
+  const rest = cy + 0.85;
+  if (it.y < rest && (cy + 1 >= TH || !solid[cx + (cy + 1) * TW])) it.y = Math.min(rest, it.y + 7 * dt);
+  else if (it.y > rest) it.y = Math.max(rest, it.y - 7 * dt);
+}
+
+/* ---------- dig plans ---------- */
+function mkBlock(x, y) {
+  let hard = 0.3, any = false;
+  for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+    const t = tile[x + dx + (y + dy) * TW];
+    if (DIGGABLE[t]) { any = true; if (DIG_TIME[t] > hard) hard = DIG_TIME[t]; }
+  }
+  return { x, y, st: any ? 0 : 2, hard, digger: 0 };
+}
+function blockOk(x, y) {
+  for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 2 || xx >= TW - 2 || yy >= TH - 9 || yy < ground[xx] + 3) return false;
+    const i = xx + yy * TW, t = tile[i];
+    if (!DIGGABLE[t] && t !== T_AIR) return false;
+    if (t !== T_AIR && (planCells.has(i) || water[i])) return false;
+    if (water[i - TW] || water[i + TW] || water[i - 1] || water[i + 1]) return false;
+  }
+  return true;
+}
+function advancePlan(p) {
+  while (p.i < p.blocks.length && p.blocks[p.i].st === 2) p.i++;
+  p.fails = 0;
+  if (p.i >= p.blocks.length && !p.done) {
+    p.done = true;
+    const r = p.rect;
+    if (r) {
+      let air = 0;
+      for (let y = r.y0; y < r.y0 + r.h; y++) for (let x = r.x0; x < r.x0 + r.w; x++) if (!tile[x + y * TW]) air++;
+      if (air >= r.w * r.h * 0.7) { addChamber(p.ctype, r.x0, r.y0, r.x0 + r.w - 1, r.y0 + r.h - 1, 0); toast(CH_NAME[p.ctype] + ' READY'); }
+    }
+    if (p.beacon) p.beacon.dead = true;
+  }
+}
+function addPlan(kind, ctype, blocks, rect, prio, beacon) {
+  const p = { kind, ctype, blocks, i: 0, done: false, workers: 0, fails: 0, prio: prio || 1, field: new Uint16Array(N).fill(65535),
+    fieldVer: -1, fieldIdx: -1, rect: rect || null, beacon: beacon || null };
+  for (const b of blocks) for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) planCells.add(b.x + dx + (b.y + dy) * TW);
+  advancePlan(p);
+  plans.push(p);
+  return p;
+}
+function planField(p) {
+  const b = p.blocks[p.i];
+  if (!b) return;
+  const src = [];
+  for (let dy = -1; dy <= 2; dy++) for (let dx = -1; dx <= 2; dx++) {
+    if (dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) continue;
+    const xx = b.x + dx, yy = b.y + dy;
+    if (xx < 0 || yy < 0 || xx >= TW || yy >= TH) continue;
+    const j = xx + yy * TW;
+    if (walk[j]) src.push(j);
+  }
+  computeField(p.field, src, src.length);
+  p.fieldVer = navVersion; p.fieldIdx = p.i;
+}
+function makeChamberPlan(ctype) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const s = randomNestCell();
+    if (s < 0) return;
+    const dir = rand() < 0.5 ? -1 : 1, w = ctype === C_TRASH ? 6 : 10, h = 4;
+    const blocks = [];
+    let x = (s % TW) - 1 + dir, y = ((s / TW) | 0) - 1;
+    const nb = 2 + Math.floor(rand() * 4), vy = Math.floor(rand() * 3) - 1;
+    for (let k = 0; k < nb; k++) { if (k) { x += dir * 2; if (rand() < 0.6) y += vy * 2; } blocks.push(mkBlock(x, y)); }
+    const x0 = dir > 0 ? x + 2 : x - w, y0 = y - 1;
+    for (let i = 0; i < w / 2; i++) for (let j = 0; j < h / 2; j++) blocks.push(mkBlock(dir > 0 ? x0 + i * 2 : x0 + w - 2 - i * 2, y0 + j * 2));
+    let ok = true;
+    for (const b of blocks) if (!blockOk(b.x, b.y)) { ok = false; break; }
+    if (ok) { addPlan('chamber', ctype, blocks, { x0, y0, w, h }, 1, null); return; }
+  }
+}
+function makeTunnelPlan() {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const s = randomNestCell();
+    if (s < 0) return;
+    let x = (s % TW) - 1, y = ((s / TW) | 0) - 1;
+    const dir = rand() < 0.5 ? -1 : 1, mode = rand(), len = 5 + Math.floor(rand() * 9), blocks = [];
+    for (let k = 0; k < len; k++) {
+      if (mode < 0.6) { if (rand() < 0.65) y += 2; else x += dir * 2; } else if (rand() < 0.75) x += dir * 2; else y += 2;
+      if (!blockOk(x, y)) break;
+      blocks.push(mkBlock(x, y));
+    }
+    if (blocks.length >= 3) { addPlan('tunnel', 0, blocks, null, 1, null); return; }
+  }
+}
+function planToBeacon(b, s) {
+  let x = (s % TW) - 1, y = ((s / TW) | 0) - 1, guard = 0, first = true;
+  const tx = clamp((b.x | 0) - 1, 3, TW - 5), ty = clamp((b.y | 0) - 1, 4, TH - 12), blocks = [];
+  while ((Math.abs(tx - x) > 1 || Math.abs(ty - y) > 1) && guard++ < 90) {
+    const dx = tx - x, dy = ty - y, step = first ? 1 : 2;
+    first = false;
+    if (Math.abs(dx) > Math.abs(dy) + (rand() * 2 - 1) * 2) x += Math.sign(dx) * step; else y += Math.sign(dy) * step;
+    blocks.push(mkBlock(x, y));
+  }
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) blocks.push(mkBlock(tx - 2 + i * 2, ty - 1 + j * 2));
+  return addPlan('beacon', 0, blocks, null, 3, b);
+}
+function planner(C) {
+  for (let k = plans.length - 1; k >= 0; k--) {
+    const p = plans[k];
+    if (!p.done && p.fails > 10) { p.done = true; if (p.beacon) p.beacon.dead = true; toast('DIG ORDER ABANDONED'); }
+    if (p.done) plans.splice(k, 1);
+  }
+  if (C.nW < 6 || plans.length >= 2) return;
+  const has = (type) => { for (const c of chambers) if (c.type === type && c.col === 0) return true; return false; };
+  const pend = (type) => { for (const p of plans) if (p.ctype === type) return true; return false; };
+  const full = (type, f) => { let n = 0, cap = 0; for (const c of chambers) if (c.type === type && c.col === 0) { n += c.n; cap += c.cap; } return cap > 0 && n >= cap * f; };
+  let want = -2;
+  if (!has(C_STORAGE) && !pend(C_STORAGE)) want = C_STORAGE;
+  else if (!has(C_NURSERY) && !pend(C_NURSERY)) want = C_NURSERY;
+  else if (!has(C_TRASH) && !pend(C_TRASH)) want = C_TRASH;
+  else if (full(C_STORAGE, 0.85) && !pend(C_STORAGE)) want = C_STORAGE;
+  else if (full(C_NURSERY, 0.8) && !pend(C_NURSERY)) want = C_NURSERY;
+  else if (full(C_TRASH, 0.8) && !pend(C_TRASH)) want = C_TRASH;
+  else if (plans.length === 0 && rand() < 0.45) want = -1;
+  if (want === -2) return;
+  if (want < 0) makeTunnelPlan(); else makeChamberPlan(want);
+}
+function colonyUpdate() {
+  for (const C of colonies) { C.pop = 0; C.nW = 0; C.nS = 0; C.diggers = 0; C.foragers = 0; C.nurses = 0; C.cleaners = 0; C.foodN = 0; C.food = 0; C.broodN = 0; }
+  for (const a of ants) {
+    if (a.dead) continue;
+    const C = colonies[a.col];
+    C.pop++;
+    if (a.role === R_WORKER) C.nW++; else if (a.role === R_SOLDIER) C.nS++;
+    if (a.task === TK_DIG) C.diggers++; else if (a.task === TK_FORAGE || a.task === TK_TOITEM) C.foragers++;
+    else if (a.task === TK_FETCH || a.task === TK_FEED) C.nurses++; else if (a.task === TK_TRASH) C.cleaners++;
+  }
+  for (const b of brood) if (!b.dead) colonies[b.col].broodN++;
+  for (const it of items) if (it.stored && !it.dead && it.kind !== I_CORPSE && it.ch) { const C = colonies[it.ch.col]; C.foodN++; C.food += it.val; }
+  scanNest();
+  planner(colonies[0]);
+}
+
+/* ---------- beacons, flora, environment ---------- */
+function addBeacon(kind, x, y) {
+  if (kind === B_DIG) {
+    if (y < ground[clamp(x | 0, 0, TW - 1)] + 1) { toast('DIG BEACON MUST BE UNDERGROUND'); return null; }
+    const s = nearestWalkable(x | 0, y | 0, 60, true);
+    if (s < 0) { toast('NO TUNNEL TO DIG FROM'); return null; }
+    const b = { kind, x, y, t: 1e9, tick: 0, dead: false, plan: null, cell: s };
+    b.plan = planToBeacon(b, s);
+    beacons.push(b);
+    toast('DIG HERE');
+    return b;
+  }
+  const c = nearestWalkable(x | 0, y | 0, 6, false);
+  if (c < 0) { toast('NO OPEN SPACE THERE'); return null; }
+  const b = { kind, x: (c % TW) + 0.5, y: ((c / TW) | 0) + 0.5, t: kind === B_GATHER ? 70 : 50, tick: 1, dead: false, plan: null, cell: c };
+  beacons.push(b);
+  toast(kind === B_GATHER ? 'GATHER HERE' : 'ATTACK HERE');
+  return b;
+}
+function tickBeacons(dt) {
+  for (const b of beacons) {
+    if (b.dead) continue;
+    if (b.kind === B_DIG) { if (!b.plan || b.plan.done) b.dead = true; else phAdd(phDig, b.cell, 0.4); continue; }
+    if ((b.t -= dt) <= 0) { b.dead = true; continue; }
+    if ((b.tick += dt) >= 1) {
+      b.tick = 0;
+      if (b.kind === B_GATHER) {
+        phAdd(phFood, b.cell, 8);
+        for (let k = 0; k < 4; k++) phAdd(phFood, nearestWalkable((b.x | 0) + ((rand() * 9) | 0) - 4, (b.y | 0) + ((rand() * 9) | 0) - 4, 1, false), 2);
+      } else { raiseAlarm(b.x, b.y, 0); phAdd(phAlarm, b.cell, 10); }
+    }
+  }
+}
+function itemsNear(x, r) {
+  let n = 0;
+  for (const it of items) if (!it.dead && !it.stored && Math.abs(it.x - x) < r) n++;
+  return n;
+}
+function tickFlora(dt) {
+  for (const t of trees) {
+    if (t.dead) continue;
+    if ((t.t -= dt) > 0) continue;
+    t.t = 9 + rand() * 12;
+    const x = clamp(Math.round(t.x + (rand() * 2 - 1) * t.rx), 1, TW - 2);
+    if (itemsNear(x, 6) < 5) spawnItem(rand() < 0.6 ? I_BERRY : I_SEED, x + 0.5, surf[x] - 0.6);
+  }
+  for (const b of bushes) {
+    if ((b.t -= dt) > 0) continue;
+    b.t = 12 + rand() * 16;
+    const x = clamp(b.x + Math.round((rand() * 2 - 1) * 2), 1, TW - 2);
+    if (itemsNear(x, 5) < 4) spawnItem(I_BERRY, x + 0.5, surf[x] - 0.6);
+  }
+}
+const DAY_LEN = 240;
+let dayT = 0.34, day = 1, weather = 'sunny', rain = 0, light = 1, autoWeather = true, weatherTimer = 45, surfaceSpeed = 1;
+function setWeather(w, manual) {
+  weather = w;
+  if (manual) autoWeather = false;
+}
+function tickEnv(dt) {
+  dayT += dt / DAY_LEN;
+  if (dayT >= 1) { dayT -= 1; day++; }
+  const t = dayT;
+  light = t < 0.2 ? 0 : t < 0.3 ? (t - 0.2) / 0.1 : t < 0.72 ? 1 : t < 0.82 ? 1 - (t - 0.72) / 0.1 : 0;
+  if (autoWeather && (weatherTimer -= dt) <= 0) {
+    if (weather === 'sunny') { weather = 'cloudy'; weatherTimer = 20 + rand() * 40; }
+    else if (weather === 'cloudy') { weather = rand() < 0.45 ? 'rain' : 'sunny'; weatherTimer = 25 + rand() * 45; }
+    else { weather = 'cloudy'; weatherTimer = 15 + rand() * 25; }
+  }
+  const target = weather === 'rain' ? 1 : 0;
+  rain += clamp(target - rain, -dt / 5, dt / 5);
+  if (rain > 0.3) {
+    if (rand() < rain * 0.5) {
+      const x = 1 + ((rand() * (TW - 2)) | 0), y = surf[x] - 1, i = x + y * TW;
+      if (y > 0 && !solid[i] && water[i] < 3) setWater(i, water[i] + 1);
+    }
+    for (let k = 0; k < 6; k++) {
+      const x = (rand() * TW) | 0, s = ground[x];
+      for (let d = 0; d < 9; d++) {
+        const i = x + (s + d) * TW;
+        if (!solid[i]) break;
+        const m = moist[i], nm = m + 9 > 255 ? 255 : m + 9;
+        moist[i] = nm;
+        if ((nm >> 5) !== (m >> 5)) markDirty(x, s + d);
+      }
+    }
+  }
+  surfaceSpeed = (1 - 0.4 * rain) * (0.8 + 0.2 * light);
+}
+function compact(arr) {
+  let j = 0;
+  for (let i = 0; i < arr.length; i++) { const o = arr[i]; if (!o.dead) arr[j++] = o; }
+  arr.length = j;
+}
+function simTick() {
+  const dt = 1 / 60;
+  tick++; simTime += dt;
+  aBudget = 6; fieldBudget = 1;
+  tickEnv(dt);
+  if ((tick & 1) === 0) stepWater();
+  sweep();
+  if (tick % 6 === 0) { phStep(phFood, 0.9935, 0.06); phStep(phAlarm, 0.975, 0.1); phStep(phDig, 0.99, 0.05); }
+  if (fieldsDirty && tick % 20 === 0) refreshFields();
+  for (let k = ants.length - 1; k >= 0; k--) tickAnt(ants[k], dt);
+  for (const s of spiders) if (!s.dead) tickSpider(s, dt);
+  tickBrood(dt);
+  for (const it of items) if (!it.dead) tickItem(it, dt);
+  tickBeacons(dt); tickFlora(dt); tickParticles(dt);
+  for (const f of floats) { f.t -= dt; f.y -= dt * 10; }
+  if (tick % 30 === 0) colonyUpdate();
+  compact(ants); compact(brood); compact(items); compact(spiders); compact(beacons); compact(floats);
+}
+/* ---------- sprites (all procedural pixel art) ---------- */
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function fromMap(rows, pal) {
+  const w = rows[0].length, c = mk(w, rows.length), g = c.getContext('2d');
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < w; x++) {
+    const ch = rows[y][x];
+    if (ch !== '.' && pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); }
+  }
+  return c;
+}
+function remap(src, pal) {
+  const w = src.width, h = src.height, c = mk(w, h), g = c.getContext('2d');
+  const d = src.getContext('2d').getImageData(0, 0, w, h).data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = (y * w + x) * 4;
+    if (d[k + 3] < 128) continue;
+    g.fillStyle = pal[d[k] + ',' + d[k + 1] + ',' + d[k + 2]] || '#000';
+    g.fillRect(x, y, 1, 1);
+  }
+  return c;
+}
+function flipH(src) {
+  const w = src.width, h = src.height, c = mk(w, h), g = c.getContext('2d');
+  g.translate(w, 0); g.scale(-1, 1); g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0);
+  return c;
+}
+function rot90(src, cw) {
+  const sw = src.width, sh = src.height, s = src.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const c = mk(sh, sw), g = c.getContext('2d'), d = g.createImageData(sh, sw);
+  for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+    const si = (y * sw + x) * 4, dx = cw ? sh - 1 - y : y, dy = cw ? x : sw - 1 - x, di = (dy * sh + dx) * 4;
+    d.data[di] = s[si]; d.data[di + 1] = s[si + 1]; d.data[di + 2] = s[si + 2]; d.data[di + 3] = s[si + 3];
+  }
+  g.putImageData(d, 0, 0);
+  return c;
+}
+function orient(src) { return [src, flipH(src), rot90(src, false), rot90(src, true)]; }
+const SPR = { ant: [[], []], item: [], brood: [], spider: [], beacon: [] };
+function buildSprites() {
+  const P0 = { a: '#c8691f', t: '#9c4a16', h: '#e58f33', k: '#6e3410', A: '#f6b45c' };
+  const P1 = { a: '#b3262b', t: '#861a1f', h: '#dc4444', k: '#56101a', A: '#f08a7a' };
+  const W = [
+    ['........k.k.', '.......k.k..', '..AAak.hhh..', '.aaaatthhhhk', '.aaaatthhh..', '..aaak.k.k..', '....k.k..k..', '...k..k...k.'],
+    ['........k.k.', '.......k.k..', '..AAak.hhh..', '.aaaatthhhhk', '.aaaatthhh..', '..aaak.k.k..', '...k..k..k..', '....k.k...k.'],
+  ];
+  const S = [
+    ['.........k.k..', '........k.k...', '..AAak..hhhh..', '.aaaatthhhhhk.', '.aaaatthhhhhkk', '.aaaatthhhhhk.', '..aaak.k.k.k..', '....k.k..k..k.', '...k..k..k...k'],
+    ['.........k.k..', '........k.k...', '..AAak..hhhh..', '.aaaatthhhhhk.', '.aaaatthhhhhkk', '.aaaatthhhhhk.', '..aaak.k.k.k..', '...k..k..k..k.', '....k.k..k...k'],
+  ];
+  const Q = [
+    ['...............k.k..', '..............k.k...', '...........hhhh.....', '..AAAAAAak.hhhhhk...', '.aaaaaaaaatthhhhkk..', 'aaaaaaaaaatthhhh....', '.aAaAaAaAatthhh.....', '.aaaaaaaaatthhh.....', '..aaaaaaak.k.k.k....', '.....k...k..k..k....', '....k....k..k...k...'],
+    ['...............k.k..', '..............k.k...', '...........hhhh.....', '..AAAAAAak.hhhhhk...', '.aaaaaaaaatthhhhkk..', 'aaaaaaaaaatthhhh....', '.aAaAaAaAatthhh.....', '.aaaaaaaaatthhh.....', '..aaaaaaak.k.k.k....', '....k....k..k..k....', '.....k...k..k...k...'],
+  ];
+  [P0, P1].forEach((pal, col) => {
+    [W, S, Q].forEach((frames, role) => {
+      const set = frames.map((m) => orient(fromMap(m, pal)));
+      SPR.ant[col][role] = [0, 1, 2, 3].map((d) => [set[0][d], set[1][d]]);
+    });
+  });
+  // spider (24x16)
+  const mkSpider = (f) => {
+    const c = mk(24, 16), g = c.getContext('2d');
+    const ell = (cx, cy, rx, ry, col) => { g.fillStyle = col; for (let y = 0; y < 16; y++) for (let x = 0; x < 24; x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) g.fillRect(x, y, 1, 1); } };
+    const line = (x0, y0, x1, y1, col) => { g.fillStyle = col; let dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, e = dx - dy; for (;;) { g.fillRect(x0, y0, 1, 1); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 > -dy) { e -= dy; x0 += sx; } if (e2 < dx) { e += dx; y0 += sy; } } };
+    const o = f ? 1 : 0;
+    [[13, 11, 10, 4, 6 + o, 15], [14, 11, 13, 2, 10 - o, 15], [16, 11, 18, 2, 20 + o, 15], [17, 11, 21, 5, 23 - o, 15]].forEach((l) => { line(l[0], l[1], l[2], l[3], '#2a2230'); line(l[2], l[3], l[4], l[5], '#2a2230'); g.fillStyle = '#5a4c64'; g.fillRect(l[2], l[3], 1, 1); });
+    ell(7, 7, 5.5, 4.5, '#3a3040'); ell(6, 5.5, 3, 2, '#54465e'); g.fillStyle = '#8a3a3a'; g.fillRect(5, 6, 2, 1); g.fillRect(8, 8, 1, 1);
+    ell(15, 9, 3.5, 3, '#463a4e');
+    g.fillStyle = '#ff4040'; g.fillRect(17, 8, 1, 1); g.fillRect(18, 9, 1, 1);
+    g.fillStyle = '#7a1f2a'; g.fillRect(18, 11, 1, 2);
+    return c;
+  };
+  const sp0 = mkSpider(0), sp1 = mkSpider(1);
+  SPR.spider = [[sp0, sp1], [flipH(sp0), flipH(sp1)]];
+  SPR.item[I_SEED] = fromMap(['sSss', 'ssss', '.ss.'], { s: '#c9a565', S: '#ecd49a' });
+  SPR.item[I_BERRY] = fromMap(['.gg.', 'rRrr', 'rrrr', '.rr.'], { g: '#4f9a2f', r: '#d8344a', R: '#f58a96' });
+  SPR.item[I_SUGAR] = fromMap(['.w.w.', 'wWwww', '.www.', 'w...w'], { w: '#e8e4d8', W: '#ffffff' });
+  SPR.item[I_BEETLE] = fromMap(['...kkkkk...', '.kkdddddKk.', 'kdddDdddddk', 'kdddddddddk', '.kkdddddKk.', 'k.k.kkk.k.k', '...........'], { k: '#12282a', d: '#1f5a5a', D: '#4a9a9a', K: '#0e1e20' });
+  SPR.item[I_LEAF] = fromMap(['..ll..', '.llLl.', 'llLlll', '.ll.l.'], { l: '#57a845', L: '#9ad87a' });
+  SPR.item[I_CORPSE] = rot90(remap(fromMap(W[0], P0), { '200,105,31': '#6a625a', '156,74,22': '#5a524a', '229,143,51': '#7a726a', '110,52,16': '#4a423a', '246,180,92': '#8a827a' }), true);
+  SPR.item[I_SPIDER] = rot90(remap(sp0, { '58,48,64': '#4a4450', '84,70,94': '#5a5460', '42,34,48': '#3a3440', '70,58,78': '#4a4450', '90,76,100': '#4a4450', '255,64,64': '#7a3030', '122,31,42': '#5a2030', '138,58,58': '#6a4040' }), true);
+  SPR.brood[B_EGG] = fromMap(['ww', 'wg'], { w: '#fbf8ee', g: '#d8d2c0' });
+  SPR.brood[B_LARVA] = fromMap(['cCcc', 'cccc', '.cc.'], { c: '#f0e2b8', C: '#fff8e0' });
+  SPR.brood[B_PUPA] = fromMap(['.tt.', 'tTtt', 'tttt', '.tt.'], { t: '#c9a565', T: '#e6c88a' });
+  SPR.dirt = fromMap(['sd', 'ds'], { s: '#e3c48a', d: '#cba96c' });
+  SPR.sun = (() => { const c = mk(17, 17), g = c.getContext('2d'); for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const dx = x - 8, dy = y - 8, d = dx * dx + dy * dy; if (d <= 49) { g.fillStyle = d <= 20 ? '#fff2a0' : '#ffd94a'; g.fillRect(x, y, 1, 1); } } return c; })();
+  SPR.moon = (() => { const c = mk(11, 11), g = c.getContext('2d'); for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5, d = dx * dx + dy * dy; if (d <= 25) { g.fillStyle = (dx + 2) * (dx + 2) + (dy + 1) * (dy + 1) <= 5 ? '#c4c8d8' : '#eef0f8'; g.fillRect(x, y, 1, 1); } } return c; })();
+  SPR.clouds = [0, 1, 2].map((k) => {
+    const w = 26 + k * 9, c = mk(w, 10), g = c.getContext('2d'), R = mulberry32(77 + k * 13);
+    for (let q = 0; q < 6; q++) {
+      const cx = 5 + R() * (w - 10), cy = 5 + R() * 1.5, rx = 3 + R() * 4.5, ry = 2 + R() * 2;
+      for (let y = 0; y < 10; y++) for (let x = 0; x < w; x++) { const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry; if (dx * dx + dy * dy <= 1) { g.fillStyle = y >= 7 ? '#cfdcea' : '#f6fafc'; g.fillRect(x, y, 1, 1); } }
+    }
+    return c;
+  });
+}
+/* ---------- UI icons ---------- */
+const IPAL = { k: '#1b120c', w: '#fff8e8', g: '#c8c0b0', s: '#d9b77a', b: '#8a5a3a', B: '#5a3a22', r: '#e0503c', R: '#a8301f', y: '#f2c94c', o: '#f29a2e',
+  l: '#6db33f', L: '#3f8f3a', c: '#5fd0e0', C: '#2a8fa8', p: '#b77be0', u: '#4a9fe0', t: '#9be04a', d: '#6b4a2e' };
+const ICONS = {};
+function buildIcons() {
+  const add = (name, rows, pal, scale) => {
+    const c = fromMap(rows, pal || IPAL), s = scale || 2, o = mk(c.width * s, c.height * s), g = o.getContext('2d');
+    g.imageSmoothingEnabled = false; g.drawImage(c, 0, 0, o.width, o.height);
+    ICONS[name] = o;
+    return c;
+  };
+  const fromSprite = (name, spr, scale) => {
+    const o = mk(24, 24), g = o.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    const w = spr.width * scale, h = spr.height * scale;
+    g.drawImage(spr, Math.round((24 - w) / 2), Math.round((24 - h) / 2), w, h);
+    ICONS[name] = o;
+  };
+  add('hand', ['.....kk.....', '....kwwk....', '....kwwk....', '.kk.kwwk.kk.', 'kwwkkwwkkwwk', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', 'kwwkkwwkkwwk', '.kk.kwwk.kk.', '....kwwk....', '....kwwk....', '.....kk.....']);
+  const pick = ['......kkkk..', '.....kggggk.', '....kggkkggk', '...kgk..kkgk', '..kk....kkgk', '..k....kkggk', '......kbbkk.', '.....kbbk.k.', '....kbbk....', '...kbbk.....', '..kbbk......', '.kbbk.......'];
+  add('pick', pick);
+  add('brick', ['............', '.kkkkkkkkkk.', '.kssssssssk.', '.kssssssssk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............']);
+  add('plus', ['....kkkk....', '....kllk....', '....kllk....', '....kllk....', '.kk.kllk.kk.', 'kllkkllkkllk', 'kllllllllllk', 'kllllllllllk', 'kllkkllkkllk', '.kk.kllk.kk.', '....kllk....', '....kllk....']);
+  const flag = (ch) => ['....kkkk....', '...k' + ch + ch + ch + ch + 'k...', '..k' + ch + ch + ch + ch + ch + ch + 'k..', '..k' + ch + ch + 'ww' + ch + ch + 'k..', '..k' + ch + ch + 'ww' + ch + ch + 'k..', '..k' + ch + ch + ch + ch + ch + ch + 'k..', '...k' + ch + ch + ch + ch + 'k...', '....kkkk....', '.....kBk....', '.....kBk....', '....kBBBk...', '...kBBBBBk..'];
+  add('beacon', flag('c'));
+  add('cloud', ['............', '............', '....kkkk....', '...kwwwwkk..', '..kwwwwwwwkk', '.kwwwwwwwwwk', 'kwwwwwwwwwwk', 'kwwwwwwwwwwk', '.kkkkkkkkkk.', '............', '............', '............']);
+  add('rain', ['............', '....kkkk....', '...kwwwwkk..', '..kwwwwwwwkk', '.kwwwwwwwwwk', 'kwwwwwwwwwwk', '.kkkkkkkkkk.', '..u...u...u.', '.u...u...u..', '..u...u...u.', '............', '............']);
+  add('sun', ['.....yy.....', 'y....yy....y', '.y........y.', '...kkkkkk...', '..kyyyyyyk..', '..kyyyyyyk..', 'yykyyyyyykyy', 'yykyyyyyykyy', '..kyyyyyyk..', '..kyyyyyyk..', '...kkkkkk...', '.y........y.']);
+  add('lens', ['....kkkk....', '...kwwwwk...', '..kwccccwk..', '..kwccccwk..', '..kwccccwk..', '...kwwwwk...', '....kkkkk...', '.........kk.', '........kkk.', '.......kkk..', '......kkk...', '.....kkk....']);
+  add('broom', ['....kkkk....', '..kkkkkkkk..', '..k.k..k.k..', '..kkkkkkkk..', '..kggkkggk..', '..kggkkggk..', '..kggkkggk..', '..kggkkggk..', '..kggkkggk..', '..kkkkkkkk..', '............', '............']);
+  add('dice', ['............', '.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kwkwkwwkwk.', '.kwwwwwwwwk.', '.kwwwkkwwwk.', '.kwwwkkwwwk.', '.kwwwwwwwwk.', '.kwkwwkwkwk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '............']);
+  add('eye', ['............', '....kkkk....', '..kkwwwwkk..', '.kwwkkkkwwk.', 'kwwkcccckwwk', 'kwwkcCCckwwk', 'kwwkcCCckwwk', 'kwwkcccckwwk', '.kwwkkkkwwk.', '..kkwwwwkk..', '....kkkk....', '............']);
+  add('help', ['...kkkkkk...', '..kwwwwwwk..', '..kwkkkkwk..', '..kwwwwkwk..', '..kwwwkkwk..', '..kwwwwwwk..', '..kwwwkwkk..', '..kwwwwwwk..', '..kwkkkwwk..', '..kwwwwwwk..', '...kkkkkk...', '............']);
+  add('pause', ['............', '..kkk..kkk..', '..kwk..kwk..', '..kwk..kwk..', '..kwk..kwk..', '..kwk..kwk..', '..kwk..kwk..', '..kwk..kwk..', '..kwk..kwk..', '..kkk..kkk..', '............', '............']);
+  add('play', ['............', '..kk........', '..kwkk......', '..kwwwkk....', '..kwwwwwkk..', '..kwwwwwwwk.', '..kwwwwwwwk.', '..kwwwwwkk..', '..kwwwkk....', '..kwkk......', '..kk........', '............']);
+  add('close', ['............', '.kk......kk.', '.krk....krk.', '..krk..krk..', '...krkkrk...', '....krrk....', '....krrk....', '...krkkrk...', '..krk..krk..', '.krk....krk.', '.kk......kk.', '............']);
+  add('follow', ['....kkkk....', '..kk....kk..', '.k..kkkk..k.', '.k.kw..wk.k.', 'k..kw..wk..k', 'k.kw....wk.k', 'k.kw....wk.k', 'k..kw..wk..k', '.k.kw..wk.k.', '.k..kkkk..k.', '..kk....kk..', '....kkkk....']);
+  SPR.beacon[B_DIG] = add('bdig', pick);
+  SPR.beacon[B_GATHER] = add('bgather', ['............', '....kkkk....', '...krrrrk...', '..krRrrrrk..', '..krrrrrrk..', '..krrrrrrk..', '...krrrrk...', '..kkkkkkkk..', '.kssssssssk.', '.kssssssssk.', '..kkkkkkkk..', '............']);
+  SPR.beacon[B_ATTACK] = add('battack', ['............', '...kkkkkk...', '..kwwwwwwk..', '.kwwwwwwwwk.', '.kwkkwwkkwk.', '.kwkkwwkkwk.', '.kwwwwwwwwk.', '..kwwkkwwk..', '..kwkwwkwk..', '...kkkkkk...', '............', '............']);
+  add('water', ['...u....', '..uuu...', '..uUu...', '.uuUuu..', '.uuuuu..', 'uuuuuuu.', 'uuuuuuu.', '.uuuuu..'], null, 2);
+  add('toxic', ['...t....', '..ttt...', '..tTt...', '.ttTtt..', '.tpttt..', 'tptttpt.', 'tttpttt.', '.ttttt..'], null, 2);
+  const blk = ['............', '.kkkkkkkkkk.', '.kssssssssk.', '.kssssssssk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............'];
+  add('stone', blk, Object.assign({}, IPAL, { s: '#9a948d', b: '#77716b' }));
+  add('sand', blk, Object.assign({}, IPAL, { s: '#ecd29a', b: '#d9b77a' }));
+  add('clay', blk, Object.assign({}, IPAL, { s: '#b8744a', b: '#9a5b3a' }));
+  add('berry', ['...gg...', '..gggg..', '.rrRrrr.', 'rrrRrrrr', 'rrrrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..'], null, 3);
+  add('sugar', ['..ww....', '.wWWw.w.', '.wwwwww.', '..wwww..', '.wwwwww.', 'w.wwww.w', '..w..w..', '........'], null, 2);
+  add('beetle', ['........', '..kkkk..', '.kddddk.', 'kddDdddk', 'kddddddk', '.kddddk.', 'k.kkkk.k', '........'], null, 2);
+  add('leaf', ['....ll..', '..lllLl.', '.llLlll.', 'llLllll.', 'llllll..', '.llll...', '..ll....', '........'], null, 2);
+  add('gem', ['..cccc..', '.cCCCCc.', 'cCCwwCCc', 'cCwccCCc', '.cCCCCc.', '..cCCc..', '...cc...', '........'], null, 3);
+  fromSprite('worker', SPR.ant[0][R_WORKER][0][0], 2);
+  fromSprite('soldier', SPR.ant[0][R_SOLDIER][0][0], 2);
+  fromSprite('queen', SPR.ant[0][R_QUEEN][0][0], 1);
+  fromSprite('rival', SPR.ant[1][R_WORKER][0][0], 2);
+  fromSprite('spider', SPR.spider[0][0], 1);
+}
+function iconURL(name) { return ICONS[name].toDataURL('image/png'); }
+
+/* ---------- rendering ---------- */
+const canvas = $('game'), ctx = canvas.getContext('2d', { alpha: false });
+const buf = mk(4, 4), bctx = buf.getContext('2d', { alpha: false });
+const cam = { x: 0, y: 0, S: 3 };
+let scrW = 360, scrH = 640, dpr = 1, Smin = 0.3, Smax = 12, showPhero = false, firstSize = true;
+const SKY_KEYS = [[0, 0x0b1030, 0x1a2550], [0.2, 0x1a2550, 0x5a4a6a], [0.27, 0x4a6aa8, 0xf2a65a], [0.34, 0x5fb4e0, 0xbfe6f2], [0.5, 0x4fa8e0, 0xb8e4f4],
+  [0.66, 0x5fb4e0, 0xc8e6ee], [0.73, 0x5a5a9a, 0xf08a4a], [0.8, 0x1f2a5a, 0x6a4a6a], [0.88, 0x0b1030, 0x1a2550], [1, 0x0b1030, 0x1a2550]];
+const CLOUDS = [0, 1, 2, 0, 1, 2].map((k, i) => ({ x: hash2(i, 1, 9) * PW, y: 16 + hash2(i, 2, 9) * 250, sp: 1.2 + hash2(i, 3, 9) * 2.2, k }));
+const PH_ALL = [phFood, phAlarm, phDig];
+PH_ALL[0].styles = ['rgba(120,220,90,.25)', 'rgba(120,220,90,.45)', 'rgba(160,240,90,.65)', 'rgba(220,255,120,.85)'];
+PH_ALL[1].styles = ['rgba(255,80,60,.25)', 'rgba(255,80,60,.45)', 'rgba(255,100,70,.65)', 'rgba(255,150,120,.85)'];
+PH_ALL[2].styles = ['rgba(95,208,224,.25)', 'rgba(95,208,224,.45)', 'rgba(95,208,224,.65)', 'rgba(160,240,255,.85)'];
+const FONT35 = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
+  4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '001', '001'],
+  8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], '+': ['000', '010', '111', '010', '000'] };
+function clampCam() {
+  const vw = scrW / cam.S, vh = scrH / cam.S;
+  cam.x = vw >= PW ? (PW - vw) / 2 : clamp(cam.x, 0, PW - vw);
+  cam.y = vh >= PH ? (PH - vh) / 2 : clamp(cam.y, 0, PH - vh);
+}
+function resize() {
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  scrW = Math.max(1, Math.round(window.innerWidth * dpr));
+  scrH = Math.max(1, Math.round(window.innerHeight * dpr));
+  canvas.width = scrW; canvas.height = scrH;
+  Smin = Math.min(scrW / PW, scrH / PH) * 0.98;
+  if (firstSize) { firstSize = false; cam.S = clamp(Math.round(scrW / 360), Math.max(1, Smin), 8); }
+  cam.S = clamp(cam.S, Smin, Smax);
+  clampCam();
+}
+function drawSky(b, vx, vy, vw, vh) {
+  const t = dayT;
+  let k = 0;
+  while (k < SKY_KEYS.length - 2 && t >= SKY_KEYS[k + 1][0]) k++;
+  const A = SKY_KEYS[k], B = SKY_KEYS[k + 1], f = clamp((t - A[0]) / (B[0] - A[0]), 0, 1);
+  const mix = (a, b, q) => (((a >> 16) & 255) + ((((b >> 16) & 255) - ((a >> 16) & 255)) * q)) | 0;
+  const mixg = (a, b, q) => (((a >> 8) & 255) + ((((b >> 8) & 255) - ((a >> 8) & 255)) * q)) | 0;
+  const mixb = (a, b, q) => ((a & 255) + (((b & 255) - (a & 255)) * q)) | 0;
+  const skyH = (SKY + 14) * TP, bands = 18, bh = skyH / bands;
+  for (let i = 0; i < bands; i++) {
+    const y0 = i * bh - vy;
+    if (y0 > vh || y0 + bh < 0) continue;
+    const q = i / (bands - 1);
+    const r = mix(A[1], B[1], f) + (mix(A[2], B[2], f) - mix(A[1], B[1], f)) * q;
+    const g = mixg(A[1], B[1], f) + (mixg(A[2], B[2], f) - mixg(A[1], B[1], f)) * q;
+    const bl = mixb(A[1], B[1], f) + (mixb(A[2], B[2], f) - mixb(A[1], B[1], f)) * q;
+    b.fillStyle = 'rgb(' + (r | 0) + ',' + (g | 0) + ',' + (bl | 0) + ')';
+    b.fillRect(0, Math.floor(y0), vw, Math.ceil(bh) + 1);
+  }
+  const night = 1 - light;
+  if (night > 0.05) {
+    for (let i = 0; i < 60; i++) {
+      const sx = hash2(i, 5, 21) * PW - vx, sy = hash2(i, 6, 21) * SKY * TP * 0.85 - vy;
+      if (sx < 0 || sx > vw || sy < 0 || sy > vh) continue;
+      if (hash2(i, (simTime * 2 + i) | 0, 4) > 0.25) { b.fillStyle = night > 0.6 ? '#f4f4ff' : '#aab0d0'; b.fillRect(Math.round(sx), Math.round(sy), 1, 1); }
+    }
+  }
+  const ang = (t - 0.25) * Math.PI * 2;
+  const sx = PW * 0.5 - Math.cos(ang) * PW * 0.42 - vx, sy = SKY * TP * 0.95 - Math.sin(ang) * SKY * TP * 0.66 - vy;
+  if (Math.sin(ang) > -0.25) b.drawImage(SPR.sun, Math.round(sx - 8), Math.round(sy - 8));
+  const mx = PW * 0.5 + Math.cos(ang) * PW * 0.42 - vx, my = SKY * TP * 0.95 + Math.sin(ang) * SKY * TP * 0.66 - vy;
+  if (Math.sin(ang) < 0.25) b.drawImage(SPR.moon, Math.round(mx - 5), Math.round(my - 5));
+  for (const c of CLOUDS) {
+    const spr = SPR.clouds[c.k], cx = ((c.x + simTime * c.sp) % (PW + 80)) - 40 - vx, cy = c.y - vy;
+    if (cx > vw || cx + spr.width < 0 || cy > vh || cy + 10 < 0) continue;
+    b.drawImage(spr, Math.round(cx), Math.round(cy));
+    if (weather !== 'sunny') { b.fillStyle = 'rgba(90,100,120,.45)'; b.fillRect(Math.round(cx), Math.round(cy) + 3, spr.width, 7); }
+  }
+  if (rain > 0.02) { b.fillStyle = 'rgba(70,82,104,' + (rain * 0.42).toFixed(3) + ')'; b.fillRect(0, 0, vw, vh); }
+}
+function drawNight(b, vx, vy, vw, vh) {
+  const a = (1 - light) * 0.62;
+  if (a < 0.01) return;
+  b.fillStyle = 'rgba(8,12,40,' + a.toFixed(3) + ')';
+  b.beginPath(); b.moveTo(-1, -1);
+  const x0 = Math.max(0, Math.floor(vx / TP) - 1), x1 = Math.min(TW - 1, Math.ceil((vx + vw) / TP) + 1);
+  for (let x = x0; x <= x1; x++) b.lineTo(x * TP - vx, ground[x] * TP - vy + 2);
+  b.lineTo(vw + 1, ground[x1] * TP - vy + 2); b.lineTo(vw + 1, -1); b.closePath(); b.fill();
+}
+function drawRain(b, vx, vy, vw, vh) {
+  if (rain < 0.05) return;
+  const n = (rain * 150) | 0, t = simTime * 240;
+  b.fillStyle = 'rgba(175,210,240,.7)';
+  for (let k = 0; k < n; k++) {
+    const y = ((t * (0.8 + hash2(k, 9, 3) * 0.5) + hash2(k, 11, 3) * 900) % (vh + 20)) - 10;
+    const x = hash2(k, 7, 3) * PW - vx + y * 0.18;
+    if (x < 0 || x > vw) continue;
+    const wx = clamp(((x + vx) / TP) | 0, 0, TW - 1);
+    if (y + vy > Math.min(ground[wx], surf[wx]) * TP - 1) continue;
+    b.fillRect(Math.round(x), Math.round(y), 1, 3);
+  }
+}
+function blit(b, spr, x, y, vx, vy) { b.drawImage(spr, Math.round(x - spr.width / 2 - vx), Math.round(y - spr.height / 2 - vy)); }
+function drawAnts(b, vx, vy, vw, vh) {
+  for (const a of ants) {
+    if (a.dead) continue;
+    const px = a.x * TP, py = a.y * TP;
+    if (px < vx - 14 || px > vx + vw + 14 || py < vy - 14 || py > vy + vh + 14) continue;
+    const spr = SPR.ant[a.col][a.role][a.dir][a.arrived ? 0 : ((a.anim | 0) & 1)];
+    const sx = Math.round(px - spr.width / 2 - vx), sy = Math.round(py - spr.height / 2 - vy);
+    b.drawImage(spr, sx, sy);
+    if (a.hurt > 0) { b.fillStyle = '#ffffff'; b.fillRect(Math.round(px - vx) - 1, Math.round(py - vy) - 1, 2, 2); }
+    if (a.carry) {
+      const cs = a.carry === I_DIRT ? SPR.dirt : a.carry === I_EGG ? SPR.brood[B_EGG] : SPR.item[a.carry];
+      if (cs) {
+        const ox = a.dir === 0 ? 7 : a.dir === 1 ? -7 : a.dir === 2 ? 2 : -2, oy = a.dir === 0 || a.dir === 1 ? -3 : a.dir === 2 ? -8 : 8;
+        b.drawImage(cs, Math.round(px + ox - cs.width / 2 - vx), Math.round(py + oy - cs.height / 2 - vy));
+      }
+    }
+  }
+}
+function drawPhero(b, vx, vy, vw, vh) {
+  const x0 = Math.floor(vx / TP), x1 = Math.ceil((vx + vw) / TP), y0 = Math.floor(vy / TP), y1 = Math.ceil((vy + vh) / TP);
+  for (const p of PH_ALL) {
+    const list = p.list, v = p.v, st = p.styles;
+    for (let k = 0; k < p.n; k++) {
+      const i = list[k], x = i % TW, y = (i / TW) | 0;
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      const val = v[i];
+      if (val <= 0) continue;
+      b.fillStyle = st[val > 3 ? 3 : val > 1 ? 2 : val > 0.3 ? 1 : 0];
+      b.fillRect(x * TP - vx + 1, y * TP - vy + 1, 2, 2);
+    }
+  }
+  b.fillStyle = 'rgba(95,208,224,.28)';
+  for (const p of plans) for (let k = p.i; k < p.blocks.length; k++) { const bl = p.blocks[k]; if (bl.st !== 2) b.fillRect(bl.x * TP - vx, bl.y * TP - vy, 8, 8); }
+}
+const FONT_COL = {};
+function drawFloats(b, vx, vy) {
+  for (const f of floats) {
+    b.fillStyle = f.col;
+    let x = Math.round(f.x - vx) - (f.txt.length * 2);
+    for (const ch of f.txt) { const g = FONT35[ch]; if (g) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r][c] === '1') b.fillRect(x + c, Math.round(f.y - vy) + r, 1, 1); x += 4; }
+  }
+}
+let cursor = null;   // {x,y} in art px while a brush tool is pressed
+let tool = 'pan', sub = { dig: 'd2', fill: 'f_dirt', spawn: 'worker', beacon: 'b_dig' };
+const BRUSH = [1.2, 2.2, 3.4];
+function drawCursor(b, vx, vy) {
+  if (!cursor) return;
+  const r = (tool === 'dig' ? BRUSH[+sub.dig[1] - 1] : tool === 'fill' ? BRUSH[+sub.fill[1] - 1] : 0) * TP;
+  if (r > 0) {
+    b.fillStyle = tool === 'dig' ? '#ffe9a8' : '#b8f0ff';
+    for (let k = 0; k < 20; k++) { const an = k * 0.31416; b.fillRect(Math.round(cursor.x - vx + Math.cos(an) * r), Math.round(cursor.y - vy + Math.sin(an) * r), 1, 1); }
+  }
+  if (selected && !selected.dead) {
+    const px = Math.round(selected.x * TP - vx), py = Math.round(selected.y * TP - vy), q = 9 + ((simTime * 8) & 1);
+    b.fillStyle = '#ffffff';
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { b.fillRect(px + sx * q - (sx > 0 ? 2 : 0), py + sy * q, 3, 1); b.fillRect(px + sx * q, py + sy * q - (sy > 0 ? 2 : 0), 1, 3); }
+  }
+}
+function render() {
+  flushDirty();
+  const S = cam.S, b = bctx;
+  const bw = S >= 1 ? Math.ceil(scrW / S) : scrW, bh = S >= 1 ? Math.ceil(scrH / S) : scrH;
+  if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
+  b.imageSmoothingEnabled = S < 1;
+  if (S >= 1) b.setTransform(1, 0, 0, 1, 0, 0); else b.setTransform(S, 0, 0, S, 0, 0);
+  const vx = S >= 1 ? Math.floor(cam.x) : cam.x, vy = S >= 1 ? Math.floor(cam.y) : cam.y, vw = S >= 1 ? bw : bw / S, vh = S >= 1 ? bh : bh / S;   // viewport in art px
+  drawSky(b, vx, vy, vw, vh);
+  const sx = Math.max(0, Math.floor(vx)), sy = Math.max(0, Math.floor(vy)), ex = Math.min(PW, Math.ceil(vx + vw)), ey = Math.min(PH, Math.ceil(vy + vh));
+  if (ex > sx && ey > sy) b.drawImage(terrain, sx, sy, ex - sx, ey - sy, sx - vx, sy - vy, ex - sx, ey - sy);
+  for (const it of items) {
+    if (it.dead) continue;
+    const px = it.x * TP, py = it.y * TP;
+    if (px < vx - 8 || px > vx + vw + 8 || py < vy - 8 || py > vy + vh + 8) continue;
+    if (!it.stored && solid[(it.x | 0) + (it.y | 0) * TW]) continue;
+    const spr = SPR.item[it.kind];
+    if (spr) blit(b, spr, px, py, vx, vy);
+  }
+  for (const br of brood) {
+    if (br.dead) continue;
+    const px = br.x * TP, py = br.y * TP;
+    if (px < vx - 6 || px > vx + vw + 6 || py < vy - 6 || py > vy + vh + 6) continue;
+    blit(b, SPR.brood[br.kind], px, py, vx, vy);
+  }
+  drawAnts(b, vx, vy, vw, vh);
+  for (const s of spiders) {
+    if (s.dead) continue;
+    const px = s.x * TP, py = s.y * TP;
+    if (px < vx - 20 || px > vx + vw + 20 || py < vy - 20 || py > vy + vh + 20) continue;
+    const spr = SPR.spider[s.dir === 1 ? 1 : 0][s.arrived ? 0 : ((s.anim | 0) & 1)];
+    const dx = Math.round(px - spr.width / 2 - vx), dy = Math.round(py - spr.height / 2 - vy);
+    b.drawImage(spr, dx, dy);
+    if (s.hurt > 0) { b.fillStyle = '#ffffff'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 1, 4, 2); }
+  }
+  for (let k = 0; k < pN; k++) {
+    const px = pX[k] - vx, py = pY[k] - vy;
+    if (px < 0 || px > vw || py < 0 || py > vh) continue;
+    const c = pC[k];
+    b.fillStyle = 'rgb(' + (c >> 16) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ')';
+    b.fillRect(Math.round(px), Math.round(py), 1, 1);
+  }
+  for (const bc of beacons) {
+    if (bc.dead) continue;
+    const px = bc.x * TP - vx, py = bc.y * TP - vy;
+    if (px < -30 || px > vw + 30 || py < -30 || py > vh + 30) continue;
+    b.fillStyle = bc.kind === B_DIG ? '#5fd0e0' : bc.kind === B_GATHER ? '#8be04a' : '#ff5040';
+    const r = 5 + ((simTime * 7) % 7);
+    for (let k = 0; k < 14; k++) { const an = k * 0.4488 + simTime * 1.6; b.fillRect(Math.round(px + Math.cos(an) * r), Math.round(py + Math.sin(an) * r), 1, 1); }
+    b.fillRect(Math.round(px) - 1, Math.round(py) - 1, 2, 2);
+    b.drawImage(SPR.beacon[bc.kind], Math.round(px - 6), Math.round(py - 20 + Math.sin(simTime * 4) * 1.5));
+  }
+  drawFloats(b, vx, vy);
+  if (showPhero) drawPhero(b, vx, vy, vw, vh);
+  drawNight(b, vx, vy, vw, vh);
+  drawRain(b, vx, vy, vw, vh);
+  drawCursor(b, vx, vy);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(buf, 0, 0, bw, bh, 0, 0, scrW, scrH);
+}
+/* ---------- world setup ---------- */
+function nestIsDry(e, s) {
+  for (let y = s - 2; y <= s + 31; y++) for (let x = e - 14; x <= e + 15; x++) if (water[x + y * TW]) return false;
+  return true;
+}
+function startColony(e) {
+  const s = ground[e];
+  const carve = (x0, y0, x1, y1) => {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = x + y * TW; tile[i] = T_AIR; water[i] = 0; item[i] = 0; aux[i] = 0; }
+  };
+  carve(e, s, e + 1, s + 21);            // entrance shaft
+  carve(e - 6, s + 22, e + 7, s + 27);   // queen chamber
+  carve(e + 2, s + 12, e + 4, s + 13);   // nursery gallery
+  carve(e + 5, s + 11, e + 12, s + 14);  // nursery
+  carve(e - 3, s + 11, e - 1, s + 12);   // storage gallery (joins the shaft at e)
+  carve(e - 11, s + 9, e - 4, s + 12);   // storage
+  const C = colonies[0];
+  C.entrance = e + (s - 1) * TW;
+  addChamber(C_QUEEN, e - 6, s + 22, e + 7, s + 27, 0);
+  const nu = addChamber(C_NURSERY, e + 5, s + 11, e + 12, s + 14, 0);
+  const st = addChamber(C_STORAGE, e - 11, s + 9, e - 4, s + 12, 0);
+  spawnAnt(R_QUEEN, 0, e + 1, s + 25);
+  const spots = [];
+  for (let y = s; y <= s + 27; y++) for (let x = e - 11; x <= e + 12; x++) if (!tile[x + y * TW]) spots.push(x + y * TW);
+  for (let k = 0; k < 16; k++) { const c = spots[(rand() * spots.length) | 0]; spawnAnt(R_WORKER, 0, (c % TW) + 0.5, ((c / TW) | 0) + 0.5); }
+  for (let k = 0; k < 3; k++) spawnAnt(R_SOLDIER, 0, e + 0.5 + (k & 1), s + 4 + k * 3);
+  for (let k = 0; k < 5; k++) {
+    const q = freeCell(nu), cell = nu.cells[q];
+    nu.occ[q] = 1; nu.n++;
+    brood.push({ id: nextId++, kind: k < 2 ? B_LARVA : B_EGG, col: 0, x: (cell % TW) + 0.3 + rand() * 0.4, y: ((cell / TW) | 0) + 0.45 + rand() * 0.3, cell,
+      t: k < 2 ? 8 + rand() * 4 : 5 + rand() * 3, age: 0, fed: k < 1, feeder: 0, carrier: 0, ch: nu, dead: false });
+  }
+  for (let k = 0; k < 7; k++) storeItem(st, k < 5 ? I_SEED : I_BERRY, k < 5 ? 2 : 4, 0);
+  for (let k = 0; k < 7; k++) { const x = clamp(e + Math.round((rand() * 2 - 1) * 42), 2, TW - 3); spawnItem(k % 3 === 0 ? I_BERRY : I_SEED, x + 0.5, surf[x] - 0.6); }
+  { const x = clamp(e + (rand() < 0.5 ? -1 : 1) * (20 + Math.round(rand() * 14)), 2, TW - 3); spawnItem(I_BEETLE, x + 0.5, surf[x] - 0.6); }
+  return e;
+}
+function wipeEntities() {
+  ants.length = 0; brood.length = 0; items.length = 0; spiders.length = 0; beacons.length = 0; plans.length = 0; chambers.length = 0; alarms.length = 0; floats.length = 0;
+  planCells.clear(); pN = 0; selected = null; follow = false;
+  for (const C of colonies) { C.queen = null; C.entrance = -1; C.treasure = 0; C.pop = 0; C.nW = 0; C.nS = 0; C.broodN = 0; C.foodN = 0; C.food = 0; }
+  phClear(phFood); phClear(phAlarm); phClear(phDig);
+}
+function newWorld(seed, colony) {
+  worldSeed = seed;
+  rngState = (seed >>> 0) || 1;      // same seed -> same world, same weather, same ant decisions
+  wipeEntities();
+  generate(seed);
+  let e = TW >> 1;
+  if (colony) {
+    for (let k = 0; k < 8; k++) { e = clamp(Math.round(TW * (0.42 + rand() * 0.16)), 16, TW - 18); if (nestIsDry(e, ground[e])) break; }
+    e = startColony(e);
+  }
+  rebuildAll();
+  dayT = 0.34; day = 1; weather = 'sunny'; rain = 0; autoWeather = true; weatherTimer = 45;
+  tick = 0; simTime = 0; sweepPos = 0;
+  colonyUpdate(); refreshFields();
+  return e;
+}
+function clearWorld() {
+  wipeEntities();
+  tile.set(origTile); decor.set(origDecor); water.fill(0); toxic.fill(0); moist.fill(0); mound.fill(0);
+  for (const t of trees) t.dead = false;
+  rebuildAll(); refreshFields();
+  toast('WORLD CLEARED - SPAWN A QUEEN');
+}
+
+/* ---------- god tools ---------- */
+let digSize = 1, fillSize = 1, fillMat = 'dirt', spawnKind = 'worker', beaconKind = B_DIG;
+const FILL_MAT = { dirt: T_DIRT, stone: T_STONE, sand: T_SAND, clay: T_CLAY };
+const SPAWN_ITEM = { berry: I_BERRY, sugar: I_SUGAR, beetle: I_BEETLE, leaf: I_LEAF };
+function applyBrush(wx, wy) {
+  const r = tool === 'dig' ? BRUSH[digSize] : BRUSH[fillSize];
+  const x0 = Math.floor(wx - r), x1 = Math.floor(wx + r), y0 = Math.floor(wy - r), y1 = Math.floor(wy + r);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    if (x < 1 || y < 1 || x >= TW - 1 || y >= TH - 1) continue;
+    const dx = x + 0.5 - wx, dy = y + 0.5 - wy;
+    if (dx * dx + dy * dy > r * r) continue;
+    const i = x + y * TW;
+    if (tool === 'dig') {
+      const t = tile[i];
+      if (t && t !== T_BEDROCK) { if (water[i]) setWater(i, 0); digCell(x, y, true); if (rand() < 0.5) burst(x * TP + 2, y * TP + 2, 1, TILE_COL[t], 70); }
+    } else if (!tile[i]) { setTile(x, y, FILL_MAT[fillMat]); if (rand() < 0.3) burst(x * TP + 2, y * TP + 2, 1, TILE_COL[FILL_MAT[fillMat]], 70); }
+  }
+}
+function spawnQueen(wx, wy) {
+  const x = clamp(wx | 0, 3, TW - 4), y = clamp(wy | 0, 3, TH - 6), C = colonies[0];
+  let open = 0;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (!tile[x + dx + (y + dy) * TW]) open++;
+  if (open < 6) {
+    if (tile[x + y * TW] === T_BEDROCK || tile[x + y * TW] === T_STONE) { toast('TOO HARD - DIG A CHAMBER FIRST'); return; }
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      if (dx * dx + dy * dy > 6) continue;
+      const xx = x + dx, yy = y + dy, t = tile[xx + yy * TW];
+      if (t !== T_BEDROCK && t !== T_STONE) setTile(xx, yy, T_AIR);
+    }
+  }
+  if (C.queen) { const o = C.queen; o.dead = true; releaseAll(o); C.queen = null; }
+  for (let k = chambers.length - 1; k >= 0; k--) if (chambers[k].type === C_QUEEN && chambers[k].col === 0) chambers.splice(k, 1);
+  const q = spawnAnt(R_QUEEN, 0, x + 0.5, y + 0.5);
+  if (!q) { toast('ANT LIMIT REACHED'); return; }
+  addChamber(C_QUEEN, x - 2, y - 2, x + 2, y + 2, 0);
+  if (C.entrance < 0 || !walk[C.entrance]) C.entrance = nearestWalkable(x, y, 8, false);
+  fieldsDirty = true;
+  toast('A NEW QUEEN');
+}
+function spawnRival(wx, wy) {
+  const R = colonies[1];
+  if (R.queen && !R.queen.dead) {
+    let n = 0;
+    for (let k = 0; k < 3; k++) {
+      const c = nearestWalkable(wx | 0, wy | 0, 7, false);
+      if (c < 0) break;
+      if (spawnAnt(R_SOLDIER, 1, (c % TW) + 0.5 + (k - 1) * 0.3, ((c / TW) | 0) + 0.5)) n++;
+    }
+    toast(n ? 'RIVAL SOLDIERS ARRIVE' : 'NO ROOM');
+    return;
+  }
+  const e = clamp(wx | 0, 10, TW - 12);
+  if (wy < ground[e] - 14 || wy > ground[e] + 70) { toast('PLACE THE RIVAL NEST NEAR THE SURFACE'); return; }
+  const s = ground[e];
+  const carve = (x0, y0, x1, y1) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const i = x + y * TW; item[i] = 0; aux[i] = 0; if (water[i]) setWater(i, 0); setTile(x, y, T_AIR); } };
+  carve(e, s, e + 1, s + 13);
+  carve(e - 5, s + 14, e + 6, s + 19);
+  const ch = addChamber(C_STORAGE, e - 5, s + 14, e + 6, s + 19, 1);
+  spawnAnt(R_QUEEN, 1, e + 1, s + 17);
+  for (let k = 0; k < 8; k++) spawnAnt(R_WORKER, 1, e - 4 + rand() * 9, s + 14.5 + rand() * 4.5);
+  for (let k = 0; k < 4; k++) spawnAnt(R_SOLDIER, 1, e + rand() * 2, s + 2 + k * 3);
+  for (let k = 0; k < 5; k++) storeItem(ch, I_SEED, 2, 0);
+  fieldsDirty = true;
+  toast('A RIVAL COLONY HAS ARRIVED');
+}
+function flood(wx, wy) {
+  const x = wx | 0, y = wy | 0;
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 1 || yy < 1 || xx >= TW - 1 || yy >= TH - 1 || dx * dx + dy * dy > 10) continue;
+    const i = xx + yy * TW, t = tile[i];
+    if (t === T_BEDROCK || t === T_STONE) continue;
+    if (t) setTile(xx, yy, T_AIR);
+    setWater(i, 8);
+  }
+}
+function toxify(wx, wy) {
+  const x = wx | 0, y = wy | 0;
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+    const xx = x + dx, yy = y + dy;
+    if (xx < 1 || yy < 1 || xx >= TW - 1 || yy >= TH - 1 || dx * dx + dy * dy > 12) continue;
+    const i = xx + yy * TW;
+    if (solid[i]) continue;
+    toxic[i] = 255; markDirty(xx, yy);
+  }
+}
+function doSpawn(kind, wx, wy) {
+  if (kind === 'worker' || kind === 'soldier') {
+    const c = nearestWalkable(wx | 0, wy | 0, 7, false);
+    if (c < 0) { toast('NO ROOM TO SPAWN'); return; }
+    const a = spawnAnt(kind === 'worker' ? R_WORKER : R_SOLDIER, 0, (c % TW) + 0.5, ((c / TW) | 0) + 0.5);
+    if (!a) toast('ANT LIMIT REACHED'); else burst(a.x * TP, a.y * TP, 4, 0xf3e6c8, 10);
+  } else if (kind === 'queen') spawnQueen(wx, wy);
+  else if (SPAWN_ITEM[kind]) { if (!spawnItem(SPAWN_ITEM[kind], wx, wy)) toast('TOO MUCH FOOD ALREADY'); }
+  else if (kind === 'spider') { if (!spawnSpider(wx, wy)) toast('NO ROOM FOR A SPIDER'); }
+  else if (kind === 'rival') spawnRival(wx, wy);
+  else if (kind === 'water') flood(wx, wy);
+  else if (kind === 'toxic') toxify(wx, wy);
+}
+
+/* ---------- touch / pointer input ---------- */
+const pointers = new Map();
+let gesture = null, pinch = null, lastSpawn = 0, zoomAnim = null, follow = false, speed = 1, paused = false;
+function setCursor(cx, cy) { if (!cursor) cursor = { x: 0, y: 0 }; cursor.x = cam.x + (cx * dpr) / cam.S; cursor.y = cam.y + (cy * dpr) / cam.S; }
+function toolAt(cx, cy, first) {
+  const wx = (cam.x + (cx * dpr) / cam.S) / TP, wy = (cam.y + (cy * dpr) / cam.S) / TP;
+  if (tool === 'dig' || tool === 'fill') applyBrush(wx, wy);
+  else if (tool === 'spawn') { const now = performance.now(); if (first || now - lastSpawn > 150) { lastSpawn = now; doSpawn(spawnKind, wx, wy); } }
+  else if (tool === 'beacon' && first) addBeacon(beaconKind, wx, wy);
+}
+function tapAt(cx, cy) {
+  const wx = (cam.x + (cx * dpr) / cam.S) / TP, wy = (cam.y + (cy * dpr) / cam.S) / TP;
+  let best = null, bd = 9;
+  for (const a of ants) { if (a.dead) continue; const dx = a.x - wx, dy = a.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = a; } }
+  select(best);
+}
+function zoomAt(cx, cy, f) {
+  const wx = cam.x + (cx * dpr) / cam.S, wy = cam.y + (cy * dpr) / cam.S;
+  cam.S = clamp(cam.S * f, Smin, Smax);
+  cam.x = wx - (cx * dpr) / cam.S; cam.y = wy - (cy * dpr) / cam.S;
+  clampCam();
+}
+function snapZoom() {
+  if (cam.S < 1) return;
+  const s1 = Math.round(cam.S);
+  if (Math.abs(s1 - cam.S) > 0.02) zoomAnim = { s0: cam.S, s1: clamp(s1, Smin, Smax), t: 0 };
+}
+function onDown(e) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* older WebViews */ }
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 });
+  if (pointers.size === 1) {
+    if (tool === 'pan' || tool === 'inspect') gesture = { kind: 'pan' };
+    else { gesture = { kind: 'tool' }; setCursor(e.clientX, e.clientY); toolAt(e.clientX, e.clientY, true); }
+  } else {
+    cursor = null;
+    gesture = { kind: 'pinch' };
+    const p = [...pointers.values()];
+    pinch = { d0: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) || 1, S0: cam.S,
+      wx: cam.x + ((p[0].x + p[1].x) / 2) * dpr / cam.S, wy: cam.y + ((p[0].y + p[1].y) / 2) * dpr / cam.S };
+    zoomAnim = null;
+  }
+}
+function onMove(e) {
+  const p = pointers.get(e.pointerId);
+  if (!p || !gesture) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy);
+  if (gesture.kind === 'pan' && pointers.size === 1) {
+    follow = false;
+    cam.x -= (dx * dpr) / cam.S; cam.y -= (dy * dpr) / cam.S; clampCam();
+  } else if (gesture.kind === 'tool' && pointers.size === 1) { setCursor(e.clientX, e.clientY); toolAt(e.clientX, e.clientY, false); }
+  else if (pointers.size >= 2 && pinch) {
+    const q = [...pointers.values()];
+    cam.S = clamp((pinch.S0 * Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y)) / pinch.d0, Smin, Smax);
+    cam.x = pinch.wx - ((q[0].x + q[1].x) / 2) * dpr / cam.S; cam.y = pinch.wy - ((q[0].y + q[1].y) / 2) * dpr / cam.S;
+    clampCam();
+  }
+}
+function onUp(e) {
+  const p = pointers.get(e.pointerId);
+  if (!p) return;
+  pointers.delete(e.pointerId);
+  if (pointers.size === 0) {
+    cursor = null;
+    if (gesture && gesture.kind === 'pan' && p.moved < 10 && performance.now() - p.t < 500) tapAt(e.clientX, e.clientY);
+    if (gesture && gesture.kind === 'pinch') snapZoom();
+    gesture = null; pinch = null;
+  } else if (pointers.size === 1) { pinch = null; gesture = { kind: 'pan' }; }
+}
+
+/* ---------- UI ---------- */
+const TOOLS = [
+  { id: 'pan', label: 'PAN', icon: 'hand' }, { id: 'dig', label: 'DIG', icon: 'pick' }, { id: 'fill', label: 'FILL', icon: 'brick' },
+  { id: 'spawn', label: 'SPAWN', icon: 'plus' }, { id: 'beacon', label: 'ORDER', icon: 'beacon' }, { id: 'weather', label: 'WORLD', icon: 'cloud' },
+  { id: 'inspect', label: 'INSP', icon: 'lens' },
+];
+function subOptions(t) {
+  if (t === 'dig') return [{ id: 'd1', label: 'SMALL' }, { id: 'd2', label: 'MEDIUM' }, { id: 'd3', label: 'LARGE' }];
+  if (t === 'fill') return [{ id: 'm_dirt', label: 'DIRT', icon: 'brick' }, { id: 'm_stone', label: 'STONE', icon: 'stone' }, { id: 'm_sand', label: 'SAND', icon: 'sand' },
+    { id: 'm_clay', label: 'CLAY', icon: 'clay' }, { sep: 1 }, { id: 'd1', label: 'S' }, { id: 'd2', label: 'M' }, { id: 'd3', label: 'L' }];
+  if (t === 'spawn') return [{ id: 'worker', label: 'WORKER', icon: 'worker' }, { id: 'soldier', label: 'SOLDIER', icon: 'soldier' }, { id: 'queen', label: 'QUEEN', icon: 'queen' }, { sep: 1 },
+    { id: 'berry', label: 'BERRY', icon: 'berry' }, { id: 'sugar', label: 'SUGAR', icon: 'sugar' }, { id: 'beetle', label: 'BEETLE', icon: 'beetle' }, { id: 'leaf', label: 'LEAF', icon: 'leaf' }, { sep: 1 },
+    { id: 'spider', label: 'SPIDER', icon: 'spider' }, { id: 'rival', label: 'RIVAL COLONY', icon: 'rival' }, { id: 'water', label: 'FLOOD', icon: 'water' }, { id: 'toxic', label: 'TOXIN', icon: 'toxic' }];
+  if (t === 'beacon') return [{ id: 'b0', label: 'DIG HERE', icon: 'bdig' }, { id: 'b1', label: 'GATHER HERE', icon: 'bgather' }, { id: 'b2', label: 'ATTACK HERE', icon: 'battack' }];
+  if (t === 'weather') return [{ id: 'w_rain', label: 'RAIN', icon: 'rain' }, { id: 'w_sunny', label: 'SUNNY', icon: 'sun' }, { id: 'w_cloud', label: 'CLOUDY', icon: 'cloud' },
+    { id: 'w_auto', label: 'AUTO', icon: 'dice' }, { sep: 1 }, { id: 's1', label: '1X' }, { id: 's2', label: '2X' }, { id: 's5', label: '5X' }, { sep: 1 },
+    { id: 'clear', label: 'CLEAR', icon: 'broom' }, { id: 'regen', label: 'REGEN', icon: 'dice' }];
+  return null;
+}
+function isSubOn(id) {
+  if (tool === 'dig') return id === 'd' + (digSize + 1);
+  if (tool === 'fill') return id === 'm_' + fillMat || id === 'd' + (fillSize + 1);
+  if (tool === 'spawn') return id === spawnKind;
+  if (tool === 'beacon') return id === 'b' + beaconKind;
+  if (tool === 'weather') return id === 's' + speed || (id === 'w_auto' && autoWeather) || (!autoWeather && id === 'w_' + weather);
+  return false;
+}
+let toastT = 0, pending = '', pendingT = 0;
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = 2.6; }
+function mkBtn(icon, label) {
+  const b = document.createElement('button');
+  b.className = 'btn'; b.type = 'button';
+  if (icon) { const im = document.createElement('img'); im.src = iconURL(icon); im.alt = ''; im.draggable = false; b.appendChild(im); }
+  if (label) { const s = document.createElement('span'); s.textContent = label; b.appendChild(s); }
+  return b;
+}
+function refreshBar() { for (const b of $('bar').children) b.classList.toggle('on', b.dataset.tool === tool); }
+function refreshSub() {
+  const el = $('sub'), opts = subOptions(tool);
+  document.body.classList.toggle('sub', !!opts);
+  el.classList.toggle('hide', !opts);
+  if (!opts) return;
+  el.textContent = '';
+  for (const o of opts) {
+    if (o.sep) { const d = document.createElement('div'); d.className = 'sep'; el.appendChild(d); continue; }
+    const b = mkBtn(o.icon, o.label);
+    if (isSubOn(o.id)) b.classList.add('on');
+    b.addEventListener('click', () => pickSub(o.id));
+    el.appendChild(b);
+  }
+}
+function pickTool(id) { tool = id; refreshBar(); refreshSub(); }
+function confirmAction(name, fn) {
+  const now = performance.now();
+  if (pending === name && now - pendingT < 3500) { pending = ''; fn(); return; }
+  pending = name; pendingT = now;
+  toast('TAP ' + name.toUpperCase() + ' AGAIN TO CONFIRM');
+}
+function pickSub(id) {
+  if (id === 'd1' || id === 'd2' || id === 'd3') { if (tool === 'dig') digSize = +id[1] - 1; else fillSize = +id[1] - 1; }
+  else if (id.startsWith('m_')) fillMat = id.slice(2);
+  else if (id === 'b0' || id === 'b1' || id === 'b2') beaconKind = +id[1];
+  else if (id.startsWith('w_')) {
+    const w = id.slice(2);
+    if (w === 'auto') { autoWeather = true; weatherTimer = 4; toast('WEATHER: AUTO'); }
+    else { setWeather(w, true); toast('WEATHER: ' + w.toUpperCase()); }
+  } else if (id === 's1' || id === 's2' || id === 's5') { speed = +id[1]; toast('SPEED ' + id[1] + 'X'); }
+  else if (id === 'clear') { confirmAction('clear', () => { clearWorld(); centerOnNest(); }); }
+  else if (id === 'regen') { confirmAction('regen', () => { const e = newWorld(((Math.random() * 0x7fffffff) | 0) + 1, true); centerOnNest(e); toast('NEW WORLD GENERATED'); }); }
+  else spawnKind = id;
+  refreshSub();
+}
+function select(a) {
+  selected = a;
+  if (!a) follow = false;
+  else $('in-ic').src = iconURL(a.col ? 'rival' : a.role === R_WORKER ? 'worker' : a.role === R_SOLDIER ? 'soldier' : 'queen');
+  updateInspect();
+}
+function updateInspect() {
+  const el = $('inspect');
+  if (!selected || selected.dead) { el.classList.add('hide'); if (selected) { selected = null; follow = false; } return; }
+  el.classList.remove('hide');
+  const a = selected;
+  $('in-role').textContent = (a.col ? 'RIVAL ' : '') + ROLE_NAME[a.role];
+  let task = TASK_NAME[a.task];
+  if (a.task === TK_TOITEM && a.ref) task += ': ' + ITEM_NAME[a.ref.kind];
+  else if (a.task === TK_FEED && a.ref) task += a.ref.isAnt ? ': QUEEN' : ': LARVA';
+  else if (a.task === TK_DIG && a.plan) task += ' (' + a.plan.kind.toUpperCase() + ')';
+  $('in-task').textContent = task;
+  $('in-carry').textContent = a.carry ? ITEM_NAME[a.carry] : 'NOTHING';
+  const f = a.hp / a.maxHp;
+  $('in-hp').style.width = Math.max(0, Math.round(f * 100)) + '%';
+  $('in-hp').style.background = f > 0.5 ? 'var(--leaf)' : f > 0.25 ? 'var(--amber)' : 'var(--red)';
+  $('in-follow').classList.toggle('on', follow);
+}
+function updateHud() {
+  const C = colonies[0];
+  $('s-pop').textContent = C.pop;
+  $('s-pop2').textContent = C.nW + ' WORKERS  ' + C.nS + ' SOLDIERS  ' + C.broodN + ' BROOD';
+  $('s-food').textContent = C.food;
+  $('s-gem').textContent = C.treasure;
+  $('s-time').textContent = 'DAY ' + day;
+  const g = $('i-time').getContext('2d');
+  g.clearRect(0, 0, 24, 24);
+  if (light > 0.5) g.drawImage(SPR.sun, 3, 3); else g.drawImage(SPR.moon, 6, 6);
+  updateInspect();
+}
+function togglePhero() { showPhero = !showPhero; $('b-eye').classList.toggle('on', showPhero); }
+function togglePause() {
+  paused = !paused;
+  $('b-pause').classList.toggle('on', paused);
+  $('b-pause').firstChild.src = iconURL(paused ? 'play' : 'pause');
+}
+function centerOnNest(e) {
+  const C = colonies[0];
+  if (e === undefined) e = C.entrance >= 0 ? C.entrance % TW : TW >> 1;
+  const vw = scrW / cam.S, vh = scrH / cam.S;
+  cam.x = (e + 1) * TP - vw / 2;
+  cam.y = surf[clamp(e, 0, TW - 1)] * TP - vh * 0.3;
+  clampCam();
+}
+function buildUI() {
+  const bar = $('bar');
+  for (const t of TOOLS) {
+    const b = mkBtn(t.icon, t.label);
+    b.dataset.tool = t.id;
+    b.addEventListener('click', () => pickTool(t.id));
+    bar.appendChild(b);
+  }
+  $('b-eye').firstChild.src = iconURL('eye');
+  $('b-pause').firstChild.src = iconURL('pause');
+  $('b-help').firstChild.src = iconURL('help');
+  $('in-follow').firstChild.src = iconURL('follow');
+  $('in-close').firstChild.src = iconURL('close');
+  $('i-ant').src = iconURL('worker'); $('i-food').src = iconURL('berry'); $('i-gem').src = iconURL('gem');
+  $('b-eye').addEventListener('click', togglePhero);
+  $('b-pause').addEventListener('click', togglePause);
+  $('b-help').addEventListener('click', () => $('help').classList.remove('hide'));
+  $('b-ok').addEventListener('click', () => { $('help').classList.add('hide'); try { localStorage.setItem('myrmecarium.seen', '1'); } catch (err) { /* private mode */ } });
+  $('in-close').addEventListener('click', () => select(null));
+  $('in-follow').addEventListener('click', () => { follow = !follow; updateInspect(); });
+  refreshBar(); refreshSub();
+}
+
+/* ---------- main loop ---------- */
+let lastTs = 0, acc = 0, hudT = 0;
+function frame(ts) {
+  const dt = Math.min(0.1, Math.max(0, (ts - lastTs) / 1000));
+  lastTs = ts;
+  if (!paused) {
+    acc += dt * 60 * speed;
+    let n = Math.floor(acc); acc -= n;
+    if (n > 10) { n = 10; acc = 0; }
+    for (let i = 0; i < n; i++) simTick();
+  }
+  if (follow && selected && !selected.dead) {
+    const vw = scrW / cam.S, vh = scrH / cam.S;
+    cam.x += (selected.x * TP - vw / 2 - cam.x) * 0.15; cam.y += (selected.y * TP - vh / 2 - cam.y) * 0.15;
+    clampCam();
+  }
+  if (zoomAnim) {
+    zoomAnim.t = Math.min(1, zoomAnim.t + dt / 0.14);
+    const k = 1 - (1 - zoomAnim.t) * (1 - zoomAnim.t), ns = zoomAnim.s0 + (zoomAnim.s1 - zoomAnim.s0) * k;
+    const wx = cam.x + scrW / 2 / cam.S, wy = cam.y + scrH / 2 / cam.S;
+    cam.S = ns; cam.x = wx - scrW / 2 / ns; cam.y = wy - scrH / 2 / ns;
+    if (zoomAnim.t >= 1) zoomAnim = null;
+    clampCam();
+  }
+  render();
+  if ((hudT -= dt) <= 0) { hudT = 0.25; updateHud(); }
+  if (toastT > 0 && (toastT -= dt) <= 0) $('toast').classList.remove('show');
+  requestAnimationFrame(frame);
+}
+function init() {
+  buildSprites(); buildIcons(); buildUI();
+  const m = /[?&]seed=(\d+)/.exec(location.href);
+  const e = newWorld(m ? +m[1] : (((Date.now() ^ (Math.random() * 1e9)) & 0x7fffffff) || 1), true);
+  resize(); centerOnNest(e);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 200));
+  canvas.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  canvas.addEventListener('wheel', (ev) => { ev.preventDefault(); zoomAnim = null; zoomAt(ev.clientX, ev.clientY, Math.exp(-ev.deltaY * 0.0015)); }, { passive: false });
+  canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  document.addEventListener('gesturestart', (ev) => ev.preventDefault());
+  canvas.addEventListener('touchstart', (ev) => ev.preventDefault(), { passive: false });
+  window.addEventListener('keydown', (ev) => {
+    const i = '1234567'.indexOf(ev.key);
+    if (i >= 0) pickTool(TOOLS[i].id);
+    else if (ev.key === ' ') { ev.preventDefault(); togglePause(); }
+    else if (ev.key === 'p' || ev.key === 'P') togglePhero();
+  });
+  $('boot').classList.add('hide');
+  let seen = false;
+  try { seen = !!localStorage.getItem('myrmecarium.seen'); } catch (err) { seen = false; }
+  if (!seen && !TEST) $('help').classList.remove('hide');
+  if (TEST) {
+    window.__game = { simTick, render, step(n) { for (let i = 0; i < n; i++) simTick(); }, newWorld, clearWorld, pickTool, pickSub, toolAt, tapAt, applyBrush, doSpawn, addBeacon,
+      setWeather, setSpeed(v) { speed = v; }, centerOnNest, updateHud, ants, brood, items, spiders, beacons, plans, chambers, colonies, alarms, cam, tile, water, toxic, solid, walk, surf, ground, mound, decor, trees, bushes, nestCells,
+      phFood, phAlarm, phDig, constants: { TW, TH, TP, SKY, PW, PH, N }, get seed() { return worldSeed; }, get tick() { return tick; }, get dayT() { return dayT; }, get weather() { return weather; }, get light() { return light; },
+      get selected() { return selected; }, get navVersion() { return navVersion; }, get nestN() { return nestN; }, get pN() { return pN; }, get showPhero() { return showPhero; }, set showPhero(v) { showPhero = v; }, get speed() { return speed; } };
+    updateHud(); render();
+  } else requestAnimationFrame(frame);
+}
+init();
+})();
+</script>
+</body>
+</html>

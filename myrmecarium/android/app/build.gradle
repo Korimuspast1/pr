@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The game is one self-contained HTML file. Keep the copy in assets/ in sync with it
+// so a local build and the CI build always ship the same file.
+tasks.register('syncGame', Copy) {
+    from rootProject.file('../index.html')
+    into layout.projectDirectory.dir('src/main/assets')
+}
+tasks.named('preBuild') { dependsOn 'syncGame' }
+
+android {
+    namespace 'com.myrmecarium.game'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.myrmecarium.game"
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    buildTypes {
+        debug {
+            minifyEnabled false
+        }
+        release {
+            minifyEnabled false
+            // No project keystore: sign with the debug key so the published APK is installable.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+dependencies {
+}

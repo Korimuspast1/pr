@@ -1,0 +1,183 @@
+name: Myrmecarium APK
+
+# Builds the Android wrapper around the single-file game in myrmecarium/.
+# Pushes that touch the game (or this file) run the headless game tests and build the APK;
+# a push whose commit message contains "[release]" additionally publishes a GitHub Release
+# with the installable APK and the playable HTML file.
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "myrmecarium/**"
+      - ".github/workflows/myrmecarium-apk.yml"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: false
+        default: "myrmecarium-v1.0.0"
+      publish:
+        description: "Publish a GitHub Release"
+        type: boolean
+        default: true
+
+concurrency:
+  group: myrmecarium-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  game-tests:
+    name: Headless game tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install test dependencies
+        working-directory: myrmecarium/tools
+        run: npm install --no-audit --no-fund
+
+      - name: Self-contained file, smoke, god tools, 10-minute soak
+        working-directory: myrmecarium/tools
+        run: npm test
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: myrmecarium-screenshots
+          path: myrmecarium/tools/out/*.png
+          if-no-files-found: ignore
+
+  apk:
+    name: Build APK
+    needs: game-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build release APK
+        working-directory: myrmecarium/android
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 40 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
+
+      - name: Collect and verify the APK
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls myrmecarium/android/app/build/outputs/apk/release/*.apk | head -1)
+          mkdir -p myrmecarium/release
+          cp "$apk" myrmecarium/release/Myrmecarium.apk
+          cp myrmecarium/index.html myrmecarium/release/myrmecarium.html
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${bt}apksigner" verify --print-certs myrmecarium/release/Myrmecarium.apk | head -3
+          unzip -l myrmecarium/release/Myrmecarium.apk | grep -q "assets/index.html"
+          cmp myrmecarium/index.html <(unzip -p myrmecarium/release/Myrmecarium.apk assets/index.html)
+          echo "size=$(du -h myrmecarium/release/Myrmecarium.apk | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum myrmecarium/release/Myrmecarium.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "html=$(du -h myrmecarium/release/myrmecarium.html | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "::notice::APK $(du -h myrmecarium/release/Myrmecarium.apk | cut -f1), game $(du -h myrmecarium/release/myrmecarium.html | cut -f1)"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: myrmecarium-apk
+          path: |
+            myrmecarium/release/Myrmecarium.apk
+            myrmecarium/release/myrmecarium.html
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: >-
+          (github.event_name == 'workflow_dispatch' && inputs.publish) ||
+          (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || 'myrmecarium-v1.0.0' }}
+          name: Myrmecarium 1.0.0
+          draft: false
+          prerelease: false
+          generate_release_notes: false
+          body: |
+            ## Myrmecarium 1.0.0
+
+            A pixel-art ant colony god sandbox. One self-contained HTML5 Canvas file
+            (embedded CSS, vanilla JavaScript, embedded pixel font, no network access)
+            wrapped in a thin Android WebView.
+
+            | | |
+            |---|---|
+            | APK | `Myrmecarium.apk` (${{ steps.meta.outputs.size }}) |
+            | SHA-256 | `${{ steps.meta.outputs.sha256 }}` |
+            | Browser version | `myrmecarium.html` (${{ steps.meta.outputs.html }}) |
+            | Signing | Android debug key (no project keystore) |
+
+            ### Download
+
+            - Android: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/Myrmecarium.apk
+            - Any browser: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/myrmecarium.html
+
+            ### Installation
+
+            ```bash
+            adb install -r Myrmecarium.apk
+            ```
+
+            Requires Android 8.0 (API 26) or newer. The APK is signed with a debug key, so
+            allow "install unknown apps" for the browser or file manager that opens it.
+
+            ### What is in the build
+
+            - God tools: dig / fill, spawn (workers, soldiers, queen, berries, sugar,
+              dead beetles, leaves, spiders, a rival colony, flood, toxin), pheromone
+              beacons (dig / gather / attack), weather, 1x / 2x / 5x speed, clear and
+              regenerate world, ant inspector.
+            - Procedural world: layered strata, minerals, seeds, water pockets, roots,
+              buried treasure, trees, bushes, flowers, day / night cycle and rain.
+            - Emergent colony: queen, workers, soldiers, brood, storage, nursery and
+              trash chambers, pheromone trails, digging plans, ant mounds.
+
+            The release is only published after the headless checks pass: the file is
+            verified to be self-contained, the game boots and renders in jsdom with a real
+            2D canvas, every god tool is exercised, and a 36,000-tick (10 simulated
+            minutes) soak run confirms the colony feeds itself, digs and stays
+            deterministic for a given seed.
+          files: |
+            myrmecarium/release/Myrmecarium.apk
+            myrmecarium/release/myrmecarium.html
