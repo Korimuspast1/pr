@@ -205,6 +205,47 @@ FS.tool('inspect');
 c = FS.counts();
 check('tap-spawned worker exists', c.workers >= 7);
 
+/* gravity: a creature dropped from the sky must land, not float */
+// sealed pit: dig a hole in the clay, plug the mouth, drop an ant in.
+// Gravity must pull it down; it must never hover in the open air column.
+{
+  // find a dry soft-soil spot, dig a short pit, drop an ant in
+  FS.setWeather('clear'); FS.tick(600);
+  let px = 100, py = 96, ok = false;
+  for (let tries = 0; tries < 40 && !ok; tries++) {
+    px = 40 + ((Math.random() * 40) | 0); py = 96;
+    while (py < 112 && FS.tileAt(px, py) !== 0) py++;
+    ok = FS.tileAt(px, py) === 0 && FS.tileAt(px, py + 3) !== 0;   // pit fits, floor solid
+    for (let y = py - 3; y < py + 4 && ok; y++) if (FS.waterAt(px, y) > 0.1) ok = false;
+  }
+  for (let y = py; y < py + 3; y++) FS.dig(px, y);        // short pit
+  const dropAnt = FS.spawn('worker', px + 0.5, py + 0.5); // dropped into the pit
+  FS.tick(240);
+  const a = FS.ants().find(x => x.id === dropAnt.id);
+  let rest = py; while (rest < py + 6 && FS.tileAt(px, rest) === 0) rest++;    // first solid below
+  check('dropped ant sinks to the pit floor (not hover, not float)',
+    a && !a.dead && a.y > py - 0.5 && a.y < rest + 1.6 && FS.waterAt(px, a.y | 0) < 1.5);
+}
+
+/* water pools with gravity instead of filling boxes */
+FS.cmd('room', 60, 95);
+FS.flood(60, 95);
+FS.tick(1200);
+{
+  const deep = FS.waterAt(60, 96)+FS.waterAt(60, 97)+FS.waterAt(60, 98), top = FS.waterAt(60, 92);
+  check('water pools at the bottom of a chamber', deep > 1.0 && top < 0.3);
+}
+
+/* storm rain pours into an open shaft */
+FS.cmd('shaft', 70, 60);
+FS.setWeather('storm');
+FS.tick(3600);
+{
+  let bed = 0; while (bed < 200 && FS.tileAt(70, bed) === 0) bed++;
+  const pooled = FS.waterAt(70, bed - 1);
+  check('rain fills an open shaft with water', pooled > 0.4);
+}
+
 /* magic / god commands */
 const q = FS.rooms.queen, en = FS.rooms.entrance;
 for (const name of ['dighere', 'shaft', 'room', 'stairs', 'bloom', 'fooddrop', 'lightning', 'tree'])

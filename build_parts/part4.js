@@ -185,6 +185,17 @@ function diffusePhero(){
 /* ---------- water & moisture ---------- */
 function waterTick(){
   let any=false;
+  // rain pours from the sky into open columns (puddles, shafts, scoops)
+  if(weather.intensity>0.04){
+    const n=30+((weather.intensity*40)|0);
+    for(let k=0;k<n;k++){
+      const x=1+((Math.random()*(TW-2))|0);
+      const i2=idx(x,0);
+      if(tiles[i2]===T.AIR&&water[i2]<1.5){
+        water[i2]+=1.2+weather.intensity;dirtyW.add(i2);any=true;
+      }
+    }
+  }
   for(let y=TH-2;y>=0;y--){
     const row=y*TW;
     for(let x=0;x<TW;x++){
@@ -197,13 +208,22 @@ function waterTick(){
           const mv=Math.min(2,w,8-water[b]);water[i]-=mv;water[b]+=mv;
           dirtyW.add(i);dirtyW.add(b);moved=true;any=true;
         }}
-      if(!moved&&w>1){
+      // seep into soil below & slow evaporation in dry weather
+      if(y<TH-1&&SOLID(tiles[i+TW])){
+        moist[i+TW]=Math.min(100,moist[i+TW]+w*0.01);
+        // drip: a deep tile loses a trickle, a thin film barely seeps
+        if(w>0.05){water[i]-=0.002;dirtyW.add(i);moved=true;any=true}
+      }
+      if(weather.intensity<0.04&&w>0&&y<=surfaceY[x]+1&&Math.random()<0.1){
+        water[i]-=Math.min(w*0.02,0.02);dirtyW.add(i);any=true;
+      }
+      if(!moved&&w>0.6){
         const l=x>0?i-1:-1,r=x<TW-1?i+1:-1;
-        const canL=l>=0&&tiles[l]===T.AIR&&water[l]<w-1;
-        const canR=r>=0&&tiles[r]===T.AIR&&water[r]<w-1;
+        const canL=l>=0&&tiles[l]===T.AIR&&water[l]<w-0.4;
+        const canR=r>=0&&tiles[r]===T.AIR&&water[r]<w-0.4;
         if(canL||canR){
-          if(canL&&(!canR||Math.random()<0.5)){water[l]++;water[i]--;dirtyW.add(i);dirtyW.add(l)}
-          else{water[r]++;water[i]--;dirtyW.add(i);dirtyW.add(r)}
+          if(canL&&(!canR||Math.random()<0.5)){const mv=Math.min(w-water[l],(w-water[l])/2+0.5);water[l]+=mv;water[i]-=mv;dirtyW.add(i);dirtyW.add(l)}
+          else{const mv=Math.min(w-water[r],(w-water[r])/2+0.5);water[r]+=mv;water[i]-=mv;dirtyW.add(i);dirtyW.add(r)}
           moved=true;any=true;
         }
       }
@@ -250,6 +270,36 @@ function weatherUpdate(dt){
 }
 
 /* ---------- movement core ---------- */
+function applyGravity(a,dt){
+  const cx=clamp(a.x|0,0,TW-1),cy=clamp(a.y|0,0,TH-1);
+  const selfW=water[idx(cx,cy)];
+  const by=clamp(cy+1,0,TH-1),bi=idx(cx,by);
+  const standing=SOLID(tiles[bi])||water[bi]>=1.5;
+  if(standing)a.grav=0;
+  if(selfW>=1.2){a.grav=0;return;}          // submerged — swims freely
+  if(standing)return;                        // has footing
+  if(a.chewing)return;                       // busy digging
+  // waypoint climbing only exempts gravity inside an actual shaft (walls on both sides)
+  if(a.wps&&a.wpI<a.wps.length&&a.wps[Math.min(a.wpI,a.wps.length-1)].y<a.y-0.5){
+    const li2=idx(clamp(cx-1,0,TW-1),cy),ri2=idx(clamp(cx+1,0,TW-1),cy);
+    const wallL=SOLID(tiles[li2])||water[li2]>=1.5, wallR=SOLID(tiles[ri2])||water[ri2]>=1.5;
+    if(wallL&&wallR)return;
+  }
+  if(selfW>0.2){                             // buoyant: sink slowly toward the bottom
+    if(!SOLID(tiles[bi])&&water[bi]<1.5)a.y+=0.4*dt;
+    return;
+  }
+  // fall only in open voids; in narrow tunnels ants cling to walls
+  const li=idx(clamp(cx-1,0,TW-1),cy),ri=idx(clamp(cx+1,0,TW-1),cy);
+  const openL=!SOLID(tiles[li])||water[li]>=1.5;
+  const openR=!SOLID(tiles[ri])||water[ri]>=1.5;
+  if(!(openL&&openR))return;
+  a.grav=Math.min(3.4,(a.grav||0)+dt*7);
+  const ny=a.y+a.grav*dt*a.mod;
+  const ncy=clamp(ny|0,0,TH-1);
+  if(SOLID(tiles[idx(cx,ncy)])||water[idx(cx,ncy)]>=1.5){a.grav=0;}
+  else a.y=ny;
+}
 function envMod(a,dt){
   let m=1;
   if(a.carry||a.carryDirt)m*=0.85;
@@ -282,11 +332,25 @@ function moveTo(a,tx,ty,dt){
   if(d<0.55)return'arrived';
   a.dir=Math.atan2(dy,dx);
   if(Math.abs(dx)>0.05)a.fx=dx>0?1:-1;
+  // unsupported ants walk on the floor, they do not fly through open air
+  const acx=clamp(a.x|0,0,TW-1),acy=clamp(a.y|0,0,TH-1);
+  const belowI=idx(acx,clamp(acy+1,0,TH-1));
+  const unsupported=!(SOLID(tiles[belowI])||water[belowI]>=1.5);
+  const wantY=ty|0, wantX=tx|0;
+  const targetSupported=(wantX>=0&&wantX<TW&&wantY>=0&&wantY<TH)&&
+    (SOLID(tiles[idx(wantX,clamp(wantY+1,0,TH-1))])||water[idx(wantX,clamp(wantY+1,0,TH-1))]>=1.5);
   let bestA=null,bs=-1e9;
   for(let k=-2;k<=2;k++){
     const ang=a.dir+k*0.55+(k?(Math.random()-0.5)*0.3:0);
-    const s=dirScore(a,Math.cos(ang),Math.sin(ang),k);
-    if(s>bs){bs=s;bestA=ang}
+    const cs=Math.cos(ang),sn=Math.sin(ang);
+    let sc=dirScore(a,cs,sn,k);
+    if(unsupported&&!targetSupported){
+      // would the next tile along this heading be open air? refuse to step into the void
+      const nx2=clamp((a.x+cs*0.9)|0,0,TW-1),ny2=clamp((a.y+sn*0.9+0.45)|0,0,TH-1);
+      const ni=idx(nx2,ny2);
+      if(!SOLID(tiles[ni])&&water[ni]<1.5)sc-=9;
+    }
+    if(sc>bs){bs=sc;bestA=ang}
   }
   if(bestA===null)return'blocked';
   a.dir=bestA;
@@ -1119,13 +1183,14 @@ function stepSim(dt){
     if(a.dead)continue;
     a.anim+=dt*2;
     envMod(a,dt);
+    applyGravity(a,dt);
     if(a.role===0)updateWorker(a,dt);
     else if(a.role===1)updateSoldier(a,dt);
     else if(a.role===2)updateQueen(a,dt);
     else updateRival(a,dt);
     if(a.hp<=0&&!a.dead)killAnt(a);
   }
-  for(const s of spiders)if(!s.dead)updateSpider(s,dt);
+  for(const s of spiders)if(!s.dead){updateSpider(s,dt);applyGravity(s,dt);}
   cullDead();
   updateBrood(dt);
   updateItems(dt);

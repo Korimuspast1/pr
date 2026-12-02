@@ -97,13 +97,15 @@ function drawClouds(dt){
     c.fx-=c.spd*dt*(1+it*1.6);if(c.fx<-0.15)c.fx+=1.3;
     const x=c.fx*(vw+260)-130,y=c.fy*vh*0.5+vh*0.03,s=c.s*vh*0.028;
     let r=235,g=240,b=245;
-    if(it>0.05){r=lerp(r,90,it);g=lerp(g,100,it);b=lerp(b,120,it)}
-    const nl=0.35+0.65*day;r*=nl;g*=nl;b*=nl;
-    ctx.fillStyle=`rgba(${r|0},${g|0},${b|0},${0.5+it*0.3})`;
-    ctx.fillRect(x,y,s*2.4,s*0.6);
-    ctx.fillRect(x+s*0.5,y-s*0.4,s*1.4,s*0.6);
-    ctx.fillRect(x+s*1.4,y-s*0.1,s*1.1,s*0.5);
-    ctx.fillRect(x+s*0.3,y+s*0.45,s*1.9,s*0.4);
+    if(it>0.05){r=lerp(r,120,it);g=lerp(g,130,it);b=lerp(b,150,it)}
+    const nl=Math.min(0.85,0.55+0.5*day);r*=nl;g*=nl;b*=nl;
+    ctx.fillStyle=`rgba(${r|0},${g|0},${b|0},${Math.min(0.62,0.4+it*0.22)})`;
+    ctx.beginPath();
+    ctx.arc(x+s*0.8,y,s*0.62,0,7);
+    ctx.arc(x+s*1.5,y-s*0.28,s*0.5,0,7);
+    ctx.arc(x+s*2.1,y+s*0.05,s*0.44,0,7);
+    ctx.arc(x+s*1.2,y+s*0.3,s*0.55,0,7);
+    ctx.fill();
   }
 }
 function drawHills(){

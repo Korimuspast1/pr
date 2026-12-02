@@ -398,6 +398,7 @@ init();
 /* ---------- debug / test hooks ---------- */
 window.__FS={
   tick(n){for(let i=0;i<(n||1);i++)stepSim(STEP)},
+  _dbg:{get water(){return water},waterTick:()=>waterTick(),stepSim:(dt)=>stepSim(dt),antTick(n){for(let i=0;i<n;i++){for(const a of ants){if(a.dead)continue;envMod(a,STEP);applyGravity(a,STEP);}}},get tiles(){return tiles},get weather(){return weather},get groundY(){return groundY},idx:(x,y)=>y*TW+x},
   render(){flushDirty();render(0.016)},
   counts:()=>({ants:ants.length,items:items.length,spiders:spiders.length,brood:brood.length,
     stock:stock|0,gems,gems2:gems,parts:parts.length,beacons:beacons.length,

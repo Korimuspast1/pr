@@ -48,7 +48,7 @@ const FOODCOL={berry:'#c23b4a',sugar:'#ece5d2',beetle:'#4a3524',leaf:'#5f9a43',s
 /* ---------- world state ---------- */
 let tiles=new Uint8Array(TW*TH);
 let roomG=new Uint8Array(TW*TH);
-let water=new Uint8Array(TW*TH);
+let water=new Float32Array(TW*TH);
 let moist=new Uint8Array(TW*TH);
 let foodP=new Float32Array(TW*TH), foodP2=new Float32Array(TW*TH);
 let alarmP=new Float32Array(TW*TH), alarmP2=new Float32Array(TW*TH);
