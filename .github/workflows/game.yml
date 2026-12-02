@@ -48,9 +48,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
+      - name: Locate SDK manager
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME" 2>/dev/null || true
+          SDKM="$(command -v sdkmanager || find /usr/local/lib/android /opt/android* "$ANDROID_HOME" -maxdepth 5 -name sdkmanager -type f 2>/dev/null | head -1)"
+          echo "SDKM=$SDKM" | tee -a "$GITHUB_ENV"
+          test -n "$SDKM"
       - name: Install SDK packages
-        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" > /dev/null
+        run: |
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-35" "build-tools;35.0.0" "platform-tools" 2>&1 | tail -3
       - name: Scaffold Capacitor project
         run: |
           mkdir -p game-app/www
