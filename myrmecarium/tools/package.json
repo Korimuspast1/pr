@@ -9,7 +9,8 @@
     "smoke": "node smoke.mjs",
     "tools": "node god-tools.mjs",
     "soak": "node soak.mjs",
-    "test": "node check.mjs && node smoke.mjs && node god-tools.mjs && node soak.mjs"
+    "touch": "node touch.mjs",
+    "test": "node check.mjs && node smoke.mjs && node touch.mjs && node god-tools.mjs && node soak.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

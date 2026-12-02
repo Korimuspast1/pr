@@ -39,7 +39,7 @@ debug key so it can be installed directly.
 ```bash
 cd tools
 npm install
-npm test        # self-contained file check, boot + render, every god tool, 36,000-tick soak
+npm test        # self-contained file check, boot + render, touch + toolbar, every god tool, 36,000-tick soak
 ```
 
 ## Credits

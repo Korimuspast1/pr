@@ -44,7 +44,7 @@ jobs:
         working-directory: myrmecarium/tools
         run: npm install --no-audit --no-fund
 
-      - name: Self-contained file, smoke, god tools, 10-minute soak
+      - name: Self-contained file, smoke, touch, god tools, 10-minute soak
         working-directory: myrmecarium/tools
         run: npm test
 
