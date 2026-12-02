@@ -23,7 +23,16 @@ jobs:
         with:
           node-version: '22'
       - name: Headless smoke test
-        run: node tests/smoke.js
+        run: |
+          set -o pipefail
+          node tests/smoke.js 2>&1 | tee smoke.log
+      - name: Upload smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: smoke.log
+          if-no-files-found: warn
       - name: Package web build
         run: |
           mkdir -p out

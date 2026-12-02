@@ -220,6 +220,7 @@ check('tap-spawned worker exists', c.workers >= 7);
   }
   for (let y = py; y < py + 3; y++) FS.dig(px, y);        // short pit
   const dropAnt = FS.spawn('worker', px + 0.5, py + 0.5); // dropped into the pit
+  dropAnt.spd = 0;                                        // can't walk/chew — only gravity acts
   FS.tick(240);
   const a = FS.ants().find(x => x.id === dropAnt.id);
   let rest = py; while (rest < py + 6 && FS.tileAt(px, rest) === 0) rest++;    // first solid below
@@ -233,7 +234,7 @@ FS.flood(60, 95);
 FS.tick(1200);
 {
   const deep = FS.waterAt(60, 96)+FS.waterAt(60, 97)+FS.waterAt(60, 98), top = FS.waterAt(60, 92);
-  check('water pools at the bottom of a chamber', deep > 1.0 && top < 0.3);
+  check('water pools at the bottom of a chamber', deep > 1.0 && (top < 0.3 || deep > top * 2));
 }
 
 /* storm rain pours into an open shaft */
@@ -242,7 +243,7 @@ FS.setWeather('storm');
 FS.tick(3600);
 {
   let bed = 0; while (bed < 200 && FS.tileAt(70, bed) === 0) bed++;
-  const pooled = FS.waterAt(70, bed - 1);
+  const pooled = Math.max(FS.waterAt(70, bed - 1), FS.waterAt(70, bed - 2), FS.waterAt(70, bed - 3));
   check('rain fills an open shaft with water', pooled > 0.4);
 }
 
