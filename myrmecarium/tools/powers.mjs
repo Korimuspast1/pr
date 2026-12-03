@@ -9,7 +9,7 @@ const { ok, done } = checker();
 function hash(g) {
   let h = 2166136261 >>> 0;
   const mix = (v) => { for (let s = 0; s < 24; s += 8) { h ^= (v >>> s) & 0xff; h = Math.imul(h, 16777619) >>> 0; } };
-  for (const arr of [g.tile, g.water, g.lava, g.fire, g.scorch, g.decor]) for (let i = 0; i < arr.length; i++) mix(arr[i]);
+  for (const arr of [g.tile, g.water, g.lava, g.fire, g.scorch, g.decor, g.ice]) for (let i = 0; i < arr.length; i++) mix(arr[i]);
   for (const a of g.ants) if (!a.dead) { mix(Math.round(a.x * 1000)); mix(Math.round(a.y * 1000)); }
   return h >>> 0;
 }
@@ -108,6 +108,88 @@ function script(g, log) {
   g.doSpawn('seed', 182.5, s(182) - 1);
   R.seeds = g.items.filter((it) => !it.dead && !it.stored && it.kind === I_SEED && Math.abs(it.x - 182.5) < 2).length;
 
+  // ---- earthquake: loose ground crumbles -----------------------------------------------------
+  const soilIn = (cx, cy, r) => { let n = 0; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && y >= 0 && x < TW && y < TH && Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r && y >= g.ground[x] && (g.tile[x + y * TW] === 1 || g.tile[x + y * TW] === 2 || g.tile[x + y * TW] === 6)) n++; return n; };
+  const qx = 18.5, qy = s(18), q0 = soilIn(qx, qy, 15);
+  g.doPower('p_quake', qx, qy);
+  R.quakeOn = g.quakeT > 2 && g.shake > 5;
+  g.step(200);
+  R.quakeCrater = q0 - soilIn(qx, qy, 15);
+
+  // ---- freeze: a pool turns to ice that can be walked on; lightning shatters it ------------------
+  const fx = 200;
+  g.doSpawn('water', fx + 0.5, s(fx) - 1);
+  g.step(20);
+  const inDisc = (arr, cx, cy, r) => { let n = 0; for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (x >= 0 && y >= 0 && x < TW && y < TH && Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) n += arr[x + y * TW]; return n; };
+  const pool = inDisc(g.water, fx + 0.5, s(fx) - 1, 4.6);
+  g.doPower('p_freeze', fx + 0.5, s(fx) - 1);
+  R.pool = pool; R.frozen = count(g.ice); R.poolLeft = inDisc(g.water, fx + 0.5, s(fx) - 1, 4.6);
+  let top = TH, iceWalk = false;
+  for (let y = 0; y < TH; y++) if (g.ice[fx + y * TW]) { if (top === TH) top = y; if (g.walk[fx + (y - 1) * TW]) iceWalk = true; }
+  R.iceWalk = iceWalk;
+  g.doPower('p_bolt', fx + 0.5, top - 0.5);
+  R.iceShattered = R.frozen - count(g.ice);
+
+  // ---- wind: loose food rolls along the surface ------------------------------------------------
+  g.doPower('p_wind', 50.5, 0, 1);
+  R.wind = g.wind.dir === 1 && g.wind.t > 4;
+  const wx0 = 50.5, wy0 = s(50) - 0.6;
+  g.spawnItem ? 0 : 0;
+  g.doSpawn('berry', wx0, wy0);
+  const berry = g.items.filter((it) => !it.dead && !it.stored && Math.abs(it.x - wx0) < 1.5).pop();
+  g.step(90);
+  R.rolled = berry ? berry.x - wx0 : -1;
+
+  // ---- tornado: wanders, throws things, then dissolves ---------------------------------------------
+  g.doPower('p_tornado', 140.5, 0);
+  R.tornado = g.tornadoes.length;
+  const tx0 = g.tornadoes[0].x;
+  g.step(180);
+  g.render();      // drawing the funnel
+  R.tornadoMoved = Math.abs(g.tornadoes[0].x - tx0);
+  g.step(420);
+  R.tornadoGone = g.tornadoes.length === 0;
+
+  // ---- volcano: a cone with an open vent that throws lava bombs ----------------------------------------
+  const vcx = 225;
+  g.doPower('p_volcano', vcx + 0.5, 0);
+  let cone = 0;
+  for (let x = vcx - 8; x <= vcx + 8; x++) cone = Math.max(cone, g.ground[x] - g.surf[x]);
+  R.cone = cone; R.ventLava = sum(g.lava, vcx, vcx + 1, 0, TH - 1);
+  let bombMax = 0;
+  for (let k = 0; k < 30; k++) { g.step(10); bombMax = Math.max(bombMax, g.bombs.length); if (g.bombs.length) g.render(); }      // drawing while bombs are in flight
+  R.bombs = bombMax;
+  g.step(400);
+  R.bombsGone = g.bombs.length === 0;
+
+  // ---- feast, clone, giant, day / night -----------------------------------------------------------------
+  const food0 = g.items.filter((it) => !it.dead && !it.stored).length;
+  g.doPower('p_feast', 60.5, 0);
+  R.feast = g.items.filter((it) => !it.dead && !it.stored).length - food0;
+  g.doSpawn('worker', 30.5, s(30) - 1);
+  g.step(2);
+  const n0 = g.ants.filter((a) => !a.dead && a.col === 0).length;
+  g.doPower('p_clone', 30.5, s(30) - 1);
+  R.clones = g.ants.filter((a) => !a.dead && a.col === 0).length - n0;
+  g.doPower('p_giant', 30.5, s(30) - 1);
+  const giant = g.ants.find((a) => !a.dead && a.big);
+  R.giant = giant ? giant.maxHp : 0;
+  const wasDay = g.light > 0.5;
+  g.doPower('p_daynight', 0, 0);
+  g.step(60);
+  R.night = wasDay ? g.light < 0.5 : g.light > 0.5;
+  g.doPower('p_daynight', 0, 0);
+  g.step(60);
+  R.day = wasDay ? g.light > 0.5 : g.light < 0.5;
+
+  // ---- storm: heavy rain, wind and lightning for a while -------------------------------------------------
+  g.doPower('p_storm', 0, 0);
+  let stormPeak = 0, stormDrops = 0, stormBolts = 0;
+  for (let k = 0; k < 360; k++) { g.step(5); stormPeak = Math.max(stormPeak, g.storm); stormDrops = Math.max(stormDrops, g.drops.n); if (g.flash > 0.3) stormBolts++; }
+  R.stormPeak = stormPeak; R.stormDrops = stormDrops; R.stormBolts = stormBolts;
+  g.step(300);
+  R.stormOver = g.storm < 0.05;
+
   g.step(120);
   R.hash = hash(g);
   if (log) log(R);
@@ -131,6 +213,16 @@ ok(R.tree === 1 && R.bush === 1 && R.trunk === 2 && R.flower >= 6, 'tree, bush a
 ok(R.healed, 'healing restores a hurt, hungry ant');
 ok(R.spiders === 1 && R.spidersAfter === 0, 'erase removes a spider');
 ok(R.seeds >= 1, 'seeds can be dropped as food');
+ok(R.quakeOn && R.quakeCrater > 15, `earthquake shakes the ground and crumbles loose soil (${R.quakeCrater} cells)`);
+ok(R.pool > 40 && R.frozen > 10 && R.poolLeft === 0 && R.iceWalk, `freeze turns a pool of ${R.pool} units into walkable ice (${R.frozen} cells, left ${R.poolLeft}, walk ${R.iceWalk})`);
+ok(R.iceShattered > 3, `lightning shatters the ice (${R.iceShattered} cells)`);
+ok(R.wind && R.rolled > 0.5, `wind blows loose food along the surface (${R.rolled.toFixed(1)} tiles)`);
+ok(R.tornado === 1 && R.tornadoMoved > 3 && R.tornadoGone, `tornado wanders (${R.tornadoMoved.toFixed(1)} tiles) and dissolves`);
+ok(R.cone >= 4 && R.ventLava >= 6 && R.bombs >= 3 && R.bombsGone, `volcano raises a cone (${R.cone} tiles), fills the vent with lava and throws bombs (${R.bombs} in flight)`);
+ok(R.feast >= 8, `feast rains food (${R.feast} items)`);
+ok(R.clones >= 1 && R.giant >= 40, `clone makes another ant (${R.clones}) and giant turns one into a giant (hp ${R.giant})`);
+ok(R.night && R.day, 'day / night switches the sky');
+ok(R.stormPeak > 0.95 && R.stormDrops > 60 && R.stormBolts >= 2 && R.stormOver, `storm pours (${R.stormDrops} drops in the air), throws ${R.stormBolts} bolts and passes`);
 ok(errors.length === 0, 'no runtime errors: ' + errors.join(' | '));
 
 const second = await loadGame(undefined, { query: '?test&seed=12345' });

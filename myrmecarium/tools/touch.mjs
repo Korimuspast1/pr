@@ -28,10 +28,12 @@ const subs2 = [...doc.getElementById('sub').querySelectorAll('button')];
 ok(subs2[2].classList.contains('on') && !subs2[1].classList.contains('on'), 'tapping an option selects it');
 bar[5].click();
 const power = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
-ok(['LIGHTNING', 'METEOR', 'FIRE', 'LAVA', 'SHOWER', 'TREE', 'BUSH', 'FLOWER', 'HEAL', 'ERASE'].every((l) => power.includes(l)) && power[0] === 'LIGHTNING' && doc.getElementById('sub').querySelector('button').classList.contains('on'), 'POWER options: lightning, meteor, fire, lava, shower, planting, heal, erase');
+ok(['LIGHTNING', 'METEOR', 'QUAKE', 'TORNADO', 'STORM', 'WIND', 'FIRE', 'LAVA', 'VOLCANO', 'FREEZE', 'SHOWER', 'FEAST', 'TREE', 'BUSH', 'FLOWER', 'CLONE', 'GIANT', 'HEAL', 'ERASE', 'DAY/NIGHT'].every((l) => power.includes(l)) && power.length === 20 && power[0] === 'LIGHTNING' && doc.getElementById('sub').querySelector('button').classList.contains('on'),
+  `POWER options: ${power.length} powers with icons`);
+ok([...doc.getElementById('sub').querySelectorAll('button')].every((b) => b.querySelector('img') && /^data:image\/png;base64,/.test(b.querySelector('img').src)), 'every power button has its own icon');
 bar[6].click();
 const world = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
-ok(world.includes('RAIN') && world.includes('SUNNY') && world.includes('5X') && world.includes('CLEAR') && world.includes('REGEN'), 'WORLD options: weather, speed, clear, regenerate');
+ok(world.includes('RAIN') && world.includes('SUNNY') && world.includes('5X') && world.includes('CLEAR') && world.includes('REGEN') && world.includes('EVENTS'), 'WORLD options: weather, speed, events, clear, regenerate');
 ok(['DAWN', 'NOON', 'DUSK', 'NIGHT'].every((l) => world.includes(l)), 'WORLD options: time of day');
 bar[7].click();
 ok(doc.getElementById('sub').classList.contains('hide'), 'INSPECT has no sub-toolbar');

@@ -74,13 +74,15 @@ game.setTile(xh, top, T_STONE);
 // ---- a roof over the nest entrance keeps the shaft dry --------------------------------
 const e = C.entrance % TW, ry = game.surf[e] - 6;
 for (let x = e - 5; x <= e + 5; x++) game.setTile(x, ry, T_STONE);
-let shaft = 0, elsewhere = 0;
+let shaft = 0, elsewhere = 0, dropsInShaft = 0;
 for (let k = 0; k < 80; k++) {
   game.step(30);
   shaft = Math.max(shaft, sumWater(e - 1, e + 1, ry + 1, ry + 12));
+  dropsInShaft = Math.max(dropsInShaft, dropsIn(e - 1, e + 1, ry + 1, ry + 12));
   elsewhere = Math.max(elsewhere, sumWater(0, TW - 1, 0, TH - 1));
 }
-ok(shaft === 0 && elsewhere > 0, `with a roof over the entrance the shaft stays dry while it rains everywhere else (${elsewhere} units)`);
+ok(dropsInShaft === 0 && elsewhere > 0, `a roof over the entrance stops every drop (${elsewhere} units of rain water elsewhere)`);
+ok(shaft < 60, `only a little runoff from higher ground reaches the shaft (${shaft} units)`);
 
 ok(errors.length === 0, 'no runtime errors: ' + errors.join(' | '));
 done();

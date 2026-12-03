@@ -61,7 +61,7 @@ game.pickTool('beacon');
 for (const [id, k] of [['b0', 0], ['b1', 1], ['b2', 2]]) {
   const n = game.beacons.length;
   game.pickSub(id); game.toolAt(...client(ex + 14.5, ey + 2.5 + k * 3), true);
-  ok(game.beacons.length === n + 1, `beacon ${id} placed (${game.beacons.length})`);
+  ok(game.beacons.length === n + 1, `beacon ${id} placed (${game.beacons.length})` + (game.beacons.length === n + 1 ? '' : ' - ' + doc.getElementById('toast').textContent));
 }
 
 // weather and speed

@@ -114,11 +114,12 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
     <p><b>DIG / FILL</b> - TAP OR DRAG TO TUNNEL THROUGH EARTH OR BUILD IT BACK UP.</p>
     <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS.</p>
     <p><b>ORDER</b> - DROP A <b>DIG HERE</b>, <b>GATHER HERE</b> OR <b>ATTACK HERE</b> BEACON AND WATCH THE COLONY ANSWER.</p>
-    <p><b>POWER</b> - LIGHTNING, METEOR, FIRE, LAVA, A RAIN CLOUD, PLANTING, HEALING AND ERASING.</p>
+    <p><b>POWER</b> - LIGHTNING, METEOR, EARTHQUAKE, TORNADO, STORM, WIND, FIRE, LAVA, VOLCANO, FREEZE, A RAIN CLOUD, A FOOD RAIN, PLANTING, CLONING, A GIANT ANT, HEALING, ERASING AND DAY / NIGHT.</p>
     <p><b>WORLD</b> - WEATHER, TIME OF DAY, TIME SPEED, CLEAR OR REGENERATE THE WORLD.</p>
     <p><b>INSP</b> - TAP ANY ANT TO TRACK ITS TASK, CARGO AND HEALTH.</p>
     <p>ANTS NAVIGATE BY PHEROMONE TRAILS. TAP THE EYE BUTTON TO SEE THEM.</p>
     <p>RAIN FALLS FROM THE SKY AND STOPS AT THE FIRST ROOF, SO ANYTHING YOU BUILD KEEPS THE INSIDE DRY.</p>
+    <p>THE WORLD ALSO BRINGS ITS OWN SURPRISES: STORMS, HEAT WAVES, FLOODS, FROST, METEORS AND MORE. SWITCH THEM OFF UNDER <b>WORLD - EVENTS</b>.</p>
     <button class="btn" id="b-ok">START</button>
   </div>
 </div>
@@ -150,7 +151,7 @@ const TW = 240, TH = 400, TP = 4, N = TW * TH, SKY = 100, PW = TW * TP, PH = TH 
 /* ---------- tile / decor / item / task constants ---------- */
 const T_AIR = 0, T_SOIL = 1, T_DIRT = 2, T_CLAY = 3, T_STONE = 4, T_BEDROCK = 5, T_SAND = 6, T_ROOT = 7;
 const DIGGABLE = new Uint8Array(8); [T_SOIL, T_DIRT, T_CLAY, T_SAND, T_ROOT].forEach((t) => { DIGGABLE[t] = 1; });
-const DIG_TIME = [0.5, 0.45, 0.8, 1.2, 0, 0, 0.3, 1.0];
+const DIG_TIME = [0.32, 0.3, 0.52, 0.8, 0, 0, 0.2, 0.65];
 const TILE_NAME = ['AIR', 'SOFT SOIL', 'HARD DIRT', 'CLAY', 'STONE', 'BEDROCK', 'SAND', 'ROOT'];
 const D_LEAF = 1, D_TRUNK = 2, D_BERRY = 3, D_BUSH = 4, D_BBERRY = 5, D_STEM = 6, D_BUD = 7;
 const E_SEED = 1, E_ORE = 2, E_GEM = 3, E_CHEST = 4;
@@ -162,9 +163,9 @@ const C_QUEEN = 0, C_STORAGE = 1, C_NURSERY = 2, C_TRASH = 3;
 const CH_NAME = ['QUEEN CHAMBER', 'STORAGE', 'NURSERY', 'TRASH DUMP'];
 const R_WORKER = 0, R_SOLDIER = 1, R_QUEEN = 2;
 const ROLE_NAME = ['WORKER', 'SOLDIER', 'QUEEN'];
-const HP = [10, 30, 160], SPEED = [5.2, 4.6, 0.8];
+const HP = [10, 30, 160], SPEED = [6.0, 5.2, 0.8];
 const B_EGG = 0, B_LARVA = 1, B_PUPA = 2;
-const MAX_ANTS = 380, MAX_ITEMS = 420;
+const MAX_ANTS = 520, MAX_ITEMS = 600;
 const TK_IDLE = 0, TK_FORAGE = 1, TK_TOITEM = 2, TK_TOFOOD = 3, TK_DIG = 4, TK_DIRT = 5, TK_FETCH = 6, TK_FEED = 7, TK_EGG = 8,
   TK_TRASH = 9, TK_FLEE = 10, TK_GUARD = 11, TK_ALARM = 12, TK_FIGHT = 13, TK_QUEEN = 14, TK_RAID = 15;
 const TASK_NAME = ['IDLE', 'FORAGING', 'GOING TO FOOD', 'STORING FOOD', 'DIGGING', 'HAULING DIRT', 'FETCHING FOOD', 'FEEDING',
@@ -200,7 +201,7 @@ function fbm(x, y, s, oct) {
 
 /* ---------- world grids ---------- */
 const tile = new Uint8Array(N), water = new Uint8Array(N), moist = new Uint8Array(N), toxic = new Uint8Array(N);
-const lava = new Uint8Array(N), fire = new Uint8Array(N), scorch = new Uint8Array(N);
+const lava = new Uint8Array(N), fire = new Uint8Array(N), scorch = new Uint8Array(N), ice = new Uint8Array(N);
 const item = new Uint8Array(N), aux = new Uint8Array(N), decor = new Uint8Array(N), tex = new Uint8Array(N);
 const solid = new Uint8Array(N), walk = new Uint8Array(N), origTile = new Uint8Array(N), origDecor = new Uint8Array(N);
 const surf = new Int16Array(TW), ground = new Int16Array(TW), mound = new Float32Array(TW);   // surf: first solid tile, ground: nominal ground line
@@ -348,7 +349,26 @@ function drawDecor(d, i, x, y, px0, py0) {
     td[p] = 0xff4a34d8; td[p + 1] = 0xff7a6af0; td[p + PW] = 0xff3a20a8; td[p + PW + 1] = 0xff4a34d8;
   }
 }
+function shadeIce(i, x, y, px0, py0) {
+  const top = y > 0 && !ice[i - TW];
+  for (let py = 0; py < TP; py++) {
+    let pi = px0 + (py0 + py) * PW;
+    for (let px = 0; px < TP; px++, pi++) {
+      const n = nz[pi];
+      td[pi] = py === 0 && top ? 0xffffffff : ((px + py) & 3) === 0 ? 0xfff6f8ff : (n & 1) ? 0xfff6e4bf : 0xffeed6a9;
+    }
+  }
+}
 function shadeSky(i, x, y, px0, py0) {
+  const w = water[i];
+  if (w) {      // open water above the ground line: puddles, streams, pools on roofs and mounds
+    const full = (w + 1) >> 1, upW = y > 0 && water[i - TW];
+    for (let py = TP - full; py < TP; py++) {
+      let pi = px0 + (py0 + py) * PW;
+      for (let px = 0; px < TP; px++, pi++) td[pi] = (py === TP - full && !upW) ? WCOL[3] : WCOL[1 + (nz[pi] & 1)];
+    }
+    return;
+  }
   for (let py = 0; py < TP; py++) { let pi = px0 + (py0 + py) * PW; for (let px = 0; px < TP; px++, pi++) td[pi] = 0; }
   const d = decor[i];
   if (d) { drawDecor(d, i, x, y, px0, py0); return; }
@@ -372,7 +392,7 @@ function shadeSky(i, x, y, px0, py0) {
 function shadeTile(x, y) {
   if (x < 0 || y < 0 || x >= TW || y >= TH) return;
   const i = x + y * TW, px0 = x * TP, py0 = y * TP, t = tile[i];
-  if (t === T_AIR) { if (y >= ground[x]) shadeTunnel(i, x, y, px0, py0); else shadeSky(i, x, y, px0, py0); return; }
+  if (t === T_AIR) { if (ice[i]) shadeIce(i, x, y, px0, py0); else if (y >= ground[x]) shadeTunnel(i, x, y, px0, py0); else shadeSky(i, x, y, px0, py0); return; }
   const pal = PAL[t];
   const eU = y > 0 && tile[i - TW] === 0, eD = y < TH - 1 && tile[i + TW] === 0;
   const eL = x > 0 && tile[i - 1] === 0, eR = x < TW - 1 && tile[i + 1] === 0;
@@ -542,10 +562,10 @@ function surfY(x) {
   return y > 0 ? y : ground[x];      // an open column (shaft / trench) keeps the nominal ground line
 }
 function rebuildAll() {
-  for (let i = 0; i < N; i++) solid[i] = tile[i] ? 1 : 0;
+  for (let i = 0; i < N; i++) solid[i] = tile[i] || ice[i] ? 1 : 0;
   for (let x = 0; x < TW; x++) { surf[x] = surfY(x); updateRainY(x); }
   for (let y = 0; y < TH; y++) for (let x = 0; x < TW; x++) {
-    const i = x + y * TW; solid[i] = tile[i] ? 1 : 0; walk[i] = !solid[i] && (y >= ground[x] || y >= surf[x] - SURF_BAND) ? 1 : 0;
+    const i = x + y * TW; solid[i] = tile[i] || ice[i] ? 1 : 0; walk[i] = !solid[i] && (y >= ground[x] || y >= surf[x] - SURF_BAND) ? 1 : 0;
   }
   navVersion++;
   for (let i = 0; i < N; i++) shadeTile(i % TW, (i / TW) | 0);
@@ -579,10 +599,27 @@ function updateSurf(x) {
     if (x > 0) markDirty(x - 1, yy); if (x < TW - 1) markDirty(x + 1, yy);
   }
 }
+function setIce(i, on) {      // frozen water: solid for walking and for the water around it
+  if (i < 0 || i >= N || ice[i] === (on ? 1 : 0)) return;
+  if (on && (tile[i] || solid[i])) return;
+  const x = i % TW, y = (i / TW) | 0;
+  ice[i] = on ? 1 : 0; solid[i] = on ? 1 : 0;
+  if (on) { fire[i] = 0; if (lava[i]) setLava(i, 0); }
+  navVersion++; fieldsDirty = true;
+  updateSurf(x);
+  const s = surf[x], g = ground[x];
+  for (let yy = Math.max(0, y - SURF_BAND - 1); yy <= Math.min(TH - 1, y + SURF_BAND + 1); yy++) {
+    const j = x + yy * TW; walk[j] = !solid[j] && (yy >= g || yy >= s - SURF_BAND) ? 1 : 0;
+  }
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) markDirty(x + dx, y + dy);
+  wakeWater(i); wakeWater(i - TW); wakeWater(i + TW); wakeWater(i - 1); wakeWater(i + 1);
+}
+function meltIce(i) { if (ice[i]) { setIce(i, 0); setWater(i, 4); } }
 function setTile(x, y, t) {
   if (x < 0 || y < 0 || x >= TW || y >= TH) return;
   const i = x + y * TW;
   if (tile[i] === t) return;
+  if (t && ice[i]) ice[i] = 0;
   tile[i] = t; solid[i] = t ? 1 : 0; navVersion++; fieldsDirty = true;
   if (t && water[i]) water[i] = 0;
   updateSurf(x);
@@ -614,6 +651,7 @@ function gainTreasure(e, x, y) {
 }
 function digCell(x, y, force) {
   const i = x + y * TW;
+  if (ice[i]) { setIce(i, 0); return 1; }
   if (tile[i] === T_BEDROCK || (!force && !DIGGABLE[tile[i]])) return 0;
   const e = item[i];
   if (e) {
@@ -702,13 +740,19 @@ function stepWater() {
 }
 let sweepPos = 0;
 function sweep() {
-  const wet = rain > 0.3, evap = wet ? 0.1 : 0.45, soak = wet ? 0.07 : 0.22;
+  const wet = rain > 0.3, evap = (wet ? 0.1 : 0.45) * (1 + heat * 2.5), soak = (wet ? 0.07 : 0.22) * (1 + heat * 2);
   for (let k = 0; k < 3000; k++) {
     sweepPos = (sweepPos + 7919) % N;
     const i = sweepPos, w = water[i], x = i % TW, y = (i / TW) | 0;
+    if (ice[i]) {      // ice thaws, faster in sunlight and in a heat wave
+      if (rand() < 0.0007 + 0.0012 * light + heat * 0.006) meltIce(i);
+      continue;
+    }
     if (w) {
-      if (i >= TW && !water[i - TW] && rand() < evap) setWater(i, w - 1);
-      else if (i + TW < N && solid[i + TW] && rand() < soak * (w <= 3 ? 1 : 0.6)) {      // the soil drinks water that stands on it
+      const open = y < ground[x];      // water standing in the open air forms puddles: it drains and evaporates slowly
+      const ev = open ? (wet ? 0.02 : 0.1) * (1 + heat * 4) : evap, so = open ? (wet ? 0.02 : 0.07) * (1 + heat * 4) : soak;
+      if (i >= TW && !water[i - TW] && rand() < ev) setWater(i, w - 1);
+      else if (i + TW < N && solid[i + TW] && rand() < so * (w <= 3 ? 1 : 0.6)) {      // the soil drinks water that stands on it
         setWater(i, w - 1);
         const m = moist[i + TW], nm = m + 14 > 255 ? 255 : m + 14;
         moist[i + TW] = nm; if ((nm >> 5) !== (m >> 5)) markDirty(x, y + 1);
@@ -734,6 +778,11 @@ function sweep() {
   }
 }
 
+/* ---------- weather forces shared by rain, fire, ants, items and particles ---------- */
+let windDir = 0, windT = 0;                 // gust: direction (-1 / 1) and seconds left
+let storm = 0, stormT = 0, stormBolt = 0;    // thunderstorm: intensity 0..1 and seconds left
+let heat = 0;                                // heat wave 0..1: water dries up fast
+
 /* ---------- rain: drops fall from the sky and stop at the first solid tile (roof, overhang, mound, water surface) ---------- */
 const DMAX = 700;
 const dX = new Float32Array(DMAX), dY = new Float32Array(DMAX), dV = new Float32Array(DMAX);
@@ -750,16 +799,22 @@ function landDrop(cx, cy) {      // the free cell the drop ended in (just above 
   if (rand() < 0.55) for (let k = 0; k < 2; k++) particle(cx * TP + rand() * TP, cy * TP + 3, (rand() - 0.5) * 26, -10 - rand() * 16, 0.16 + rand() * 0.2, 0xcfe8fa, 170);
 }
 function tickDrops() {
+  const drift = windT > 0 ? windDir * 0.2 : 0;
   for (let k = dN - 1; k >= 0; k--) {
-    const cx = dX[k] | 0, y1 = dY[k] + dV[k], r1 = Math.floor(y1);
-    let r = Math.floor(dY[k]) + 1, hit = -1, wet = false;
+    const cx = dX[k] | 0, row = Math.floor(dY[k]), y1 = dY[k] + dV[k], r1 = Math.floor(y1);
+    let r = row + 1, hit = -1, wet = false;
     for (; r <= r1; r++) {
       if (r >= TH) { hit = -2; break; }
       const j = cx + r * TW;
       if (solid[j]) { hit = r; break; }
       if (water[j]) { hit = r; wet = true; break; }
     }
-    if (hit === -1) { dY[k] = y1; if (dV[k] < 2.2) dV[k] += 0.05; continue; }
+    if (hit === -1) {
+      let nx = dX[k] + drift;
+      if (nx < 1) nx = 1; else if (nx > TW - 2) nx = TW - 2;
+      if (drift && row >= 0 && row < TH && solid[(nx | 0) + row * TW]) { landDrop(cx, row); hit = -2; }      // blown against a wall or a roof edge
+      else { dX[k] = nx; dY[k] = y1; if (dV[k] < 2.2) dV[k] += 0.05; continue; }
+    }
     if (hit >= 0) landDrop(cx, wet ? hit : hit - 1);
     dX[k] = dX[dN - 1]; dY[k] = dY[dN - 1]; dV[k] = dV[dN - 1]; dN--;
   }
@@ -819,6 +874,7 @@ function stepFire() {
     if (!life) continue;
     if (water[i] || lava[i]) { fire[i] = 0; continue; }
     const x = i % TW, y = (i / TW) | 0;
+    if (ice[i - 1] || ice[i + 1] || (i >= TW && ice[i - TW])) { meltIce(ice[i - 1] ? i - 1 : ice[i + 1] ? i + 1 : i - TW); fire[i] = 0; continue; }      // fire is quenched by the ice it melts
     life -= 4;
     if (life <= 0) {
       fire[i] = 0;
@@ -827,7 +883,7 @@ function stepFire() {
     }
     fire[i] = life;
     if (rand() < 0.16) {      // flames lick sideways and upwards
-      const nx = x + ((rand() * 3) | 0) - 1, ny = y + ((rand() * 3) | 0) - 1 - (rand() < 0.3 ? 1 : 0);
+      const nx = x + ((rand() * 3) | 0) - 1 + (windT > 0 && rand() < 0.5 ? windDir : 0), ny = y + ((rand() * 3) | 0) - 1 - (rand() < 0.3 ? 1 : 0);
       if (nx >= 0 && nx < TW && ny >= 0 && ny < TH) { const j = nx + ny * TW; if (!fire[j] && fuelAt(j)) ignite(j, 36 + ((rand() * 60) | 0)); }
     }
     if (rand() < 0.12) particle(x * TP + rand() * TP, y * TP, (rand() - 0.5) * 10, -18 - rand() * 16, 0.4 + rand() * 0.5, rand() < 0.5 ? 0xffb030 : 0xff5a1a, -10);
@@ -867,6 +923,7 @@ function stepLava() {
     let cur = lava[i];
     if (!cur) continue;
     const x = i % TW, b = i + TW, y = (i / TW) | 0;
+    if (ice[i - 1] || ice[i + 1] || (b < N && ice[b])) meltIce(ice[i - 1] ? i - 1 : ice[i + 1] ? i + 1 : b);
     if (b < N && !solid[b]) {
       if (water[b]) { quench(i, b); continue; }
       const sp = 8 - lava[b];
@@ -900,6 +957,7 @@ function explode(wx, wy, r, burn) {
     if (t === T_BEDROCK) continue;
     if (t) { digCell(x, y, true); if (rand() < 0.5) burst(x * TP + 2, y * TP + 2, 1, TILE_COL[t], 90); }
     if (water[i]) { setWater(i, 0); particle(x * TP + 2, y * TP + 2, (rand() - 0.5) * 10, -18, 0.5, 0xe8eef4, -8); }
+    if (ice[i]) setIce(i, 0);
     if (lava[i]) setLava(i, 0);
     if (decor[i]) { if (decor[i] === D_TRUNK) fellTree(x); else { decor[i] = 0; markDirty(x, y); } }
     if (burn && rand() < 0.45) ignite(i, 24 + ((rand() * 40) | 0));
@@ -914,16 +972,16 @@ function explode(wx, wy, r, burn) {
   shake = Math.max(shake, r * 1.5);
   flash = Math.max(flash, Math.min(0.85, 0.3 + r * 0.07));
 }
-function launchMeteor(wx, wy) {
+function launchMeteor(wx, wy, r) {
   const sx = clamp(wx - 55 - rand() * 30, -30, TW + 30), sy = -24, d = Math.hypot(wx - sx, wy - sy) || 1, sp = 2.7;
-  meteors.push({ x: sx, y: sy, tx: wx, ty: wy, vx: ((wx - sx) / d) * sp, vy: ((wy - sy) / d) * sp });
+  meteors.push({ x: sx, y: sy, tx: wx, ty: wy, vx: ((wx - sx) / d) * sp, vy: ((wy - sy) / d) * sp, r: r || 6.5 });
 }
 function tickMeteors() {
   for (let k = meteors.length - 1; k >= 0; k--) {
     const m = meteors[k];
     m.x += m.vx; m.y += m.vy;
     for (let q = 0; q < 3; q++) particle(m.x * TP + rand() * 5 - 2, m.y * TP + rand() * 5 - 2, (rand() - 0.5) * 12, (rand() - 0.5) * 12, 0.22 + rand() * 0.3, q ? 0xffb030 : 0xff5a1a, -10);
-    if (Math.hypot(m.tx - m.x, m.ty - m.y) < 3.2 || m.y > TH) { explode(m.tx, m.ty, 6.5, true); meteors.splice(k, 1); }
+    if (Math.hypot(m.tx - m.x, m.ty - m.y) < 3.2 || m.y > TH) { explode(m.tx, m.ty, m.r, true); meteors.splice(k, 1); }
   }
   for (let k = bolts.length - 1; k >= 0; k--) if (--bolts[k].t <= 0) bolts.splice(k, 1);
 }
@@ -1266,7 +1324,7 @@ function tickParticles(dt) {
       pX[k] = pX[l]; pY[k] = pY[l]; pVX[k] = pVX[l]; pVY[k] = pVY[l]; pL[k] = pL[l]; pC[k] = pC[l]; pG[k] = pG[l];
       k--; continue;
     }
-    pVY[k] += pG[k] * dt; pX[k] += pVX[k] * dt; pY[k] += pVY[k] * dt;
+    pVY[k] += pG[k] * dt; pX[k] += (pVX[k] + (windT > 0 ? windDir * 26 : 0)) * dt; pY[k] += pVY[k] * dt;
   }
 }
 const TILE_COL = [0x2c1d15, 0x6e4a2c, 0x573a24, 0x9a5b3a, 0x7b756f, 0x3a3538, 0xd9b77a, 0x4a2f1c];
@@ -1319,7 +1377,7 @@ function raiseAlarm(x, y, col) {
 function attack(a, e) {
   if (a.cd > 0) return;
   a.cd = a.role === R_SOLDIER ? 0.45 : 0.7;
-  e.hp -= a.role === R_SOLDIER ? 6 : a.role === R_QUEEN ? 3 : 2;
+  e.hp -= (a.role === R_SOLDIER ? 6 : a.role === R_QUEEN ? 3 : 2) * (a.big ? 3 : 1);
   e.hurt = 0.18;
   burst(e.x * TP + 2, e.y * TP + 2, 3, 0xe0503c, 60);
   if (a.col === 0) { raiseAlarm(e.x, e.y, 0); phAdd(phAlarm, a.cell, 0.6); }
@@ -1352,7 +1410,7 @@ function layEgg(q) {
   if (c < 0) c = nearestWalkable(q.x | 0, q.y | 0, 3, false);
   if (c < 0) return;
   const b = { id: nextId++, kind: B_EGG, col: q.col, x: (c % TW) + 0.3 + rand() * 0.4, y: ((c / TW) | 0) + 0.45 + rand() * 0.3, cell: c,
-    t: 8, age: 0, fed: false, feeder: 0, carrier: 0, ch: null, dead: false };
+    t: 6, age: 0, fed: false, feeder: 0, carrier: 0, ch: null, dead: false };
   if (use) { const k = chIndex(use, c); use.occ[k] = 1; use.n++; b.ch = use; }
   brood.push(b);
   burst(q.x * TP, q.y * TP, 2, 0xffffff, 5);
@@ -1368,8 +1426,8 @@ function tickBrood(dt) {
   for (const b of brood) {
     if (b.dead) continue;
     b.age += dt;
-    if (b.kind === B_EGG) { if ((b.t -= dt) <= 0) { b.kind = B_LARVA; b.t = 12; b.fed = false; b.carrier = 0; } }
-    else if (b.kind === B_LARVA) { if (b.fed && (b.t -= dt) <= 0) { b.kind = B_PUPA; b.t = 9; } }
+    if (b.kind === B_EGG) { if ((b.t -= dt) <= 0) { b.kind = B_LARVA; b.t = 8; b.fed = false; b.carrier = 0; } }
+    else if (b.kind === B_LARVA) { if (b.fed && (b.t -= dt) <= 0) { b.kind = B_PUPA; b.t = 6; } }
     else if ((b.t -= dt) <= 0) { b.dead = true; hatch(b); }
   }
 }
@@ -1418,7 +1476,7 @@ function workerDecide(a) {
   if (nearestEnemy(a, 7)) { raiseAlarm(a.x, a.y, 0); phAdd(phAlarm, a.cell, 1); setTask(a, TK_FLEE); return; }
   const q = C.queen;
   if (q && !q.dead && q.hunger > 0.7 && !q.feeder && C.foodN > 0) { q.feeder = a.id; a.ref = q; setTask(a, TK_FETCH); return; }
-  if (C.nurses < C.nW * 0.3 && C.foodN > 0) {
+  if (C.nurses < C.nW * 0.35 && C.foodN > 0) {
     for (const b of brood) if (b.kind === B_LARVA && !b.fed && !b.feeder && !b.dead && b.col === 0) { b.feeder = a.id; a.ref = b; C.nurses++; setTask(a, TK_FETCH); return; }
   }
   if (hasNursery()) {
@@ -1427,12 +1485,12 @@ function workerDecide(a) {
   if (C.cleaners < C.nW * 0.2) {
     for (const it of items) if (it.kind === I_CORPSE && !it.taken && !it.stored && !it.dead) { it.taken = a.id; a.ref = it; C.cleaners++; setTask(a, TK_TRASH); return; }
   }
-  if (C.diggers < Math.min(8, C.nW * 0.45)) {
+  if (C.diggers < Math.min(18, C.nW * 0.5)) {
     let best = null;
-    for (const p of plans) { if (p.done || p.workers >= 5) continue; if (!best || p.prio > best.prio) best = p; }
+    for (const p of plans) { if (p.done || p.workers >= 6) continue; if (!best || p.prio > best.prio) best = p; }
     if (best) { best.workers++; a.plan = best; setTask(a, TK_DIG); return; }
   }
-  if (C.foragers < C.nW * 0.5) { C.foragers++; setTask(a, TK_FORAGE); return; }
+  if (C.foragers < C.nW * 0.55) { C.foragers++; setTask(a, TK_FORAGE); return; }
   setTask(a, TK_IDLE);
 }
 function decide(a) { if (a.role === R_WORKER) workerDecide(a); else soldierDecide(a); }
@@ -1453,7 +1511,7 @@ function tickAnt(a, dt) {
   const cx = a.x | 0, cy = a.y | 0, ci = cx + cy * TW;
   a.cell = ci;
   if (!walk[ci] && !escapeSolid(a)) { killAnt(a); return; }
-  let sp = SPEED[a.role];
+  let sp = SPEED[a.role] * (a.big ? 0.8 : 1);
   if (water[ci] > 4) { a.hp -= 3 * dt; sp *= 0.5; }
   if (toxic[ci] > 40) a.hp -= 7 * dt;
   if (fire[ci] || lava[ci]) {      // burning: run for the nest
@@ -1469,7 +1527,7 @@ function tickAnt(a, dt) {
       if (!a.arrived) break;
       if (a.wait > 0) { a.wait -= dt; break; }
       decide(a);
-      if (a.task === TK_IDLE) { wanderNear(a, 3); a.wait = 0.6 + rand() * 1.6; }
+      if (a.task === TK_IDLE) { wanderNear(a, 3); a.wait = 0.25 + rand() * 0.7; }
       break;
     }
     case TK_FORAGE: {
@@ -1708,7 +1766,7 @@ function tickAnt(a, dt) {
     case TK_QUEEN: {
       a.hunger += dt / 22;
       a.lay -= dt;
-      if (a.lay <= 0) { a.lay = 9 + rand() * 5; if (a.hunger < 1.15 && C.pop + C.broodN < (a.col === 0 ? 150 : 34)) layEgg(a); }
+      if (a.lay <= 0) { a.lay = 4.5 + rand() * 3; if (a.hunger < 1.15 && C.pop + C.broodN < (a.col === 0 ? 230 : 34)) layEgg(a); }
       if (a.arrived && (a.wait -= dt) <= 0) { a.wait = 3 + rand() * 5; wanderNear(a, 2); }
       break;
     }
@@ -1723,6 +1781,7 @@ function tickAnt(a, dt) {
     }
   }
   stepToward(a, sp * dt);
+  if (windT > 0 && cy < ground[cx] && a.role !== R_QUEEN) { const nx = a.x + windDir * 0.03; if (walk[(nx | 0) + cy * TW]) a.x = nx; }      // a gust shoves surface walkers
   if (!a.arrived) a.anim += dt * 10;
   if (a.blocked) {      // no way towards the current target: shuffle sideways, then give the job up
     a.blocked = false;
@@ -1801,6 +1860,7 @@ function tickSpider(s, dt) {
   }
   const sp = (s.y | 0) < ground[s.x | 0] ? 3.6 : 2.2;
   stepToward(s, sp * dt);
+  if (windT > 0 && (s.y | 0) < ground[s.x | 0]) { const nx = s.x + windDir * 0.02; if (walk[(nx | 0) + (s.y | 0) * TW]) s.x = nx; }
   if (!s.arrived) s.anim += dt * 9;
 }
 
@@ -1812,6 +1872,7 @@ function tickItem(it, dt) {
     return;
   }
   const cx = it.x | 0, cy = it.y | 0;
+  if (windT > 0 && cy < surf[cx] + 1) { const nx = it.x + windDir * 1.4 * dt; if (nx > 1 && nx < TW - 2 && !solid[(nx | 0) + cy * TW]) it.x = nx; }      // loose food rolls in the wind
   if (cy < surf[cx] && cy >= surf[cx] - SURF_BAND) { it.y = surf[cx] - 0.3; return; }
   const rest = cy + 0.85;
   if (it.y < rest && (cy + 1 >= TH || !solid[cx + (cy + 1) * TW])) it.y = Math.min(rest, it.y + 7 * dt);
@@ -1922,7 +1983,7 @@ function planner(C) {
     if (!p.done && p.fails > 10) { p.done = true; if (p.beacon) p.beacon.dead = true; toast('DIG ORDER ABANDONED'); }
     if (p.done) plans.splice(k, 1);
   }
-  if (C.nW < 6 || plans.length >= 2) return;
+  if (C.nW < 6 || plans.length >= 4) return;
   const has = (type) => { for (const c of chambers) if (c.type === type && c.col === 0) return true; return false; };
   const pend = (type) => { for (const p of plans) if (p.ctype === type) return true; return false; };
   const full = (type, f) => { let n = 0, cap = 0; for (const c of chambers) if (c.type === type && c.col === 0) { n += c.n; cap += c.cap; } return cap > 0 && n >= cap * f; };
@@ -1933,7 +1994,7 @@ function planner(C) {
   else if (full(C_STORAGE, 0.85) && !pend(C_STORAGE)) want = C_STORAGE;
   else if (full(C_NURSERY, 0.8) && !pend(C_NURSERY)) want = C_NURSERY;
   else if (full(C_TRASH, 0.8) && !pend(C_TRASH)) want = C_TRASH;
-  else if (plans.length === 0 && rand() < 0.45) want = -1;
+  else if (rand() < 0.75) want = -1;
   if (want === -2) return;
   if (want < 0) makeTunnelPlan(); else makeChamberPlan(want);
 }
@@ -1995,16 +2056,16 @@ function tickFlora(dt) {
   for (const t of trees) {
     if (t.dead) continue;
     if ((t.t -= dt) > 0) continue;
-    t.t = 9 + rand() * 12;
+    t.t = 6 + rand() * 8;
     const x = clamp(Math.round(t.x + (rand() * 2 - 1) * t.rx), 1, TW - 2);
-    if (itemsNear(x, 6) < 5) spawnItem(rand() < 0.6 ? I_BERRY : I_SEED, x + 0.5, surf[x] - 0.6);
+    if (itemsNear(x, 6) < 7) spawnItem(rand() < 0.6 ? I_BERRY : I_SEED, x + 0.5, surf[x] - 0.6);
   }
   for (const b of bushes) {
     if (b.dead) continue;
     if ((b.t -= dt) > 0) continue;
-    b.t = 12 + rand() * 16;
+    b.t = 8 + rand() * 10;
     const x = clamp(b.x + Math.round((rand() * 2 - 1) * 2), 1, TW - 2);
-    if (itemsNear(x, 5) < 4) spawnItem(I_BERRY, x + 0.5, surf[x] - 0.6);
+    if (itemsNear(x, 5) < 6) spawnItem(I_BERRY, x + 0.5, surf[x] - 0.6);
   }
 }
 const DAY_LEN = 240;
@@ -2025,8 +2086,12 @@ function tickEnv(dt) {
   }
   const target = weather === 'rain' ? 1 : 0;
   rain += clamp(target - rain, -dt / 5, dt / 5);
+  if (windT > 0) windT -= dt;
+  if (stormT > 0) stormT -= dt;
+  storm += clamp((stormT > 0 ? 1 : 0) - storm, -dt / 4, dt / 4);
+  if (storm > 0.5 && (stormBolt -= dt) <= 0) { stormBolt = 1.5 + rand() * 3.5; const x = farX(colonies[0], 10, 200); lightning(x, surf[x] - 0.5); }
   if (rain > 0.05) {      // every drop falls from the sky and lands on whatever is first in its column
-    rainAcc += rain * 0.5;
+    rainAcc += rain * (0.5 + 1.9 * storm);
     while (rainAcc >= 1) { rainAcc--; spawnDrop(1 + rand() * (TW - 2), -0.5, 0.7 + rand() * 0.5); }
   }
   for (let k = showers.length - 1; k >= 0; k--) {
@@ -2052,6 +2117,7 @@ function simTick() {
   if (tick % 4 === 0) stepFire();
   sweep();
   tickMeteors();
+  tickQuake(dt); tickTornadoes(dt); tickBombs(dt); tickEvents(dt);
   flash = flash > 0.01 ? flash * 0.86 : 0;
   shake = shake > 0.05 ? shake * 0.88 : 0;
   if (tick % 6 === 0) { phStep(phFood, 0.9935, 0.06); phStep(phAlarm, 0.975, 0.1); phStep(phDig, 0.99, 0.05); }
@@ -2163,7 +2229,7 @@ function buildSprites() {
 }
 /* ---------- UI icons ---------- */
 const IPAL = { k: '#1b120c', w: '#fff8e8', g: '#c8c0b0', s: '#d9b77a', b: '#8a5a3a', B: '#5a3a22', r: '#e0503c', R: '#a8301f', y: '#f2c94c', o: '#f29a2e',
-  l: '#6db33f', L: '#3f8f3a', c: '#5fd0e0', C: '#2a8fa8', p: '#b77be0', u: '#4a9fe0', t: '#9be04a', d: '#6b4a2e', S: '#ecd49a' };
+  l: '#6db33f', L: '#3f8f3a', c: '#5fd0e0', C: '#2a8fa8', p: '#b77be0', u: '#4a9fe0', t: '#9be04a', d: '#6b4a2e', S: '#ecd49a', G: '#8c8880' };
 const ICONS = {};
 function buildIcons() {
   const add = (name, rows, pal, scale) => {
@@ -2214,6 +2280,16 @@ function buildIcons() {
   add('dawn', ['............', '............', '.....yy.....', '....yyyy....', '...yyyyyy...', '..yyyyyyyy..', '.yyyyyyyyyy.', '............', '.u..u..u..u.', '..u..u..u...', '............', '............']);
   add('dusk', ['............', '............', '.....oo.....', '....oooo....', '...oooooo...', '..oooooooo..', '.oooooooooo.', '............', '.dddddddddd.', '............', '............', '............']);
   add('moon', ['............', '....www.....', '...wwww.....', '..wwww......', '..wwww......', '..wwww......', '...wwww.....', '....www.....', '........y...', '............', '..y.........', '............']);
+  add('quake', ['............', '............', '..b..b..b...', '..b..b..b...', '...b..b..b..', '...b..b..b..', '....b..b..b.', '....b..b..b.', '...b..b..b..', '..b..b..b...', '............', '............']);
+  add('tornado', ['..GGGGGGGG..', '...gggggg...', '....GGGG....', '.....gg.....', '....GG......', '.....g......', '....G.......', '.....g......', '....G.......', '.....g......', '....G.......', '............']);
+  add('storm', ['....wwww....', '..wwwwwwww..', '.wwwwwwwwww.', '.wwwwwwwwww.', '..wwwyywww..', '....yy......', '...yy.......', '..yyyyyy....', '.....yy.....', '....yy......', '..c..c..c...', '............']);
+  add('wind', ['............', '....wwww....', '..ww....ww..', '.w..........', '..wwwwwwww..', '............', '..wwwwww....', '.w......ww..', '..........w.', '...wwwwww...', '............', '............']);
+  add('volcano', ['............', '.....oo.....', '....oyo.....', '...oyyo.....', '...oyyo.....', '..boyyob....', '.bbboobbb...', 'bbboooobbbb.', 'bbbbbbbbbbbb', 'bbbbbbbbbbbb', '............', '............']);
+  add('freeze', ['.....ww.....', '..w..ww..w..', '...w.ww.w...', '....wwww....', '.wwwwwwwwww.', '....wwww....', '...w.ww.w...', '..w..ww..w..', '.....ww.....', '............', '............', '............']);
+  add('feast', ['............', '....rr......', '...rRrr.....', '...rrrrr....', '...rrrrr....', '....rrr.....', '.....b......', '....b.......', '...b........', '..ww........', '.ww.........', '............']);
+  add('clone', ['............', '..kk...kk...', '.kkkk.kkkk..', '.kkkk.kkkk..', '..kk...kk...', '............', '.k..k.k..k..', '..kk...kk...', '.k..k.k..k..', '............', '............', '............']);
+  add('giant', ['............', '...kkkkkk...', '..kkkkkkkk..', '..kkkkkkkk..', '...kkkkkk...', '.k..kkkk..k.', '..k.kkkk.k..', '...kkkkkk...', '..k.kkkk.k..', '.k..k..k..k.', '............', '............']);
+  add('daynight', ['..yy.....ww.', '.yyyy...www.', 'yyyyyy..www.', 'yyyyyy..www.', '.yyyy....ww.', '..yy.....w..', '............', '............', '............', '............', '............', '............']);
   add('water', ['...u....', '..uuu...', '..uUu...', '.uuUuu..', '.uuuuu..', 'uuuuuuu.', 'uuuuuuu.', '.uuuuu..'], null, 2);
   add('toxic', ['...t....', '..ttt...', '..tTt...', '.ttTtt..', '.tpttt..', 'tptttpt.', 'tttpttt.', '.ttttt..'], null, 2);
   const blk = ['............', '.kkkkkkkkkk.', '.kssssssssk.', '.kssssssssk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............'];
@@ -2319,7 +2395,7 @@ function drawRain(b, vx, vy, vw, vh) {
   b.fillStyle = 'rgba(175,210,240,.7)';
   for (let k = 0; k < n; k++) {
     const y = ((t * (0.8 + hash2(k, 9, 3) * 0.5) + hash2(k, 11, 3) * 900) % (vh + 20)) - 10;
-    const x = hash2(k, 7, 3) * PW - vx + y * 0.18;
+    const x = hash2(k, 7, 3) * PW - vx + y * (0.18 + (windT > 0 ? windDir * 0.45 : 0));
     if (x < 0 || x > vw) continue;
     const wx = clamp(((x + vx) / TP) | 0, 0, TW - 1);
     if (y + vy > rainY[wx] * TP - 1) continue;      // roofs and overhangs keep the rain out
@@ -2369,6 +2445,20 @@ function drawFx(b, vx, vy, vw, vh) {      // lava, flames, glints on open water,
     b.fillStyle = '#ffc23a'; b.fillRect(px - 2, py - 2, 4, 4);
     b.fillStyle = '#fff6c8'; b.fillRect(px - 1, py - 1, 2, 2);
   }
+  for (const bm of bombs) {
+    const px = Math.round(bm.x * TP - vx), py = Math.round(bm.y * TP - vy);
+    if (px < -6 || px > vw + 6 || py < -6 || py > vh + 6) continue;
+    b.fillStyle = '#ff6a1a'; b.fillRect(px - 2, py - 2, 4, 4);
+    b.fillStyle = '#ffe36a'; b.fillRect(px - 1, py - 1, 2, 2);
+  }
+  for (const t of tornadoes) {
+    const bx = t.x * TP - vx, by = t.y * TP - vy;
+    for (let h = 0; h < 16; h++) {
+      const w = 2 + h * 0.6, off = Math.sin(t.wob * 2 + h * 0.5) * (0.4 + h * 0.14);
+      b.fillStyle = (h & 1) ? 'rgba(118,110,102,.9)' : 'rgba(156,148,138,.9)';
+      b.fillRect(Math.round(bx + off - w / 2), Math.round(by - h * 3), Math.round(w), 3);
+    }
+  }
 }
 function drawBolts(b, vx, vy, vw, vh) {
   for (const bo of bolts) {
@@ -2395,13 +2485,14 @@ function drawAnts(b, vx, vy, vw, vh) {
     const px = a.x * TP, py = a.y * TP;
     if (px < vx - 14 || px > vx + vw + 14 || py < vy - 14 || py > vy + vh + 14) continue;
     const spr = SPR.ant[a.col][a.role][a.dir][a.arrived ? 0 : ((a.anim | 0) & 1)];
-    const sx = Math.round(px - spr.width / 2 - vx), sy = Math.round(py - spr.height / 2 - vy);
-    b.drawImage(spr, sx, sy);
+    const k = a.big ? 2 : 1;
+    const sx = Math.round(px - (spr.width * k) / 2 - vx), sy = Math.round(py - (spr.height * k) / 2 - vy);
+    if (k === 1) b.drawImage(spr, sx, sy); else b.drawImage(spr, sx, sy, spr.width * k, spr.height * k);
     if (a.hurt > 0) { b.fillStyle = '#ffffff'; b.fillRect(Math.round(px - vx) - 1, Math.round(py - vy) - 1, 2, 2); }
     if (a.carry) {
       const cs = a.carry === I_DIRT ? SPR.dirt : a.carry === I_EGG ? SPR.brood[B_EGG] : SPR.item[a.carry];
       if (cs) {
-        const ox = a.dir === 0 ? 7 : a.dir === 1 ? -7 : a.dir === 2 ? 2 : -2, oy = a.dir === 0 || a.dir === 1 ? -3 : a.dir === 2 ? -8 : 8;
+        const ox = (a.dir === 0 ? 7 : a.dir === 1 ? -7 : a.dir === 2 ? 2 : -2) * k, oy = (a.dir === 0 || a.dir === 1 ? -3 : a.dir === 2 ? -8 : 8) * k;
         b.drawImage(cs, Math.round(px + ox - cs.width / 2 - vx), Math.round(py + oy - cs.height / 2 - vy));
       }
     }
@@ -2554,7 +2645,8 @@ function wipeEntities() {
   ants.length = 0; brood.length = 0; items.length = 0; spiders.length = 0; beacons.length = 0; plans.length = 0; chambers.length = 0; alarms.length = 0; floats.length = 0;
   planCells.clear(); pN = 0; selected = null; follow = false;
   dN = 0; rainAcc = 0; showers.length = 0; meteors.length = 0; bolts.length = 0; shake = 0; flash = 0;
-  fire.fill(0); lava.fill(0); scorch.fill(0); fCount = 0; fFlag.fill(0); fTarget = fList; lCount = 0; lFlag.fill(0); lTarget = lList;
+  fire.fill(0); lava.fill(0); scorch.fill(0); ice.fill(0); fCount = 0; fFlag.fill(0); fTarget = fList; lCount = 0; lFlag.fill(0); lTarget = lList;
+  tornadoes.length = 0; waves.length = 0; bombs.length = 0; quakeT = 0; eruptT = 0; storm = 0; stormT = 0; windT = 0; heat = 0; meteorQ = 0; eventT = 40;
   for (const C of colonies) { C.queen = null; C.entrance = -1; C.treasure = 0; C.pop = 0; C.nW = 0; C.nS = 0; C.broodN = 0; C.foodN = 0; C.food = 0; }
   phClear(phFood); phClear(phAlarm); phClear(phDig);
 }
@@ -2598,6 +2690,7 @@ function applyBrush(wx, wy) {
     if (tool === 'dig') {
       const t = tile[i];
       if (t && t !== T_BEDROCK) { if (water[i]) setWater(i, 0); digCell(x, y, true); if (rand() < 0.5) burst(x * TP + 2, y * TP + 2, 1, TILE_COL[t], 70); }
+      else if (ice[i]) { setIce(i, 0); burst(x * TP + 2, y * TP + 2, 3, 0xdff2ff, 60); }
     } else if (!tile[i]) { setTile(x, y, FILL_MAT[fillMat]); if (rand() < 0.3) burst(x * TP + 2, y * TP + 2, 1, TILE_COL[FILL_MAT[fillMat]], 70); }
   }
 }
@@ -2655,6 +2748,7 @@ function flood(wx, wy) {
     if (xx < 1 || yy < 1 || xx >= TW - 1 || yy >= TH - 1 || dx * dx + dy * dy > 10) continue;
     const i = xx + yy * TW, t = tile[i];
     if (t === T_BEDROCK || t === T_STONE) continue;
+    if (ice[i]) setIce(i, 0);
     if (t) setTile(xx, yy, T_AIR);
     setWater(i, 8);
   }
@@ -2685,7 +2779,7 @@ function doSpawn(kind, wx, wy) {
 
 /* ---------- god powers ---------- */
 let powerKind = 'p_bolt', lastPower = 0;
-const POWER_DRAG = { p_fire: 1, p_lava: 1 };      // powers that keep working while the finger drags
+const POWER_DRAG = { p_fire: 1, p_lava: 1, p_wind: 1 };      // powers that keep working while the finger drags
 function startFire(wx, wy) {
   const cx = wx | 0, cy = wy | 0;
   let n = 0;
@@ -2703,6 +2797,7 @@ function pourLava(wx, wy) {
     if (x < 1 || y < 1 || x >= TW - 1 || y >= TH - 1 || Math.hypot(x + 0.5 - wx, y + 0.5 - wy) > 2.6) continue;
     const i = x + y * TW, t = tile[i];
     if (t === T_BEDROCK || t === T_STONE) continue;
+    if (ice[i]) meltIce(i);
     if (t) setTile(x, y, T_AIR);      // lava melts soil
     setLava(i, 8);
   }
@@ -2769,7 +2864,205 @@ function eraseAt(wx, wy, r) {
   for (const b of brood) if (!b.dead && Math.hypot(b.x - wx, b.y - wy) < r) { b.dead = true; if (b.ch) { b.ch.occ[chIndex(b.ch, b.cell)] = 0; b.ch.n--; } n++; }
   toast(n ? 'REMOVED ' + n : 'NOTHING TO REMOVE');
 }
-function doPower(kind, wx, wy) {
+/* ---------- ten more god powers: earthquake, ice, wind, tornado, storm, volcano, feast, clone, giant, day / night ---------- */
+const tornadoes = [], waves = [], bombs = [];
+let quakeT = 0, quakeX = 0, quakeY = 0, eruptT = 0, eruptX = 0, eruptY = 0;
+function quake(wx, wy) {
+  quakeT = 2.6; quakeX = wx; quakeY = wy; shake = Math.max(shake, 9);
+  toast('EARTHQUAKE!');
+}
+function tickQuake(dt) {
+  if (quakeT <= 0) return;
+  quakeT -= dt;
+  shake = Math.max(shake, 5);
+  for (let k = 0; k < 4; k++) {      // loose ground crumbles: cracks open and tunnel walls cave in
+    const a = rand() * 6.2832, d = Math.sqrt(rand()) * 17;
+    const x = Math.round(quakeX + Math.cos(a) * d), y = Math.round(quakeY + Math.sin(a) * d * 0.8);
+    if (x < 2 || y < 2 || x >= TW - 2 || y >= TH - 3) continue;
+    const i = x + y * TW, t = tile[i];
+    if (t !== T_SOIL && t !== T_SAND && t !== T_DIRT) continue;
+    if (!tile[i - TW] && !tile[i + TW] && !tile[i - 1] && !tile[i + 1]) continue;      // only faces that touch air crumble
+    if (rand() < (t === T_DIRT ? 0.3 : y > ground[x] ? 0.45 : 0.8)) { digCell(x, y, true); burst(x * TP + 2, y * TP + 2, 2, TILE_COL[t], 80); }
+  }
+  for (const a of ants) if (!a.dead && Math.hypot(a.x - quakeX, a.y - quakeY) < 5) { a.hp -= 2.5 * dt; a.wait = 0.4; }
+  const x0 = Math.max(1, (quakeX - 17) | 0), x1 = Math.min(TW - 2, (quakeX + 17) | 0);
+  for (let x = x0; x <= x1; x++) {
+    if (mound[x] > 0.3 && rand() < 0.03) { mound[x] *= 0.6; markDirty(x, surf[x] - 1); }
+    if (rand() < 0.06) wakeWater(x + (surf[x] - 1) * TW);      // pools slosh
+  }
+}
+function freezeAt(wx, wy, r) {
+  const cx = wx | 0, cy = wy | 0, R = Math.ceil(r);
+  let n = 0;
+  for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {
+    if (x < 1 || y < 1 || x >= TW - 1 || y >= TH - 1 || Math.hypot(x + 0.5 - wx, y + 0.5 - wy) > r) continue;
+    const i = x + y * TW;
+    if (fire[i]) douse(i);
+    if (lava[i]) { setLava(i, 0); setTile(x, y, T_STONE); continue; }
+    if (water[i] && !solid[i]) { setWater(i, 0); setIce(i, 1); n++; }
+  }
+  for (const a of ants) if (!a.dead && !walk[a.cell]) escapeSolid(a);      // anyone caught in the ice climbs on top of it
+  for (let k = 0; k < 16; k++) particle(wx * TP + (rand() - 0.5) * r * TP, wy * TP + (rand() - 0.5) * r * TP, (rand() - 0.5) * 14, -8 - rand() * 14, 0.5 + rand() * 0.5, 0xe8f6ff, -4);
+  toast(n ? 'FROZEN ' + n + ' WATER' : 'NOTHING TO FREEZE');
+  return n;
+}
+function gust(dir, dur) { windDir = dir < 0 ? -1 : 1; windT = dur; toast('STRONG WIND'); }
+function spawnTornado(wx) { tornadoes.push({ x: clamp(wx, 8, TW - 9), y: 0, vx: (rand() < 0.5 ? -1 : 1) * (5 + rand() * 3), t: 9, wob: rand() * 6 }); toast('TORNADO!'); }
+function toss(e, dx, dy, lift) {      // throw a creature: it lands on the nearest walkable cell
+  const tx = clamp(e.x + dx, 2, TW - 3), ty = Math.max(2, e.y + dy - lift);
+  const c = nearestWalkable(tx | 0, ty | 0, 6, false);
+  if (c < 0) return false;
+  e.x = (c % TW) + 0.5; e.y = ((c / TW) | 0) + 0.5; e.tx = e.x; e.ty = e.y; e.arrived = true; e.path = null;
+  return true;
+}
+function tickTornadoes(dt) {
+  for (let k = tornadoes.length - 1; k >= 0; k--) {
+    const t = tornadoes[k];
+    t.t -= dt; t.wob += dt * 3;
+    if (t.t <= 0) { tornadoes.splice(k, 1); continue; }
+    t.vx = clamp(t.vx + (rand() - 0.5) * 30 * dt, -9, 9);
+    if (t.x < 8) t.vx = Math.abs(t.vx); else if (t.x > TW - 9) t.vx = -Math.abs(t.vx);
+    t.x += t.vx * dt;
+    const cx = clamp(t.x | 0, 1, TW - 2), by = surf[cx] - 1;
+    t.y = by;
+    for (let dx = -1; dx <= 1; dx++) {      // tears up plants and throws water
+      const x = cx + dx; if (x < 1 || x >= TW - 1) continue;
+      const i = x + by * TW;
+      if (decor[i]) { if (decor[i] === D_TRUNK) fellTree(x); else { decor[i] = 0; markDirty(x, by); } }
+      if (water[i] && rand() < 0.3) { setWater(i, 0); particle(x * TP + 2, by * TP, (rand() - 0.5) * 30, -30 - rand() * 30, 0.6, 0x8fd0f4, 60); }
+    }
+    if (rand() < 0.7) particle(t.x * TP + (rand() - 0.5) * 10, by * TP, (rand() - 0.5) * 40, -30 - rand() * 40, 0.5 + rand() * 0.5, 0x8a7a66, 60);
+    for (const a of ants) {
+      if (a.dead || a.role === R_QUEEN) continue;
+      if (Math.abs(a.x - t.x) < 3 && a.y - by > -9 && a.y - by < 3 && rand() < 0.04 && toss(a, Math.sign(t.vx) * 4 + (rand() - 0.5) * 8, 0, 2 + rand() * 5)) {
+        a.hp -= 2; a.hurt = 0.2; releaseAll(a); dropCarry(a); setTask(a, TK_IDLE);
+      }
+    }
+    for (const sp of spiders) if (!sp.dead && Math.abs(sp.x - t.x) < 3 && Math.abs(sp.y - by) < 4 && rand() < 0.03 && toss(sp, (rand() - 0.5) * 8, 0, 3 + rand() * 4)) sp.hp -= 6;
+    for (const it of items) if (!it.dead && !it.stored && Math.abs(it.x - t.x) < 3 && Math.abs(it.y - by) < 4 && rand() < 0.05) { it.x = clamp(it.x + (rand() - 0.5) * 10 + Math.sign(t.vx) * 4, 2, TW - 3); it.y = Math.max(2, it.y - 3 - rand() * 6); }
+  }
+}
+function startStorm(dur) {
+  stormT = dur; setWeather('rain', true); stormBolt = 1 + rand() * 2;
+  windDir = rand() < 0.5 ? -1 : 1; windT = dur;
+  toast('THUNDERSTORM!');
+}
+function volcano(wx) {
+  const cx = clamp(wx | 0, 12, TW - 13), base = [];
+  for (let dx = -8; dx <= 8; dx++) base.push(surf[cx + dx]);
+  for (let dx = -8; dx <= 8; dx++) {      // raise a cone with an open vent in the middle
+    const ad = Math.abs(dx), x = cx + dx;
+    if (ad < 2) continue;
+    const h = Math.round(7 - ad * 0.85 + (hash2(x, 3, worldSeed) - 0.5) * 1.6);
+    for (let k = 1; k <= h; k++) {
+      const y = base[dx + 8] - k;
+      if (y < 4) break;
+      const i = x + y * TW;
+      if (decor[i]) { if (decor[i] === D_TRUNK) fellTree(x); else { decor[i] = 0; markDirty(x, y); } }
+      if (!tile[i]) setTile(x, y, k > h - 2 ? T_STONE : T_DIRT);
+    }
+  }
+  const top = surf[cx] - 1;
+  for (let k = 0; k < 5; k++) for (let dx = 0; dx < 2; dx++) { const i = cx + dx + (top - k) * TW; if (!solid[i]) setLava(i, 8); }
+  eruptT = 5; eruptX = cx + 1; eruptY = top - 5;
+  shake = Math.max(shake, 6);
+  toast('VOLCANO!');
+}
+function tickBombs(dt) {
+  if (eruptT > 0) {
+    eruptT -= dt;
+    if (tick % 20 === 0) { const a = rand() * 6.2832, sp = 4 + rand() * 7; bombs.push({ x: eruptX, y: eruptY, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.6 - 12, t: 0 }); }
+  }
+  for (let k = bombs.length - 1; k >= 0; k--) {
+    const b = bombs[k];
+    b.t += dt; b.vy += 30 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+    if (rand() < 0.7) particle(b.x * TP, b.y * TP, (rand() - 0.5) * 8, (rand() - 0.5) * 8, 0.2 + rand() * 0.2, 0xff7a1a, -6);
+    const x = b.x | 0, y = b.y | 0;
+    if (b.t > 0.25 && (x < 1 || x >= TW - 1 || y >= TH - 1 || solid[x + y * TW])) {
+      explode(clamp(b.x, 2, TW - 3), clamp(b.y, 2, TH - 3), 1.5, true);
+      bombs.splice(k, 1);
+    }
+  }
+}
+function feast(wx) {
+  let n = 0;
+  for (let k = 0; k < 16; k++) {
+    const x = clamp(wx + (rand() * 2 - 1) * 9, 2, TW - 3);
+    if (spawnItem(k % 5 === 4 ? I_SUGAR : k % 2 ? I_BERRY : I_SEED, x, surf[x | 0] - 5 - rand() * 9)) n++;
+  }
+  toast(n ? 'FOOD RAIN!' : 'TOO MUCH FOOD ALREADY');
+}
+function makeGiant(a) { if (a.big) return; a.big = 2; a.maxHp *= 4; a.hp = a.maxHp; }
+function giantAt(wx, wy, r) {
+  let best = null, bd = r * r;
+  for (const a of ants) { if (a.dead || a.col !== 0 || a.role === R_QUEEN || a.big) continue; const d = (a.x - wx) * (a.x - wx) + (a.y - wy) * (a.y - wy); if (d < bd) { bd = d; best = a; } }
+  if (!best) { toast('TAP A WORKER OR SOLDIER'); return null; }
+  makeGiant(best);
+  burst(best.x * TP, best.y * TP, 10, 0xffd24a, -30);
+  toast('GIANT ANT!');
+  return best;
+}
+function cloneAt(wx, wy, r) {
+  let n = 0;
+  const m = ants.length;
+  for (let k = 0; k < m && n < 12; k++) {
+    const a = ants[k];
+    if (a.dead || a.col !== 0 || a.role === R_QUEEN || Math.hypot(a.x - wx, a.y - wy) > r) continue;
+    const b = spawnAnt(a.role, 0, a.x, a.y);
+    if (!b) break;
+    if (a.big) makeGiant(b);
+    burst(b.x * TP, b.y * TP, 5, 0x8be04a, -20); n++;
+  }
+  toast(n ? 'CLONED ' + n + ' ANTS' : 'NO ANTS TO CLONE');
+  return n;
+}
+function toggleDayNight() { if (light > 0.5) { dayT = 0.9; toast('NIGHT FALLS'); } else { dayT = 0.45; toast('DAY BREAKS'); } }
+
+/* ---------- random events ---------- */
+const EVENTS = ['STORM', 'HEAT WAVE', 'EARTHQUAKE', 'METEOR SHOWER', 'FOOD BLOOM', 'SPIDERS', 'RAID', 'FLOOD', 'FROST', 'GALE'];
+let eventsOn = !TEST || /[#&?]events\b/.test(location.href), eventT = 40, meteorQ = 0, meteorT = 0, heatAuto = false;
+const eventLog = [];
+function farX(C, lo, hi) {      // a random surface column at a distance lo..hi from the nest entrance
+  const e = C.entrance >= 0 ? C.entrance % TW : TW >> 1;
+  for (let k = 0; k < 12; k++) { const x = 6 + ((rand() * (TW - 12)) | 0); if (Math.abs(x - e) >= lo && Math.abs(x - e) <= hi) return x; }
+  return e < TW / 2 ? TW - 10 : 10;
+}
+function runEvent(name) {
+  const C = colonies[0];
+  if (name === 'STORM') startStorm(16 + rand() * 10);
+  else if (name === 'HEAT WAVE') { heat = 1; heatAuto = autoWeather; setWeather('sunny', true); weatherTimer = 45; }
+  else if (name === 'EARTHQUAKE') { const x = farX(C, 22, 60); quake(x, surf[x]); }
+  else if (name === 'METEOR SHOWER') { meteorQ = 4 + ((rand() * 3) | 0); meteorT = 0.2; }
+  else if (name === 'FOOD BLOOM') { for (let k = 0; k < 8; k++) { const x = 3 + ((rand() * (TW - 6)) | 0); for (let q = 0; q < 2; q++) spawnItem(rand() < 0.6 ? I_BERRY : I_SEED, x + 0.5 + q * 0.6, surf[x] - 0.6); } }
+  else if (name === 'SPIDERS') { if (C.pop > 15) { const x = farX(C, 40, 200); for (let k = 0; k < 1 + ((rand() * 2) | 0); k++) spawnSpider(x + k * 2, surf[x] - 1); } }
+  else if (name === 'RAID') { const x = farX(C, 45, 200); spawnRival(x, ground[x]); }
+  else if (name === 'FLOOD') { const d = rand() < 0.5 ? 1 : -1; waves.push({ x: d > 0 ? 3 : TW - 4, dir: d, w: 12 }); }
+  else if (name === 'FROST') { for (let x = 1; x < TW - 1; x++) for (let y = rainY[x]; y < surf[x]; y++) { const i = x + y * TW; if (water[i] && !solid[i]) { setWater(i, 0); setIce(i, 1); } } }
+  else if (name === 'GALE') gust(rand() < 0.5 ? -1 : 1, 8);
+  eventLog.push(name); if (eventLog.length > 40) eventLog.shift();
+  toast('EVENT: ' + name, 4);
+}
+function tickEvents(dt) {
+  if (heat > 0) { heat -= dt / 40; if (heat <= 0) { heat = 0; if (heatAuto) { autoWeather = true; weatherTimer = 20; } } }
+  if (meteorQ > 0 && (meteorT -= dt) <= 0) { meteorT = 0.5 + rand() * 0.9; meteorQ--; const x = farX(colonies[0], 8, 200); launchMeteor(x, surf[x] - 0.5, 3.6); }
+  for (let k = waves.length - 1; k >= 0; k--) {      // a flood wave: a wall of water that sweeps across the surface
+    const w = waves[k];
+    const a = Math.max(1, Math.round(w.x - w.w)), b = Math.min(TW - 2, Math.round(w.x));
+    for (let x = a; x <= b; x++) {
+      const s = surf[x];
+      for (let q = 1; q <= 3; q++) { const i = x + (s - q) * TW; if (!solid[i] && water[i] < 5) setWater(i, 5); }
+      if (rand() < 0.25) particle(x * TP, (s - 3) * TP, w.dir * 20, -10 - rand() * 20, 0.4, 0xcfe8fa, 60);
+    }
+    w.x += w.dir * 16 * dt;
+    if (w.x - w.w > TW || w.x + w.w < 0) waves.splice(k, 1);
+  }
+  if (!eventsOn) return;
+  if ((eventT -= dt) > 0) return;
+  eventT = 45 + rand() * 45;
+  runEvent(EVENTS[(rand() * EVENTS.length) | 0]);
+}
+
+function doPower(kind, wx, wy, dir) {
   if (kind === 'p_bolt') lightning(wx, wy);
   else if (kind === 'p_meteor') launchMeteor(wx, wy);
   else if (kind === 'p_fire') startFire(wx, wy);
@@ -2780,11 +3073,21 @@ function doPower(kind, wx, wy) {
   else if (kind === 'p_flower') { if (!plantFlower(wx | 0)) toast('NO ROOM FOR A FLOWER'); }
   else if (kind === 'p_heal') healAll();
   else if (kind === 'p_erase') eraseAt(wx, wy, 3.6);
+  else if (kind === 'p_quake') quake(wx, wy);
+  else if (kind === 'p_freeze') freezeAt(wx, wy, 5);
+  else if (kind === 'p_wind') gust(dir, 5);
+  else if (kind === 'p_tornado') spawnTornado(wx);
+  else if (kind === 'p_storm') startStorm(22);
+  else if (kind === 'p_volcano') volcano(wx);
+  else if (kind === 'p_feast') feast(wx);
+  else if (kind === 'p_clone') cloneAt(wx, wy, 4);
+  else if (kind === 'p_giant') giantAt(wx, wy, 4);
+  else if (kind === 'p_daynight') toggleDayNight();
 }
 
 /* ---------- touch / pointer input ---------- */
 const pointers = new Map();
-let gesture = null, pinch = null, lastSpawn = 0, zoomAnim = null, follow = false, speed = 1, paused = false;
+let gesture = null, pinch = null, lastSpawn = 0, zoomAnim = null, follow = false, speed = 1, paused = false, lastWX = 0, lastWY = 0;
 function setCursor(cx, cy) { if (!cursor) cursor = { x: 0, y: 0 }; cursor.x = cam.x + (cx * dpr) / cam.S; cursor.y = cam.y + (cy * dpr) / cam.S; }
 function toolAt(cx, cy, first) {
   const wx = (cam.x + (cx * dpr) / cam.S) / TP, wy = (cam.y + (cy * dpr) / cam.S) / TP;
@@ -2793,8 +3096,9 @@ function toolAt(cx, cy, first) {
   else if (tool === 'beacon' && first) addBeacon(beaconKind, wx, wy);
   else if (tool === 'power') {
     const now = performance.now();
-    if (first || (POWER_DRAG[powerKind] && now - lastPower > 110)) { lastPower = now; doPower(powerKind, wx, wy); }
+    if (first || (POWER_DRAG[powerKind] && now - lastPower > 110)) { lastPower = now; doPower(powerKind, wx, wy, first ? 1 : wx >= lastWX ? 1 : -1); }      // a tap blows to the right, a drag in the drag direction
   }
+  lastWX = wx; lastWY = wy;
 }
 function tapAt(cx, cy) {
   const wx = (cam.x + (cx * dpr) / cam.S) / TP, wy = (cam.y + (cy * dpr) / cam.S) / TP;
@@ -2880,14 +3184,15 @@ function subOptions(t) {
     { id: 'berry', label: 'BERRY', icon: 'berry' }, { id: 'seed', label: 'SEED', icon: 'seed' }, { id: 'sugar', label: 'SUGAR', icon: 'sugar' }, { id: 'beetle', label: 'BEETLE', icon: 'beetle' }, { id: 'leaf', label: 'LEAF', icon: 'leaf' }, { sep: 1 },
     { id: 'spider', label: 'SPIDER', icon: 'spider' }, { id: 'rival', label: 'RIVAL COLONY', icon: 'rival' }, { id: 'water', label: 'FLOOD', icon: 'water' }, { id: 'toxic', label: 'TOXIN', icon: 'toxic' }];
   if (t === 'beacon') return [{ id: 'b0', label: 'DIG HERE', icon: 'bdig' }, { id: 'b1', label: 'GATHER HERE', icon: 'bgather' }, { id: 'b2', label: 'ATTACK HERE', icon: 'battack' }];
-  if (t === 'power') return [{ id: 'p_bolt', label: 'LIGHTNING', icon: 'bolt' }, { id: 'p_meteor', label: 'METEOR', icon: 'meteor' }, { id: 'p_fire', label: 'FIRE', icon: 'fire' },
-    { id: 'p_lava', label: 'LAVA', icon: 'lava' }, { id: 'p_shower', label: 'SHOWER', icon: 'rain' }, { sep: 1 },
-    { id: 'p_tree', label: 'TREE', icon: 'tree' }, { id: 'p_bush', label: 'BUSH', icon: 'bush' }, { id: 'p_flower', label: 'FLOWER', icon: 'flower' }, { sep: 1 },
-    { id: 'p_heal', label: 'HEAL', icon: 'heart' }, { id: 'p_erase', label: 'ERASE', icon: 'eraser' }];
+  if (t === 'power') return [{ id: 'p_bolt', label: 'LIGHTNING', icon: 'bolt' }, { id: 'p_meteor', label: 'METEOR', icon: 'meteor' }, { id: 'p_quake', label: 'QUAKE', icon: 'quake' },
+    { id: 'p_tornado', label: 'TORNADO', icon: 'tornado' }, { id: 'p_storm', label: 'STORM', icon: 'storm' }, { id: 'p_wind', label: 'WIND', icon: 'wind' }, { sep: 1 },
+    { id: 'p_fire', label: 'FIRE', icon: 'fire' }, { id: 'p_lava', label: 'LAVA', icon: 'lava' }, { id: 'p_volcano', label: 'VOLCANO', icon: 'volcano' }, { id: 'p_freeze', label: 'FREEZE', icon: 'freeze' }, { sep: 1 },
+    { id: 'p_shower', label: 'SHOWER', icon: 'rain' }, { id: 'p_feast', label: 'FEAST', icon: 'feast' }, { id: 'p_tree', label: 'TREE', icon: 'tree' }, { id: 'p_bush', label: 'BUSH', icon: 'bush' }, { id: 'p_flower', label: 'FLOWER', icon: 'flower' }, { sep: 1 },
+    { id: 'p_clone', label: 'CLONE', icon: 'clone' }, { id: 'p_giant', label: 'GIANT', icon: 'giant' }, { id: 'p_heal', label: 'HEAL', icon: 'heart' }, { id: 'p_erase', label: 'ERASE', icon: 'eraser' }, { id: 'p_daynight', label: 'DAY/NIGHT', icon: 'daynight' }];
   if (t === 'weather') return [{ id: 'w_rain', label: 'RAIN', icon: 'rain' }, { id: 'w_sunny', label: 'SUNNY', icon: 'sun' }, { id: 'w_cloud', label: 'CLOUDY', icon: 'cloud' },
     { id: 'w_auto', label: 'AUTO', icon: 'dice' }, { sep: 1 }, { id: 's1', label: '1X' }, { id: 's2', label: '2X' }, { id: 's5', label: '5X' }, { sep: 1 },
     { id: 't_dawn', label: 'DAWN', icon: 'dawn' }, { id: 't_noon', label: 'NOON', icon: 'sun' }, { id: 't_dusk', label: 'DUSK', icon: 'dusk' }, { id: 't_night', label: 'NIGHT', icon: 'moon' }, { sep: 1 },
-    { id: 'clear', label: 'CLEAR', icon: 'broom' }, { id: 'regen', label: 'REGEN', icon: 'dice' }];
+    { id: 'ev', label: 'EVENTS', icon: 'dice' }, { sep: 1 }, { id: 'clear', label: 'CLEAR', icon: 'broom' }, { id: 'regen', label: 'REGEN', icon: 'dice' }];
   return null;
 }
 function isSubOn(id) {
@@ -2896,11 +3201,11 @@ function isSubOn(id) {
   if (tool === 'spawn') return id === spawnKind;
   if (tool === 'beacon') return id === 'b' + beaconKind;
   if (tool === 'power') return id === powerKind;
-  if (tool === 'weather') return id === 's' + speed || (id === 'w_auto' && autoWeather) || (!autoWeather && id === 'w_' + weather);
+  if (tool === 'weather') return id === 's' + speed || (id === 'w_auto' && autoWeather) || (!autoWeather && id === 'w_' + weather) || (id === 'ev' && eventsOn);
   return false;
 }
 let toastT = 0, pending = '', pendingT = 0;
-function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = 2.6; }
+function toast(msg, dur) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); toastT = dur || 2.6; }
 function mkBtn(icon, label) {
   const b = document.createElement('button');
   b.className = 'btn'; b.type = 'button';
@@ -2945,7 +3250,8 @@ function pickSub(id) {
     const t = id.slice(2);
     dayT = t === 'dawn' ? 0.27 : t === 'noon' ? 0.5 : t === 'dusk' ? 0.73 : 0.9;
     toast('TIME: ' + t.toUpperCase());
-  } else if (id.startsWith('p_')) powerKind = id;
+  } else if (id === 'ev') { eventsOn = !eventsOn; if (eventsOn) eventT = 15; toast(eventsOn ? 'RANDOM EVENTS ON' : 'RANDOM EVENTS OFF'); }
+  else if (id.startsWith('p_')) powerKind = id;
   else spawnKind = id;
   refreshSub();
 }
@@ -2960,7 +3266,7 @@ function updateInspect() {
   if (!selected || selected.dead) { el.classList.add('hide'); if (selected) { selected = null; follow = false; } return; }
   el.classList.remove('hide');
   const a = selected;
-  $('in-role').textContent = (a.col ? 'RIVAL ' : '') + ROLE_NAME[a.role];
+  $('in-role').textContent = (a.col ? 'RIVAL ' : '') + (a.big ? 'GIANT ' : '') + ROLE_NAME[a.role];
   let task = TASK_NAME[a.task];
   if (a.task === TK_TOITEM && a.ref) task += ': ' + ITEM_NAME[a.ref.kind];
   else if (a.task === TK_FEED && a.ref) task += a.ref.isAnt ? ': QUEEN' : ': LARVA';
@@ -3077,7 +3383,9 @@ function init() {
   if (!seen && !TEST) $('help').classList.remove('hide');
   if (TEST) {
     window.__game = { simTick, render, step(n) { for (let i = 0; i < n; i++) simTick(); }, newWorld, clearWorld, pickTool, pickSub, toolAt, tapAt, applyBrush, doSpawn, doPower, addBeacon,
-      setTile, digCell, killAnt,
+      setTile, digCell, killAnt, setIce, quake, freezeAt, gust, spawnTornado, startStorm, volcano, feast, cloneAt, giantAt, toggleDayNight, runEvent, EVENTS, ice, tornadoes, waves, bombs,
+      get wind() { return { dir: windDir, t: windT }; }, get storm() { return storm; }, get heat() { return heat; }, get quakeT() { return quakeT; },
+      events: { log: eventLog, get on() { return eventsOn; }, set on(v) { eventsOn = !!v; }, get next() { return eventT; } },
       explode, plantTree, plantBush, plantFlower, startFire, pourLava, fire, lava, scorch, rainY, meteors, showers, drops: { get n() { return dN; }, x: dX, y: dY },
       get shake() { return shake; }, get flash() { return flash; },
       setWeather, setSpeed(v) { speed = v; }, centerOnNest, updateHud, ants, brood, items, spiders, beacons, plans, chambers, colonies, alarms, cam, tile, water, toxic, solid, walk, surf, ground, mound, decor, trees, bushes, nestCells,

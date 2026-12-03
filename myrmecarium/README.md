@@ -17,20 +17,33 @@ A pixel-art ant colony god sandbox that runs from a single HTML file.
 | DIG / FILL | Tap or drag to tunnel through earth, or build it back up with dirt, stone, sand or clay. |
 | SPAWN | Workers, soldiers, a queen; berries, seeds, sugar crumbs, dead beetles, leaves; spiders, a rival colony, a flood, toxin. |
 | ORDER | Drop a *Dig here*, *Gather here* or *Attack here* pheromone beacon. |
-| POWER | Lightning, meteor, fire, lava, a local rain cloud; plant a tree, bush or flower; heal every ant; erase whatever is under the finger. |
-| WORLD | Rain / sunny / cloudy / auto weather, time of day, 1x / 2x / 5x speed, clear or regenerate the world. |
+| POWER | Twenty god powers: lightning, meteor, earthquake, tornado, storm, wind, fire, lava, volcano, freeze, a local rain cloud, a rain of food, planting a tree / bush / flower, cloning ants, a giant ant, healing, erasing, and day / night. |
+| WORLD | Rain / sunny / cloudy / auto weather, time of day, 1x / 2x / 5x speed, random events on / off, clear or regenerate the world. |
 | INSP | Tap an ant to track its role, task, cargo and health; follow it with the camera. |
 
 Rain is physical: every drop falls from the sky and stops at the first solid tile in its
 column. A roof, an overhang or a mound therefore keeps everything under it dry — build a
 house and the inside stays dry while it pours outside; punch a hole in the roof and the
-rain comes in through that one column. Water pools, runs off edges, soaks into soil and
-puts out fire; lava melts its way down, burns what it touches and turns to stone when it
-meets water. Fire burns plants and the grass around them, then dies out.
+rain comes in through that one column. Water pools into puddles, runs off edges, soaks
+into soil and puts out fire; lava melts its way down, burns what it touches and turns to
+stone when it meets water. Fire burns plants and the grass around them, then dies out.
+Wind slants the rain, pushes loose food and ants along the surface and fans flames.
+
+Freeze turns standing water into solid ice that ants can walk across (and that lightning
+shatters, lava melts or a warm sun thaws). An earthquake crumbles exposed soil and sand,
+drops mounds, sloshes pools and hurts ants. A tornado wanders for a few seconds and throws
+ants, spiders and food about. A storm is heavy rain with wind and lightning. A volcano
+raises a cone with a lava-filled vent that throws lava bombs for a few seconds. A tap of
+WIND blows to the right; drag it to blow in the direction of the drag.
+
+The world also brings its own surprises every 45–90 seconds while **WORLD › EVENTS** is
+on: storms, heat waves, earthquakes, meteor showers, a food bloom, spiders, a raid by the
+rival colony, a flood wave, frost and gales. A banner names each one as it starts.
 
 The eye button toggles the pheromone overlay, the pause button stops time, `?` reopens
 the help card. On a keyboard: `1`–`8` pick tools, `Space` pauses, `P` toggles the overlay.
-`?seed=12345` in the URL makes the world, the weather and every ant decision reproducible.
+`?seed=12345` in the URL makes the world, the weather, the events and every ant decision
+reproducible.
 
 ## Building the APK
 
@@ -47,7 +60,7 @@ debug key so it can be installed directly.
 ```bash
 cd tools
 npm install
-npm test        # file check, boot + render, touch + toolbar, god tools, roof / rain, god powers, 36,000-tick soak
+npm test        # file check, boot + render, touch + toolbar, god tools, roof / rain, god powers, random events, 36,000-tick soak
 ```
 
 ## Credits
