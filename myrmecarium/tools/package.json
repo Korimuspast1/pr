@@ -10,7 +10,9 @@
     "tools": "node god-tools.mjs",
     "soak": "node soak.mjs",
     "touch": "node touch.mjs",
-    "test": "node check.mjs && node smoke.mjs && node touch.mjs && node god-tools.mjs && node soak.mjs"
+    "test": "node check.mjs && node smoke.mjs && node touch.mjs && node god-tools.mjs && node roof.mjs && node powers.mjs && node soak.mjs",
+    "roof": "node roof.mjs",
+    "powers": "node powers.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

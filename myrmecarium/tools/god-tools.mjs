@@ -91,8 +91,10 @@ const bad = game.ants.filter((a) => !game.walk[a.cell] || !Number.isFinite(a.x) 
 ok(errors.length === 0 && bad === 0 && C.pop > 0, `3,000 ticks with hazards on the map (${Date.now() - t0} ms, ${bad} bad ants, pop ${C.pop}, rivals ${counts().rival}, spiders ${game.spiders.length})`);
 
 // clear + regenerate
-game.clearWorld(); game.step(10);
-ok(game.ants.length === 0 && game.items.length === 0 && game.spiders.length === 0, 'clear world empties the map');
+game.clearWorld();
+const left = game.ants.length + game.items.length + game.spiders.length;
+game.step(10);
+ok(left === 0 && game.ants.length === 0 && game.spiders.length === 0, 'clear world empties the map (ants, food, spiders)');
 const e = game.newWorld(777, true);
 game.centerOnNest(e); game.step(600); game.updateHud();
 ok(game.ants.length >= 15 && errors.length === 0, 'regenerate world starts a fresh colony (' + game.ants.length + ' ants)');

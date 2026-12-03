@@ -17,7 +17,7 @@ const client = (wx, wy) => [((wx * 4 - game.cam.x) * game.cam.S) / dpr, ((wy * 4
 
 // toolbar
 const bar = [...doc.getElementById('bar').querySelectorAll('button')];
-ok(bar.length === 7 && bar[0].dataset.tool === 'pan' && bar[0].classList.contains('on'), 'bottom toolbar shows the 7 tools, PAN active');
+ok(bar.length === 8 && bar.map((b) => b.dataset.tool).join(',') === 'pan,dig,fill,spawn,beacon,power,weather,inspect' && bar[0].classList.contains('on'), 'bottom toolbar shows the 8 tools, PAN active');
 ok(doc.getElementById('sub').classList.contains('hide'), 'no sub-toolbar for PAN');
 bar[1].click();
 ok(bar[1].classList.contains('on') && !bar[0].classList.contains('on') && !doc.getElementById('sub').classList.contains('hide'), 'tapping DIG activates it and opens its options');
@@ -27,8 +27,18 @@ subs[2].click();
 const subs2 = [...doc.getElementById('sub').querySelectorAll('button')];
 ok(subs2[2].classList.contains('on') && !subs2[1].classList.contains('on'), 'tapping an option selects it');
 bar[5].click();
+const power = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
+ok(['LIGHTNING', 'METEOR', 'FIRE', 'LAVA', 'SHOWER', 'TREE', 'BUSH', 'FLOWER', 'HEAL', 'ERASE'].every((l) => power.includes(l)) && power[0] === 'LIGHTNING' && doc.getElementById('sub').querySelector('button').classList.contains('on'), 'POWER options: lightning, meteor, fire, lava, shower, planting, heal, erase');
+bar[6].click();
 const world = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
 ok(world.includes('RAIN') && world.includes('SUNNY') && world.includes('5X') && world.includes('CLEAR') && world.includes('REGEN'), 'WORLD options: weather, speed, clear, regenerate');
+ok(['DAWN', 'NOON', 'DUSK', 'NIGHT'].every((l) => world.includes(l)), 'WORLD options: time of day');
+bar[7].click();
+ok(doc.getElementById('sub').classList.contains('hide'), 'INSPECT has no sub-toolbar');
+const dusk = world.indexOf('DUSK');
+bar[6].click();
+[...doc.getElementById('sub').querySelectorAll('button')][dusk].click();
+ok(Math.abs(game.dayT - 0.73) < 1e-9, 'DUSK sets the time of day');
 bar[0].click();
 doc.getElementById('b-eye').click();
 ok(game.showPhero === true && doc.getElementById('b-eye').classList.contains('on'), 'eye button toggles the pheromone overlay');

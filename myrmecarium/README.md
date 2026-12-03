@@ -15,13 +15,21 @@ A pixel-art ant colony god sandbox that runs from a single HTML file.
 |---|---|
 | PAN | One finger drags the camera, two fingers pinch-zoom (always). |
 | DIG / FILL | Tap or drag to tunnel through earth, or build it back up with dirt, stone, sand or clay. |
-| SPAWN | Workers, soldiers, a queen; berries, sugar crumbs, dead beetles, leaves; spiders, a rival colony, a flood, toxin. |
+| SPAWN | Workers, soldiers, a queen; berries, seeds, sugar crumbs, dead beetles, leaves; spiders, a rival colony, a flood, toxin. |
 | ORDER | Drop a *Dig here*, *Gather here* or *Attack here* pheromone beacon. |
-| WORLD | Rain / sunny / cloudy / auto weather, 1x / 2x / 5x speed, clear or regenerate the world. |
+| POWER | Lightning, meteor, fire, lava, a local rain cloud; plant a tree, bush or flower; heal every ant; erase whatever is under the finger. |
+| WORLD | Rain / sunny / cloudy / auto weather, time of day, 1x / 2x / 5x speed, clear or regenerate the world. |
 | INSP | Tap an ant to track its role, task, cargo and health; follow it with the camera. |
 
+Rain is physical: every drop falls from the sky and stops at the first solid tile in its
+column. A roof, an overhang or a mound therefore keeps everything under it dry — build a
+house and the inside stays dry while it pours outside; punch a hole in the roof and the
+rain comes in through that one column. Water pools, runs off edges, soaks into soil and
+puts out fire; lava melts its way down, burns what it touches and turns to stone when it
+meets water. Fire burns plants and the grass around them, then dies out.
+
 The eye button toggles the pheromone overlay, the pause button stops time, `?` reopens
-the help card. On a keyboard: `1`–`7` pick tools, `Space` pauses, `P` toggles the overlay.
+the help card. On a keyboard: `1`–`8` pick tools, `Space` pauses, `P` toggles the overlay.
 `?seed=12345` in the URL makes the world, the weather and every ant decision reproducible.
 
 ## Building the APK
@@ -39,7 +47,7 @@ debug key so it can be installed directly.
 ```bash
 cd tools
 npm install
-npm test        # self-contained file check, boot + render, touch + toolbar, every god tool, 36,000-tick soak
+npm test        # file check, boot + render, touch + toolbar, god tools, roof / rain, god powers, 36,000-tick soak
 ```
 
 ## Credits
