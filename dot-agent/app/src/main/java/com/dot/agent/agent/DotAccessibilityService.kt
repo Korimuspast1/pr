@@ -322,7 +322,7 @@ class DotAccessibilityService : AccessibilityService() {
     }
 
     @android.annotation.SuppressLint("WrongThread")
-    private fun AccessibilityService.TakeScreenshotResult.toBitmap(): Bitmap? = runCatching {
+    private fun AccessibilityService.ScreenshotResult.toBitmap(): Bitmap? = runCatching {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             hardwareBuffer?.toBitmap(width, height, PixelFormat.RGBA_8888)
         } else {

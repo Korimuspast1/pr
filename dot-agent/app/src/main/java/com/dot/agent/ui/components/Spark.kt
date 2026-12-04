@@ -27,8 +27,9 @@ fun Spark(
     brush: Brush = BubbleGradient,
     alpha: Float = 1f,
 ) {
+    val diameter = size.toPx()
     Canvas(modifier = modifier.size(size)) {
-        drawPath(path = sparkPath(size.toPx()), brush = brush, alpha = alpha)
+        drawPath(path = sparkPath(diameter), brush = brush, alpha = alpha)
     }
 }
 
