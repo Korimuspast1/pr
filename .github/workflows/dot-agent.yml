@@ -99,7 +99,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk=$(ls dot-agent/app/build/outputs/apk/debug/*.apk | head -1)
+          gradle_apk=$(ls dot-agent/app/build/outputs/apk/debug/*.apk | head -1)
+          apk="dot-agent/artifacts/Dot-debug.apk"
+          mkdir -p dot-agent/artifacts
+          cp "$gradle_apk" "$apk"
           tag="dot-v0.1.0-build-${GITHUB_RUN_NUMBER}"
           name="Dot ${GITHUB_RUN_NUMBER} (debug)"
           if gh release view "$tag" >/dev/null 2>&1; then
