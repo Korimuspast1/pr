@@ -21,4 +21,8 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MonoScan3D"
-include(":app", ":dotsagent")
+if (providers.gradleProperty("onlyDotsAgent").orNull == "true") {
+    include(":dotsagent")
+} else {
+    include(":app", ":dotsagent")
+}

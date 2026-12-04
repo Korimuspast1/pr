@@ -55,10 +55,10 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon --console=plain :dotsagent:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/test.log"
+          ./gradlew -PonlyDotsAgent=true --no-daemon --console=plain :dotsagent:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/test.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 50 "$RUNNER_TEMP/test.log" | while IFS= read -r line; do
+            grep -E "^e:|FAILURE:|What went wrong|^> |Exception|FAILED|AiApiClientTest" "$RUNNER_TEMP/test.log" | tail -n 9 | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
           fi
@@ -68,10 +68,10 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon --console=plain :dotsagent:assembleDebug :dotsagent:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew -PonlyDotsAgent=true --no-daemon --console=plain :dotsagent:assembleDebug :dotsagent:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 60 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+            grep -E "^e:|FAILURE:|What went wrong|^> |Exception|ERROR:|AAPT:" "$RUNNER_TEMP/build.log" | head -n 9 | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
           fi
@@ -99,12 +99,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out-apk"
           out="$RUNNER_TEMP/out-apk/DotsAgent.apk"
 
-          if command -v apksigner >/dev/null 2>&1; then
-            SIGNER="apksigner"
-          else
-            bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
-            SIGNER="${bt}apksigner"
-          fi
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          SIGNER="${bt}apksigner"
+          AAPT2="${bt}aapt2"
 
           "$SIGNER" sign \
             --ks "$RUNNER_TEMP/dots-release.jks" \
@@ -117,9 +114,14 @@ jobs:
             --out "$out" \
             "$unsigned"
 
-          "$SIGNER" verify --verbose "$out" | head -n 10
+          "$SIGNER" verify --verbose "$out" | grep -E "Verified|v1|v2|v3" | head -n 4 | while IFS= read -r line; do
+            echo "::notice::$line"
+          done
+          badge=$("$AAPT2" dump badging "$out" | head -n 2 | tr '\n' ' ')
+          echo "::notice::APK Badging: $badge"
+          echo "::notice::Signed DotsAgent.apk — $(du -h "$out" | cut -f1) — SHA256: $(sha256sum "$out" | cut -d' ' -f1)"
+
           cp dotsagent/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/out-apk/DotsAgent-debug.apk"
-          echo "::notice::Signed DotsAgent.apk ($(du -h "$out" | cut -f1))"
 
       - name: Upload Signed DotsAgent APK
         uses: actions/upload-artifact@v4
