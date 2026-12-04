@@ -119,7 +119,7 @@ object Permissions {
         for (intent in oemAutostartIntents()) {
             if (runCatching { context.startActivity(intent); true }.getOrDefault(false)) return true
         }
-        return AppLauncher.openAppSettings(context)
+        return AppLauncher.openAppSettings(context, context.packageName)
     }
 
     fun requestBatteryExemption(context: Context): Boolean = runCatching {
