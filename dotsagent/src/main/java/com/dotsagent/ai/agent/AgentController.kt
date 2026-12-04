@@ -212,7 +212,7 @@ class AgentController(
         AgentForegroundService.updateIdleOrStop(appContext)
     }
 
-    fun openHistoricalSession(session: TaskSession) {
+    fun loadHistoricalSession(session: TaskSession) {
         if (_uiState.value.runState.isBusy) return
         _uiState.update {
             it.copy(
