@@ -156,7 +156,8 @@ class BubbleController(
 
     private fun hidePanelSoftKeyboard() {
         val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
-        imm?.hide(android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        val token = panelView?.windowToken
+        if (imm != null && token != null) imm.hideSoftInputFromWindow(token, 0)
     }
 
     private fun startListening() {

@@ -1,7 +1,6 @@
 package com.dot.agent.agent
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -44,21 +43,19 @@ class DotAccessibilityService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val gestureExecutor = Executors.newSingleThreadExecutor()
 
+    /**
+     * Everything about gestures, screenshots and event types is declared in
+     * res/xml/accessibility_service_config.xml, so there is nothing to poke at
+     * here beyond remembering that we are alive.
+     */
     override fun onServiceConnected() {
         super.onServiceConnected()
         live = this
-        serviceInfo = (serviceInfo ?: AccessibilityServiceInfo()).apply {
-            eventTypes = AccessibilityServiceInfo.EVENT_TYPE_WINDOW_STATE_CHANGED or
-                AccessibilityServiceInfo.EVENT_TYPE_WINDOW_CONTENT_CHANGED
-            feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-                AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS or
-                AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
-            notificationTimeout = 120
-        }
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onBind(intent: android.content.Intent?): android.os.IBinder? = null
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) = Unit
 
     override fun onInterrupt() = Unit
 

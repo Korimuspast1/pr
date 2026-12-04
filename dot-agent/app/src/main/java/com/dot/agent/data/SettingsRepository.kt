@@ -88,6 +88,14 @@ object SettingsRepository {
         context.dotDataStore.edit { prefs -> prefs[KEY] = encode(state) }
     }
 
+    @Volatile
+    private var appContext: Context? = null
+
+    /** Called once from [com.dot.agent.DotApplication] so writes can hit disk. */
+    fun attach(context: Context) {
+        appContext = context.applicationContext
+    }
+
     suspend fun update(transform: (DotState) -> DotState) = mutex.withLock {
         val context = appContext
             ?: throw IllegalStateException("SettingsRepository не инициализирован")
