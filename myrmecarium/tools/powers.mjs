@@ -29,6 +29,9 @@ function script(g, log) {
   const lx = 40.5, ly = s(40) - 0.5, a0 = airIn(lx, ly, 4);
   g.doPower('p_bolt', lx, ly);
   R.flash = g.flash; R.boltCrater = airIn(lx, ly, 4) - a0;
+  const lx2 = 20.5, ly2 = s(20) + 14, a1 = airIn(lx2, ly2, 4);      // a second strike into solid ground: the crater is easier to measure there
+  g.doPower('p_bolt', lx2, ly2);
+  R.boltCraterDeep = airIn(lx2, ly2, 4) - a1;
   g.step(30);
 
   // ---- meteor ----------------------------------------------------------------------
@@ -183,9 +186,11 @@ function script(g, log) {
   R.day = wasDay ? g.light > 0.5 : g.light < 0.5;
 
   // ---- storm: heavy rain, wind and lightning for a while -------------------------------------------------
+  const bolts0 = g.boltCount;
   g.doPower('p_storm', 0, 0);
   let stormPeak = 0, stormDrops = 0, stormBolts = 0;
-  for (let k = 0; k < 360; k++) { g.step(5); stormPeak = Math.max(stormPeak, g.storm); stormDrops = Math.max(stormDrops, g.drops.n); if (g.flash > 0.3) stormBolts++; }
+  for (let k = 0; k < 360; k++) { g.step(5); stormPeak = Math.max(stormPeak, g.storm); stormDrops = Math.max(stormDrops, g.drops.n); }
+  stormBolts = g.boltCount - bolts0;
   R.stormPeak = stormPeak; R.stormDrops = stormDrops; R.stormBolts = stormBolts;
   g.step(300);
   R.stormOver = g.storm < 0.05;
@@ -202,7 +207,7 @@ script(first.game, (r) => { R = r; });
 const { game, errors, canvas, shot } = first;
 const { TP } = game.constants;
 
-ok(R.flash >= 0.45 && R.boltCrater >= 6, `lightning strikes with a flash and leaves a crater (${R.boltCrater} cells)`);
+ok(R.flash >= 0.45 && R.boltCrater >= 3 && R.boltCraterDeep >= 8, `lightning strikes with a flash and leaves a crater (${R.boltCrater} cells at the surface, ${R.boltCraterDeep} underground)`);
 ok(R.meteorsInFlight === 1 && R.flight < 400 && R.shake > 3 && R.meteorCrater > 40, `meteor flies in, hits with a shockwave and digs a crater (${R.meteorCrater} cells, ${R.flight} ticks)`);
 ok(R.fireLit > 0 && R.fireOut && R.bushDead && R.bushBurnt > 0 && R.scorch > 0, `fire burns the bush (${R.bushBurnt} plant cells), scorches the ground (${R.scorch} cells) and dies out after ${R.burnTicks} ticks`);
 ok(R.firePeak < 1500 && R.scorch < 900, `fire stays local (peak ${R.firePeak} burning cells)`);

@@ -84,6 +84,7 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
   <div class="chip"><img id="i-gem" alt=""><b id="s-gem">0</b></div>
   <div class="chip"><canvas id="i-time" width="24" height="24"></canvas><b id="s-time">DAY 1</b></div>
   <div class="chip wide" id="s-pop2"></div>
+  <div class="chip wide" id="s-clim"></div>
 </div>
 <div id="top">
   <button class="btn sq" id="b-eye" aria-label="Pheromone view"><img alt=""></button>
@@ -97,6 +98,7 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
     <span class="k">ROLE</span><span class="v big" id="in-role">-</span>
     <span class="k">TASK</span><span class="v" id="in-task">-</span>
     <span class="k">CARRY</span><span class="v" id="in-carry">-</span>
+    <span class="k">NEEDS</span><span class="v" id="in-need">-</span>
     <span class="k">HP</span><span class="v"><span class="hp"><i id="in-hp"></i></span></span>
   </div>
   <div class="side">
@@ -112,7 +114,8 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
     <h2>GOD SANDBOX</h2>
     <p><b>PAN</b> - DRAG TO MOVE, PINCH TO ZOOM. TWO FINGERS ALWAYS ZOOM AND PAN.</p>
     <p><b>DIG / FILL</b> - TAP OR DRAG TO TUNNEL THROUGH EARTH OR BUILD IT BACK UP.</p>
-    <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS.</p>
+    <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS, AND THE OTHER ANIMALS: APHIDS, LADYBUGS, CATERPILLARS, BUTTERFLIES, BEES, FLIES, FIREFLIES, SNAILS, GRASSHOPPERS, STAG BEETLES, WOODLICE, EARTHWORMS, CENTIPEDES AND FROGS.</p>
+    <p>ANTS LIVE A FULL LIFE: THEY GET HUNGRY AND EAT FROM THE STOREROOM, KEEP APHIDS LIKE CATTLE AND MILK THEIR HONEYDEW, HUNT SMALL PREY, SCOUT THE SURFACE, TEND THE QUEEN AND THE BROOD, SLEEP AT NIGHT, GROW OLD AND BURY THEIR DEAD. TAP ANY ANIMAL TO SEE WHAT IT IS UP TO.</p>
     <p><b>ORDER</b> - DROP A <b>DIG HERE</b>, <b>GATHER HERE</b> OR <b>ATTACK HERE</b> BEACON AND WATCH THE COLONY ANSWER.</p>
     <p><b>POWER</b> - LIGHTNING, METEOR, EARTHQUAKE, TORNADO, STORM, WIND, FIRE, LAVA, VOLCANO, FREEZE, A RAIN CLOUD, A FOOD RAIN, PLANTING, CLONING, A GIANT ANT, HEALING, ERASING AND DAY / NIGHT.</p>
     <p><b>WORLD</b> - WEATHER, TIME OF DAY, TIME SPEED, CLEAR OR REGENERATE THE WORLD.</p>
@@ -120,6 +123,7 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
     <p>ANTS NAVIGATE BY PHEROMONE TRAILS. TAP THE EYE BUTTON TO SEE THEM.</p>
     <p>RAIN FALLS FROM THE SKY AND STOPS AT THE FIRST ROOF, SO ANYTHING YOU BUILD KEEPS THE INSIDE DRY.</p>
     <p>THE WORLD ALSO BRINGS ITS OWN SURPRISES: STORMS, HEAT WAVES, FLOODS, FROST, METEORS AND MORE. SWITCH THEM OFF UNDER <b>WORLD - EVENTS</b>.</p>
+    <p>THE WORLD IS A GLASS TERRARIUM ON A TABLE: PEBBLES AND CHARCOAL DRAIN THE BOTTOM, THE LID CARRIES A HEAT LAMP AND A VENT, AND THE GAUGES ON THE PLINTH SHOW TEMPERATURE AND HUMIDITY. ZOOM OUT TO SEE THE WHOLE TANK.</p>
     <button class="btn" id="b-ok">START</button>
   </div>
 </div>
@@ -147,6 +151,8 @@ const d2 = (a, b) => { const dx = a.x - b.x, dy = a.y - b.y; return dx * dx + dy
 
 /* ---------- world dimensions (tiles) and art pixels per tile ---------- */
 const TW = 240, TH = 400, TP = 4, N = TW * TH, SKY = 100, PW = TW * TP, PH = TH * TP, SURF_BAND = 4;
+const MX = 56, MT = 72, MB = 104;      // the room around the tank, in art px: wall at the sides, lid and lamp above, plinth and table below
+const DRAIN = 22;                      // the bottom rows of the tank are drainage pebbles, charcoal and the floor
 
 /* ---------- tile / decor / item / task constants ---------- */
 const T_AIR = 0, T_SOIL = 1, T_DIRT = 2, T_CLAY = 3, T_STONE = 4, T_BEDROCK = 5, T_SAND = 6, T_ROOT = 7;
@@ -155,9 +161,9 @@ const DIG_TIME = [0.32, 0.3, 0.52, 0.8, 0, 0, 0.2, 0.65];
 const TILE_NAME = ['AIR', 'SOFT SOIL', 'HARD DIRT', 'CLAY', 'STONE', 'BEDROCK', 'SAND', 'ROOT'];
 const D_LEAF = 1, D_TRUNK = 2, D_BERRY = 3, D_BUSH = 4, D_BBERRY = 5, D_STEM = 6, D_BUD = 7;
 const E_SEED = 1, E_ORE = 2, E_GEM = 3, E_CHEST = 4;
-const I_SEED = 1, I_BERRY = 2, I_SUGAR = 3, I_BEETLE = 4, I_LEAF = 5, I_CORPSE = 6, I_SPIDER = 7, I_DIRT = 20, I_EGG = 21;
-const FOOD_VAL = [0, 2, 4, 6, 12, 1, 0, 30];
-const ITEM_NAME = ['-', 'SEED', 'BERRY', 'SUGAR', 'BEETLE', 'LEAF', 'CORPSE', 'SPIDER', '', '', '', '', '', '', '', '', '', '', '', '', 'DIRT', 'EGG'];
+const I_SEED = 1, I_BERRY = 2, I_SUGAR = 3, I_BEETLE = 4, I_LEAF = 5, I_CORPSE = 6, I_SPIDER = 7, I_HONEY = 8, I_MEAT = 9, I_DIRT = 20, I_EGG = 21;
+const FOOD_VAL = [0, 2, 4, 6, 12, 1, 0, 30, 2, 3];
+const ITEM_NAME = ['-', 'SEED', 'BERRY', 'SUGAR', 'BEETLE', 'LEAF', 'CORPSE', 'SPIDER', 'HONEYDEW', 'MEAT', '', '', '', '', '', '', '', '', '', '', 'DIRT', 'EGG'];
 const TREASURE = [0, 0, 1, 5, 25];
 const C_QUEEN = 0, C_STORAGE = 1, C_NURSERY = 2, C_TRASH = 3;
 const CH_NAME = ['QUEEN CHAMBER', 'STORAGE', 'NURSERY', 'TRASH DUMP'];
@@ -167,9 +173,11 @@ const HP = [10, 30, 160], SPEED = [6.0, 5.2, 0.8];
 const B_EGG = 0, B_LARVA = 1, B_PUPA = 2;
 const MAX_ANTS = 520, MAX_ITEMS = 600;
 const TK_IDLE = 0, TK_FORAGE = 1, TK_TOITEM = 2, TK_TOFOOD = 3, TK_DIG = 4, TK_DIRT = 5, TK_FETCH = 6, TK_FEED = 7, TK_EGG = 8,
-  TK_TRASH = 9, TK_FLEE = 10, TK_GUARD = 11, TK_ALARM = 12, TK_FIGHT = 13, TK_QUEEN = 14, TK_RAID = 15;
+  TK_TRASH = 9, TK_FLEE = 10, TK_GUARD = 11, TK_ALARM = 12, TK_FIGHT = 13, TK_QUEEN = 14, TK_RAID = 15, TK_HERD = 16, TK_EAT = 17, TK_REST = 18, TK_ACT = 19;
 const TASK_NAME = ['IDLE', 'FORAGING', 'GOING TO FOOD', 'STORING FOOD', 'DIGGING', 'HAULING DIRT', 'FETCHING FOOD', 'FEEDING',
-  'MOVING AN EGG', 'CLEANING', 'FLEEING', 'GUARDING', 'ANSWERING ALARM', 'FIGHTING', 'LAYING EGGS', 'RAIDING'];
+  'MOVING AN EGG', 'CLEANING', 'FLEEING', 'GUARDING', 'ANSWERING ALARM', 'FIGHTING', 'LAYING EGGS', 'RAIDING', 'TENDING APHIDS', 'EATING', 'SLEEPING', 'KEEPING BUSY'];
+const ACT_GROOM = 0, ACT_SCOUT = 1, ACT_ATTEND = 2, ACT_NURSE = 3, ACT_TALK = 4;
+const ACT_NAME = ['GROOMING ITSELF', 'SCOUTING THE SURFACE', 'ATTENDING THE QUEEN', 'TENDING THE BROOD', 'TALKING TO A NESTMATE'];
 const B_DIG = 0, B_GATHER = 1, B_ATTACK = 2;
 
 /* ---------- seeded RNG + value noise ---------- */
@@ -389,9 +397,39 @@ function shadeSky(i, x, y, px0, py0) {
     }
   }
 }
+function shadeDrain(x, y, px0, py0) {      // the layered bottom every real terrarium has: pebbles, charcoal, floor
+  const gy = y - (TH - DRAIN), cs = 6;
+  for (let py = 0; py < TP; py++) {
+    let pi = px0 + (py0 + py) * PW;
+    for (let px = 0; px < TP; px++, pi++) {
+      const wx = px0 + px, wy = py0 + py, n = nz[pi];
+      let c;
+      if (gy >= DRAIN - 7) c = (n & 7) === 0 ? 0x3a3634 : 0x1c1a19;                                    // floor slab
+      else if (gy >= DRAIN - 10) c = (n & 7) === 0 ? 0x5a5652 : (n & 3) === 0 ? 0x2c2a28 : 0x161514;      // charcoal
+      else {
+        const gx = (wx / cs) | 0, gyy = (wy / cs) | 0;
+        let best = 99, bk = 0, bj = 0, bdx = 0, bdy = 0;
+        for (let j = gyy - 1; j <= gyy + 1; j++) for (let k = gx - 1; k <= gx + 1; k++) {
+          const dx = wx + 0.5 - (k + 0.5 + (hash2(k, j, 901) - 0.5) * 0.7) * cs, dy = wy + 0.5 - (j + 0.5 + (hash2(k, j, 902) - 0.5) * 0.7) * cs, d = dx * dx + dy * dy;
+          if (d < best) { best = d; bk = k; bj = j; bdx = dx; bdy = dy; }
+        }
+        const r = 2 + hash2(bk, bj, 903) * 1.1;
+        if (best > r * r) c = 0x17120e;
+        else {
+          const h = hash2(bk, bj, 904), l = (bdx + bdy) / r;
+          c = h < 0.34 ? 0x8d877f : h < 0.67 ? 0x6c6761 : 0xa89c88;
+          if (l < -0.55) c = h < 0.34 ? 0xb0aaa2 : h < 0.67 ? 0x8e8983 : 0xc8bca6;
+          else if (l > 0.6) c = h < 0.34 ? 0x625d58 : h < 0.67 ? 0x4b4743 : 0x7a7062;
+        }
+      }
+      td[pi] = 0xff000000 | (((c >> 16) & 255) << 16) | (((c >> 8) & 255) << 8) | (c & 255);
+    }
+  }
+}
 function shadeTile(x, y) {
   if (x < 0 || y < 0 || x >= TW || y >= TH) return;
   const i = x + y * TW, px0 = x * TP, py0 = y * TP, t = tile[i];
+  if (t && y >= TH - DRAIN) { shadeDrain(x, y, px0, py0); return; }
   if (t === T_AIR) { if (ice[i]) shadeIce(i, x, y, px0, py0); else if (y >= ground[x]) shadeTunnel(i, x, y, px0, py0); else shadeSky(i, x, y, px0, py0); return; }
   const pal = PAL[t];
   const eU = y > 0 && tile[i - TW] === 0, eD = y < TH - 1 && tile[i + TW] === 0;
@@ -965,6 +1003,7 @@ function explode(wx, wy, r, burn) {
   for (const t of trees) if (!t.dead && Math.abs(t.x - wx) < r + 1 && Math.abs(t.base - wy) < r + 3) fellTree(t.x - 1);
   for (const a of ants) if (!a.dead && Math.hypot(a.x - wx, a.y - wy) < r + 1.2) killAnt(a);
   for (const sp of spiders) if (!sp.dead && Math.hypot(sp.x - wx, sp.y - wy) < r + 1.5) killSpider(sp);
+  for (const c of critters) if (!c.dead && Math.hypot(c.x - wx, c.y - wy) < r + 1.2) killCritter(c);
   for (const it of items) if (!it.dead && !it.stored && Math.hypot(it.x - wx, it.y - wy) < r) it.dead = true;
   for (const b of brood) if (!b.dead && Math.hypot(b.x - wx, b.y - wy) < r + 1) { b.dead = true; if (b.ch) { b.ch.occ[chIndex(b.ch, b.cell)] = 0; b.ch.n--; } }
   for (let k = 0; k < 26; k++) particle(wx * TP + (rand() - 0.5) * r * TP, wy * TP + (rand() - 0.5) * r * TP, (rand() - 0.5) * 70, -30 + (rand() - 0.5) * 70, 0.3 + rand() * 0.5, k & 1 ? 0xffc23a : 0xff6a1a, 60);
@@ -1127,6 +1166,7 @@ function surfaceCell(x) {      // cell a surface walker stands on in column x (o
 function walkSurface(e, tx) {      // aim at the surface cell of column tx; false when that column cannot be walked on
   const c = surfaceCell(tx);
   if (c < 0) return false;
+  if (water[c] > 3 && water[e.cell] <= 3) return false;      // nobody wades into deep water from dry land
   nodePos(c); e.tx = _nx; e.ty = _ny;
   return true;
 }
@@ -1160,6 +1200,40 @@ function followField(a, field, centre) {
       px = a.x;
     }
     bv = v; best = j; bxx = px; byy = py;
+  }
+  if (best < 0 && (a.y | 0) < ground[a.x | 0]) {      // a step in the surface: the way on is the neighbouring column's walking cell
+    const x = a.x | 0;
+    for (let dx = -1; dx <= 1; dx += 2) {
+      const nx = x + dx;
+      if (nx < 1 || nx > TW - 2) continue;
+      const c0 = surfaceCell(nx);
+      if (c0 >= 0 && field[c0] < bv) { bv = field[c0]; best = c0; nodePos(c0); bxx = _nx; byy = _ny; }
+    }
+  }
+  if (best < 0) {      // a tie: a neighbour on the same level that has a way down is the way on
+    for (let q = 0; q < 8 && best < 0; q++) {
+      const k = (k0 + q) & 7, dx = DX8[k], dy = DY8[k], j = c + dx + dy * TW;
+      if (!walk[j] || field[j] !== bv) continue;
+      let px, py;
+      if (centre) { px = (j % TW) + 0.5; py = ((j / TW) | 0) + 0.5; }
+      else { nodePos(j); px = _nx; py = _ny; }
+      if (dx && dy && !lineWalkable(a.x, a.y, px, py)) {
+        if (!walk[(a.x | 0) + (py | 0) * TW] || !lineWalkable(a.x, a.y, a.x, py)) continue;
+        px = a.x;
+      }
+      let down = false;
+      for (let m = 0; m < 8 && !down; m++) {
+        const mx = DX8[m], my = DY8[m], j2 = j + mx + my * TW;
+        if (!walk[j2] || field[j2] >= bv) continue;
+        if (mx && my) {
+          nodePos(j2);
+          if (!lineWalkable(px, py, _nx, _ny) && !(walk[(px | 0) + (_ny | 0) * TW] && lineWalkable(px, py, px, _ny))) continue;
+        }
+        down = true;
+      }
+      if (!down) continue;
+      best = j; bxx = px; byy = py;
+    }
   }
   if (best < 0) return false;
   a.tx = bxx; a.ty = byy;
@@ -1197,9 +1271,12 @@ function stepToward(e, sp) {
   if (d <= sp || d < 0.02) { e.x = e.tx; e.y = e.ty; e.arrived = true; return true; }
   const nx = e.x + (dx / d) * sp, ny = e.y + (dy / d) * sp, cx = e.x | 0, cy = e.y | 0;
   let mx = 0, my = 0;
+  const sx = dx > 0 ? sp : -sp, sy = dy > 0 ? sp : -sp;
   if (walk[(nx | 0) + (ny | 0) * TW]) { mx = nx; my = ny; }
   else if ((nx | 0) !== cx && walk[(nx | 0) + cy * TW]) mx = nx;          // slide along one axis, but only if that really moves
   else if ((ny | 0) !== cy && walk[cx + (ny | 0) * TW]) my = ny;
+  else if (Math.abs(dx) > 0.01 && walk[((e.x + sx) | 0) + cy * TW]) mx = e.x + sx;      // hard against a corner (a ledge, a wall): go round it one axis at a time
+  else if (Math.abs(dy) > 0.01 && walk[cx + ((e.y + sy) | 0) * TW]) my = e.y + sy;
   if (!mx && !my) { e.arrived = true; e.blocked = true; return true; }      // boxed in: the caller picks another target
   if (mx) e.x = mx;
   if (my) e.y = my;
@@ -1209,12 +1286,12 @@ function stepToward(e, sp) {
 }
 
 /* ---------- entities ---------- */
-const ants = [], brood = [], items = [], spiders = [], beacons = [], plans = [], chambers = [], alarms = [], floats = [];
+const ants = [], brood = [], items = [], spiders = [], critters = [], beacons = [], plans = [], chambers = [], alarms = [], floats = [];
 const planCells = new Set();
 let nextId = 1;
 function mkColony(id) {
   const f = () => new Uint16Array(N).fill(65535);
-  return { id, queen: null, entrance: -1, home: f(), fQueen: f(), fStorage: f(), fNursery: f(), fTrash: f(),
+  return { id, queen: null, entrance: -1, home: f(), fQueen: f(), fStorage: f(), fFood: f(), fStore: f(), foodSrc: 0, fNursery: f(), fTrash: f(),
     pop: 0, nW: 0, nS: 0, broodN: 0, foodN: 0, food: 0, treasure: 0, diggers: 0, foragers: 0, nurses: 0, cleaners: 0, active: true };
 }
 const colonies = [mkColony(0), mkColony(1)];
@@ -1223,7 +1300,8 @@ function spawnAnt(role, col, x, y) {
   const a = { isAnt: true, id: nextId++, role, col, x, y, cell: (x | 0) + (y | 0) * TW, tx: x, ty: y, arrived: true,
     task: role === R_QUEEN ? TK_QUEEN : TK_IDLE, st: 0, goal: -1, path: null, pi: 0, carry: 0, carryVal: 0,
     hp: HP[role], maxHp: HP[role], age: 0, cd: 0, hurt: 0, wait: rand() * 2, think: 0, dir: rand() < 0.5 ? 0 : 1, anim: rand() * 10,
-    tSince: 0, dead: false, ref: null, plan: null, prog: 0, wdir: 1, last: -1, post: 0, resume: 0, hunger: 0, lay: 5, blk: 0, blocked: false };
+    tSince: 0, dead: false, ref: null, plan: null, prog: 0, wdir: 1, last: -1, post: 0, resume: 0, hunger: 0, lay: 5, blk: 0, blocked: false,
+    rest: 0, act: 0, eaten: 0, avoid: null, avoidT: 0, life: role === R_QUEEN ? 3000 : role === R_SOLDIER ? 300 + rand() * 180 : 420 + rand() * 240 };
   ants.push(a);
   if (role === R_QUEEN) colonies[col].queen = a;
   return a;
@@ -1255,32 +1333,39 @@ function freeCell(ch) {
 }
 function storeItem(ch, kind, val, decay) {
   const k = freeCell(ch);
-  if (k < 0) return false;
+  if (k < 0) { foodFieldsDirty = true; return false; }
   const cell = ch.cells[k];
   const it = spawnItem(kind, (cell % TW) + 0.3 + rand() * 0.4, ((cell / TW) | 0) + 0.45 + rand() * 0.3, true);
   if (!it) return false;
   ch.occ[k] = 1; ch.n++;
   it.cell = cell; it.ch = ch; it.decay = decay || 0; it.val = val;
+  if (!chamberRoom(ch)) foodFieldsDirty = true;
   return true;
 }
-function takeStored(ch) {
+const BITE = 2;      // a meal is a bite out of a stored item; big items feed several ants
+function biteStored(ch) {
   let k = -1;
   for (let q = 0; q < ch.cap; q++) if (ch.occ[q]) { k = q; if (rand() < 0.3) break; }
   if (k < 0) return null;
   const c = ch.cells[k];
   for (const it of items) if (it.stored && it.cell === c && !it.dead) {
-    it.dead = true; ch.occ[k] = 0; ch.n--; return it;
+    it.val -= BITE;
+    if (it.val <= 0) { it.dead = true; ch.occ[k] = 0; ch.n--; foodFieldsDirty = true; }
+    return it;
   }
-  ch.occ[k] = 0; ch.n--;
+  ch.occ[k] = 0; ch.n--; foodFieldsDirty = true;
   return null;
 }
-function chamberCells(type) {
+function chamberHas(ch) { for (let q = 0; q < ch.cap; q++) if (ch.occ[q]) return true; return false; }
+function chamberRoom(ch) { for (let q = 0; q < ch.cap; q++) if (!ch.occ[q]) return true; return false; }
+function chamberCells(type, mode) {      // mode 1: only the chambers that hold something, 2: only the chambers with room
+  const ok = (c) => c.type === type && c.col === 0 && (!mode || (mode === 1 ? chamberHas(c) : chamberRoom(c)));
   let n = 0;
-  for (const c of chambers) if (c.type === type && c.col === 0) n += c.cap;
+  for (const c of chambers) if (ok(c)) n += c.cap;
   if (!n) return null;
   const out = new Int32Array(n);
   let k = 0;
-  for (const c of chambers) if (c.type === type && c.col === 0) for (let q = 0; q < c.cap; q++) out[k++] = c.cells[q];
+  for (const c of chambers) if (ok(c)) for (let q = 0; q < c.cap; q++) out[k++] = c.cells[q];
   return out;
 }
 function fieldAround(field, cell) {
@@ -1288,7 +1373,16 @@ function fieldAround(field, cell) {
   if (cell >= 0) { const x = cell % TW, y = (cell / TW) | 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < TW && yy < TH && walk[xx + yy * TW]) src.push(xx + yy * TW); } }
   if (src.length) computeField(field, src, src.length); else field.fill(65535);
 }
-let fieldsDirty = true;
+let fieldsDirty = true, foodFieldsDirty = true, foodFieldTick = -99;
+function refreshFoodFields() {      // where the food is and where there is room for more: both change as the stores fill and empty
+  foodFieldsDirty = false; foodFieldTick = tick;
+  const C = colonies[0], q = C.queen;
+  let src = chamberCells(C_STORAGE, 1);
+  C.foodSrc = src ? src.length : 0;
+  if (src) computeField(C.fFood, src, src.length); else C.fFood.fill(65535);
+  src = chamberCells(C_STORAGE, 2) || chamberCells(C_STORAGE);
+  if (src) computeField(C.fStore, src, src.length); else fieldAround(C.fStore, q ? q.cell : -1);
+}
 function refreshFields() {
   fieldsDirty = false;
   const C = colonies[0], q = C.queen;
@@ -1297,6 +1391,7 @@ function refreshFields() {
   if (q && walk[q.cell]) computeField(C.fQueen, [q.cell], 1); else C.fQueen.fill(65535);
   let src = chamberCells(C_STORAGE);
   if (src) computeField(C.fStorage, src, src.length); else fieldAround(C.fStorage, q ? q.cell : -1);
+  refreshFoodFields();
   src = chamberCells(C_NURSERY);
   if (src) computeField(C.fNursery, src, src.length); else fieldAround(C.fNursery, q ? q.cell : -1);
   src = chamberCells(C_TRASH);
@@ -1331,13 +1426,13 @@ const TILE_COL = [0x2c1d15, 0x6e4a2c, 0x573a24, 0x9a5b3a, 0x7b756f, 0x3a3538, 0x
 
 /* ---------- ant helpers ---------- */
 let tick = 0, simTime = 0, fieldBudget = 0, selected = null;
-function setTask(a, t) { a.task = t; a.st = 0; a.path = null; a.arrived = true; a.wait = 0; a.think = 0; a.repath = 0; }
+function setTask(a, t) { a.task = t; a.st = 0; a.path = null; a.arrived = true; a.wait = 0; a.think = 0; a.repath = 0; a.prog = 0; }
 function isSurface(a) { return (a.y | 0) < ground[a.x | 0]; }
 function dropCarry(a) {
   if (a.carry && a.carry !== I_EGG && a.carry !== I_DIRT) spawnItem(a.carry, a.x, a.y);
   a.carry = 0;
   const r = a.ref;
-  if (r) { if (r.feeder === a.id) r.feeder = 0; if (r.carrier === a.id) r.carrier = 0; if (r.taken === a.id) r.taken = 0; }
+  if (r) { if (r.feeder === a.id) r.feeder = 0; if (r.carrier === a.id) r.carrier = 0; if (r.taken === a.id) r.taken = 0; if (r.tender === a.id) r.tender = 0; }
   a.ref = null;
 }
 function releaseAll(a) {
@@ -1346,16 +1441,39 @@ function releaseAll(a) {
     if (r.feeder === a.id) r.feeder = 0;
     if (r.carrier === a.id) r.carrier = 0;
     if (r.taken === a.id) r.taken = 0;
+    if (r.tender === a.id) r.tender = 0;
     if (r.digger === a.id) { r.st = 0; r.digger = 0; }
   }
   a.ref = null;
   if (a.plan) { a.plan.workers--; a.plan = null; }
 }
-function nearestEnemy(a, R) {
+function nearestEnemy(a, R, soft) {      // soft: only things that really hurt ants (workers run from those, soldiers also chase thieves of aphids)
   let best = null, bd = R * R;
-  if (a.col === 0) for (const s of spiders) { if (s.dead) continue; const d = d2(a, s); if (d < bd) { bd = d; best = s; } }
-  for (const o of ants) { if (o.col === a.col || o.dead) continue; const d = d2(a, o); if (d < bd) { bd = d; best = o; } }
+  const skip = (o) => o === a.avoid && simTime < a.avoidT;      // something it could not get at: left alone for a while
+  if (a.col === 0) {
+    for (const s of spiders) { if (s.dead || skip(s)) continue; const d = d2(a, s); if (d < bd) { bd = d; best = s; } }
+    for (const c of critters) { if (c.dead || !c.foe || (soft && !c.danger) || skip(c)) continue; const d = d2(a, c); if (d < bd) { bd = d; best = c; } }
+  }
+  for (const o of ants) { if (o.col === a.col || o.dead || skip(o)) continue; const d = d2(a, o); if (d < bd) { bd = d; best = o; } }
   return best;
+}
+function nearestPrey(a, R) {      // small animals the colony hunts for meat
+  if (a.col !== 0) return null;
+  let best = null, bd = R * R;
+  for (const c of critters) { if (c.dead || !CRIT[c.kind].prey || c.air || (c === a.avoid && simTime < a.avoidT)) continue; const d = d2(a, c); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
+function herdAphid() {      // an aphid with honeydew ready that nobody is tending yet
+  let best = null, bd = 1e9;
+  const e = colonies[0].entrance >= 0 ? colonies[0].entrance % TW : TW >> 1;
+  for (const c of critters) { if (c.kind !== 'aphid' || c.dead || c.honey < 1 || c.tender) continue; const d = Math.abs(c.x - e); if (d < bd) { bd = d; best = c; } }
+  return best;
+}
+function hurtAnt(a, dmg) {
+  a.hp -= dmg; a.hurt = 0.2;
+  burst(a.x * TP, a.y * TP, 4, 0xe0503c, 60);
+  raiseAlarm(a.x, a.y, a.col);
+  if (a.hp <= 0) killAnt(a);
 }
 function nearestFood(a, R) {
   let best = null, bd = R * R;
@@ -1377,6 +1495,16 @@ function raiseAlarm(x, y, col) {
 function attack(a, e) {
   if (a.cd > 0) return;
   a.cd = a.role === R_SOLDIER ? 0.45 : 0.7;
+  if (e.isCritter) {
+    if (e.shell) { burst(e.x * TP, e.y * TP, 2, 0xecd49a, 40); return; }      // a snail in its shell
+    e.hp -= (a.role === R_SOLDIER ? 6 : a.role === R_QUEEN ? 3 : 2) * (a.big ? 3 : 1);
+    e.hurt = 0.18;
+    if (e.kind === 'woodlouse') { e.st = 1; e.t = 3; }
+    burst(e.x * TP, e.y * TP, 3, 0xe0503c, 60);
+    if (a.col === 0 && e.danger) { raiseAlarm(e.x, e.y, 0); phAdd(phAlarm, a.cell, 0.6); }      // harmless prey does not call out the guards
+    if (e.hp <= 0) killCritter(e);
+    return;
+  }
   e.hp -= (a.role === R_SOLDIER ? 6 : a.role === R_QUEEN ? 3 : 2) * (a.big ? 3 : 1);
   e.hurt = 0.18;
   burst(e.x * TP + 2, e.y * TP + 2, 3, 0xe0503c, 60);
@@ -1449,11 +1577,26 @@ function pickPost(a) {
   else if (r < 0.7) a.post = 1;
   else { a.goal = randomNestCell(); a.post = a.goal >= 0 ? 2 : 0; }
 }
+function wantRest(a) {      // night is for sleeping; the heat lamp keeps the colony up
+  if (a.rest < 0.35) return false;
+  if (a.rest > 1.3) return true;
+  return light < 0.2 && !lampOn && a.id % 5 < 4;
+}
+function startAct(a) {      // spare time is spent on something useful
+  if (a.col !== 0) return false;
+  const C = colonies[0], r = rand();
+  if (r < 0.14) { setTask(a, TK_ACT); a.act = ACT_GROOM; a.wait = 1.5 + rand() * 2.5; return true; }
+  if (r < 0.36) { setTask(a, TK_ACT); a.act = ACT_SCOUT; a.wait = 8 + rand() * 12; a.wdir = rand() < 0.5 ? -1 : 1; return true; }
+  if (r < 0.52) { const q = C.queen; if (q && !q.dead && d2(a, q) < 3600) { setTask(a, TK_ACT); a.act = ACT_ATTEND; a.ref = q; return true; } }
+  if (r < 0.68) { for (const b of brood) if (!b.dead && b.col === 0 && d2(a, b) < 1600) { setTask(a, TK_ACT); a.act = ACT_NURSE; a.ref = b; return true; } }
+  if (r < 0.84) { for (const o of ants) if (o !== a && !o.dead && o.col === 0 && o.task === TK_IDLE && o.arrived && d2(a, o) < 64) { setTask(a, TK_ACT); a.act = ACT_TALK; a.ref = o; return true; } }
+  return false;
+}
 function rivalDecide(a) {
   const C = colonies[1];
   if (a.role === R_WORKER) {
     if (nearestEnemy(a, 5)) { setTask(a, TK_FLEE); return; }
-    if (C.foragers < C.nW * 0.7 && C.foodN < 24) { C.foragers++; setTask(a, TK_FORAGE); return; }
+    if (a.hunger > 0.8 || (C.foragers < C.nW * 0.7 && C.foodN < 24)) { C.foragers++; setTask(a, TK_FORAGE); return; }
     setTask(a, TK_IDLE); return;
   }
   const e = nearestEnemy(a, 12);
@@ -1462,9 +1605,12 @@ function rivalDecide(a) {
   a.post = 0; setTask(a, TK_GUARD);
 }
 function soldierDecide(a) {
-  const e = nearestEnemy(a, 14);
+  const e = nearestEnemy(a, 14) || nearestPrey(a, 9);
   if (e) { a.ref = e; setTask(a, TK_FIGHT); return; }
   if (a.col !== 0) { rivalDecide(a); return; }
+  const C = colonies[0];
+  if (a.hunger > 0.8 && C.foodN > 0 && C.foodSrc > 0) { setTask(a, TK_EAT); return; }
+  if (wantRest(a)) { setTask(a, TK_REST); return; }
   let best = null, bd = 60 * 60;
   for (const al of alarms) { if (simTime - al.t > 14) continue; const d = d2(a, al); if (d < bd) { bd = d; best = al; } }
   if (best) { a.goal = best.cell; setTask(a, TK_ALARM); return; }
@@ -1473,10 +1619,16 @@ function soldierDecide(a) {
 function workerDecide(a) {
   const C = colonies[a.col];
   if (a.col !== 0) { rivalDecide(a); return; }
-  if (nearestEnemy(a, 7)) { raiseAlarm(a.x, a.y, 0); phAdd(phAlarm, a.cell, 1); setTask(a, TK_FLEE); return; }
+  if (nearestEnemy(a, 7, true)) { raiseAlarm(a.x, a.y, 0); phAdd(phAlarm, a.cell, 1); setTask(a, TK_FLEE); return; }
+  if (a.hunger > 0.8) {      // hungry: eat from the storeroom, or go and find something
+    if (C.foodN > 0 && C.foodSrc > 0) { setTask(a, TK_EAT); return; }
+    if (C.foragers < C.nW * 0.85) { C.foragers++; setTask(a, TK_FORAGE); return; }
+  }
+  if (wantRest(a)) { setTask(a, TK_REST); return; }
+  if (C.nW > 12 && rand() < 0.1 && startAct(a)) return;      // some of the spare time goes into scouting, grooming, tending and talk
   const q = C.queen;
-  if (q && !q.dead && q.hunger > 0.7 && !q.feeder && C.foodN > 0) { q.feeder = a.id; a.ref = q; setTask(a, TK_FETCH); return; }
-  if (C.nurses < C.nW * 0.35 && C.foodN > 0) {
+  if (q && !q.dead && q.hunger > 0.7 && !q.feeder && C.foodN > 0 && C.foodSrc > 0) { q.feeder = a.id; a.ref = q; setTask(a, TK_FETCH); return; }
+  if (C.nurses < C.nW * 0.35 && C.foodN > 0 && C.foodSrc > 0) {
     for (const b of brood) if (b.kind === B_LARVA && !b.fed && !b.feeder && !b.dead && b.col === 0) { b.feeder = a.id; a.ref = b; C.nurses++; setTask(a, TK_FETCH); return; }
   }
   if (hasNursery()) {
@@ -1485,12 +1637,16 @@ function workerDecide(a) {
   if (C.cleaners < C.nW * 0.2) {
     for (const it of items) if (it.kind === I_CORPSE && !it.taken && !it.stored && !it.dead) { it.taken = a.id; a.ref = it; C.cleaners++; setTask(a, TK_TRASH); return; }
   }
-  if (C.diggers < Math.min(18, C.nW * 0.5)) {
+  if (C.herders < Math.max(2, C.nW * 0.1)) {
+    const ap = herdAphid();
+    if (ap) { ap.tender = a.id; a.ref = ap; C.herders++; setTask(a, TK_HERD); return; }
+  }
+  if (C.diggers < Math.min(18, C.nW * 0.5) && !(C.foodN === 0 && C.hungry > C.nW * 0.25)) {      // an empty storeroom and hungry mouths come before digging
     let best = null;
     for (const p of plans) { if (p.done || p.workers >= 6) continue; if (!best || p.prio > best.prio) best = p; }
     if (best) { best.workers++; a.plan = best; setTask(a, TK_DIG); return; }
   }
-  if (C.foragers < C.nW * 0.55) { C.foragers++; setTask(a, TK_FORAGE); return; }
+  if (C.foragers < C.nW * (C.foodN < 8 ? 0.7 : 0.55)) { C.foragers++; setTask(a, TK_FORAGE); return; }      // a thin storeroom sends more workers out
   setTask(a, TK_IDLE);
 }
 function decide(a) { if (a.role === R_WORKER) workerDecide(a); else soldierDecide(a); }
@@ -1506,28 +1662,31 @@ function forageDir(a) {
 /* ---------- ant update ---------- */
 function tickAnt(a, dt) {
   a.age += dt;
+  if (a.role !== R_QUEEN) { a.hunger += dt / (a.role === R_SOLDIER ? 250 : 300); a.rest += dt / 150; }
+  if (a.age > a.life) a.hp -= 1.2 * dt;      // old age
+  else if (a.hunger > 2.4) a.hp -= 0.6 * dt;      // starving
   if (a.cd > 0) a.cd -= dt;
   if (a.hurt > 0) a.hurt -= dt;
   const cx = a.x | 0, cy = a.y | 0, ci = cx + cy * TW;
   a.cell = ci;
   if (!walk[ci] && !escapeSolid(a)) { killAnt(a); return; }
   let sp = SPEED[a.role] * (a.big ? 0.8 : 1);
-  if (water[ci] > 4) { a.hp -= 3 * dt; sp *= 0.5; }
+  if (water[ci] > 4) { if (cy < surf[cx]) sp *= 0.7; else { a.hp -= 2 * dt; sp *= 0.6; } }      // a puddle on the surface is swum across; a flooded tunnel drowns
   if (toxic[ci] > 40) a.hp -= 7 * dt;
   if (fire[ci] || lava[ci]) {      // burning: run for the nest
     a.hp -= (lava[ci] ? 45 : 14) * dt;
     if (a.role !== R_QUEEN && a.task !== TK_FLEE) { releaseAll(a); dropCarry(a); setTask(a, TK_FLEE); }
   }
-  if (a.hp <= 0) { killAnt(a); return; }
+  if (a.hp <= 0) { if (a.age > a.life) floats.push({ x: a.x * TP + 2, y: a.y * TP, txt: 'OLD AGE', t: 1.3, col: '#b8a080' }); killAnt(a); return; }
   if (cy < ground[cx]) sp *= surfaceSpeed;
-  if (a.role !== R_QUEEN && (tick + a.id) % 10 === 0 && a.task !== TK_FLEE) { const e = nearestEnemy(a, 1.5); if (e) attack(a, e); }
+  if (a.role !== R_QUEEN && (tick + a.id) % 10 === 0 && a.task !== TK_FLEE) { const e = nearestEnemy(a, 1.5, true) || (a.role === R_SOLDIER ? nearestPrey(a, 1.7) : null); if (e) attack(a, e); }
   const C = colonies[a.col];
   switch (a.task) {
     case TK_IDLE: {
       if (!a.arrived) break;
       if (a.wait > 0) { a.wait -= dt; break; }
       decide(a);
-      if (a.task === TK_IDLE) { wanderNear(a, 3); a.wait = 0.25 + rand() * 0.7; }
+      if (a.task === TK_IDLE && !startAct(a)) { wanderNear(a, 3); a.wait = 0.25 + rand() * 0.7; }
       break;
     }
     case TK_FORAGE: {
@@ -1542,6 +1701,7 @@ function tickAnt(a, dt) {
         if (++a.goal > 130) { setTask(a, TK_IDLE); break; }
         if (!isSurface(a)) { a.st = 0; break; }
         if (a.col === 0) {
+          if ((tick + a.id) % 15 === 0) { const en = nearestEnemy(a, 5, true); if (en) { a.wdir = en.x > a.x ? -1 : 1; a.goal = Math.max(0, a.goal - 20); } }      // a predator ahead: turn back
           const pl = cx > 2 ? phFood.v[ci - 2] : 0, pr = cx < TW - 3 ? phFood.v[ci + 2] : 0;
           if (pl > 0.04 || pr > 0.04) { if (pl > pr) a.wdir = -1; else if (pr > pl) a.wdir = 1; else if (rand() < 0.3) a.wdir = -a.wdir; }
           else if (rand() < 0.07) a.wdir = -a.wdir;
@@ -1567,7 +1727,9 @@ function tickAnt(a, dt) {
       if (!a.arrived) break;
       if (d2(a, it) < 0.5) {
         it.dead = true; a.carry = it.kind; a.carryVal = it.val; a.tSince = 0; a.ref = null; a.last = -1;
-        setTask(a, TK_TOFOOD); break;
+        setTask(a, TK_TOFOOD);
+        if (a.hunger > 1.5) { a.task = TK_EAT; a.st = 1; }      // starving: eat it right here instead of carrying it home
+        break;
       }
       let ok;
       if (lineWalkable(a.x, a.y, it.x, it.y)) { a.tx = it.x; a.ty = it.y; a.path = null; ok = true; }
@@ -1576,7 +1738,7 @@ function tickAnt(a, dt) {
       break;
     }
     case TK_TOFOOD: {
-      const f = a.col === 0 ? C.fStorage : C.home;
+      const f = a.col === 0 ? C.fStore : C.home;
       if (a.arrived) {
         if (f[a.cell] === 0) {
           const ch = chamberAt(a.cell);
@@ -1639,13 +1801,14 @@ function tickAnt(a, dt) {
     }
     case TK_FETCH: {
       if (!a.arrived) break;
-      if (C.fStorage[a.cell] === 0) {
+      if (C.foodN <= 0 || C.foodSrc === 0) { dropCarry(a); setTask(a, TK_IDLE); break; }
+      if (C.fFood[a.cell] === 0) {
         const ch = chamberAt(a.cell);
-        const it = ch && ch.type === C_STORAGE && ch.col === 0 ? takeStored(ch) : null;
-        if (!it) { dropCarry(a); setTask(a, TK_IDLE); break; }
-        a.carry = it.kind; a.carryVal = it.val;
+        const it = ch && ch.type === C_STORAGE && ch.col === 0 ? biteStored(ch) : null;
+        if (!it) { if (tick - foodFieldTick > 10) refreshFoodFields(); dropCarry(a); setTask(a, TK_IDLE); break; }
+        a.carry = it.kind; a.carryVal = 0;
         setTask(a, TK_FEED);
-      } else if (!followField(a, C.fStorage)) { dropCarry(a); setTask(a, TK_IDLE); }
+      } else if (!followField(a, C.fFood)) { dropCarry(a); setTask(a, TK_IDLE); }
       break;
     }
     case TK_FEED: {
@@ -1717,6 +1880,89 @@ function tickAnt(a, dt) {
       }
       break;
     }
+    case TK_HERD: {
+      const ap = a.ref;
+      if (!ap || ap.dead || ap.tender !== a.id) { a.ref = null; setTask(a, TK_IDLE); break; }
+      if (!a.arrived) break;
+      if (Math.abs(a.x - ap.x) < 1.2 && isSurface(a)) {      // under the bush: stroke the aphid and take the drop
+        a.dir = 2; a.prog += dt;
+        if (a.prog > 0.8) { ap.honey--; ap.tender = 0; a.ref = null; a.carry = I_HONEY; a.carryVal = FOOD_VAL[I_HONEY]; setTask(a, TK_TOFOOD); }
+      } else if (isSurface(a)) {
+        const tx = (a.x | 0) + ((ap.x | 0) > a.x ? 1 : -1);
+        if (tx < 2 || tx > TW - 3 || !walkSurface(a, tx)) { ap.tender = 0; a.ref = null; setTask(a, TK_IDLE); }
+      } else if (!followField(a, C.home)) { ap.tender = 0; a.ref = null; setTask(a, TK_IDLE); }
+      break;
+    }
+    case TK_EAT: {
+      if (a.st === 0) {      // walk to the storeroom and take something out
+        if (a.col !== 0 || C.foodN <= 0 || C.foodSrc === 0) { setTask(a, TK_IDLE); break; }
+        if (!a.arrived) break;
+        if (C.fFood[a.cell] === 0) {
+          const ch = chamberAt(a.cell);
+          const it = ch && ch.type === C_STORAGE && ch.col === a.col ? biteStored(ch) : null;
+          if (!it) { if (tick - foodFieldTick > 10) refreshFoodFields(); setTask(a, TK_IDLE); break; }
+          a.carry = it.kind; a.carryVal = 0; a.st = 1; a.prog = 0;
+        } else if (!followField(a, C.fFood)) setTask(a, TK_IDLE);
+      } else {      // chewing
+        a.dir = 2; a.prog += dt;
+        if (a.prog > 1.2) { a.carry = 0; a.hunger = 0; a.eaten++; burst(a.x * TP, a.y * TP, 3, 0xf3e6c8, 20); setTask(a, TK_IDLE); }
+      }
+      break;
+    }
+    case TK_REST: {
+      if (a.st === 0) {      // find a quiet corner of the nest
+        const j = a.col === 0 ? randomNestCell() : -1;
+        a.st = 1; a.prog = 0; a.wait = 12 + rand() * 12;
+        if (j >= 0) navTo(a, (j % TW) + 0.5, ((j / TW) | 0) + 0.5);
+      } else {
+        if (!a.arrived) break;
+        if (alarms.some((al) => simTime - al.t < 2 && d2(al, a) < 400)) { setTask(a, TK_IDLE); break; }      // the alarm wakes the sleepers
+        a.rest = Math.max(0, a.rest - dt / 7);
+        if ((a.prog -= dt) <= 0) { a.prog = 2.4; floats.push({ x: a.x * TP + 3, y: a.y * TP - 3, txt: 'Z', t: 1.2, col: '#cfe3ff' }); }
+        if ((a.wait -= dt) <= 0) setTask(a, TK_IDLE);
+      }
+      break;
+    }
+    case TK_ACT: {
+      if (a.act === ACT_GROOM) { a.dir = 2; if ((a.wait -= dt) <= 0) setTask(a, TK_IDLE); break; }
+      if (a.act === ACT_SCOUT) {
+        if (a.st === 0) {
+          if (!a.arrived) break;
+          if (isSurface(a)) a.st = 1;
+          else if (!followField(a, C.home)) setTask(a, TK_IDLE);
+        } else if (a.st === 1) {
+          if (!a.arrived) break;
+          const it = nearestFood(a, 9);
+          if (it) { it.taken = a.id; a.ref = it; setTask(a, TK_TOITEM); break; }      // found something: bring it home
+          if ((a.wait -= dt) <= 0 || !isSurface(a)) { a.st = 2; break; }
+          const tx = (a.x | 0) + a.wdir;
+          if (tx < 2 || tx > TW - 3 || !walkSurface(a, tx)) a.wdir = -a.wdir;
+        } else {
+          if (!a.arrived) break;
+          if (!isSurface(a) || !followField(a, C.home)) setTask(a, TK_IDLE);
+        }
+        break;
+      }
+      const r = a.ref;
+      if (a.st === 0) {
+        if (!r || r.dead) { a.ref = null; setTask(a, TK_IDLE); break; }
+        if (!a.arrived) break;
+        if (d2(a, r) < (a.act === ACT_TALK ? 1.6 : 2.2)) {
+          a.st = 1; a.wait = 1.6 + rand() * 1.6; a.think = 0;
+          if (a.act === ACT_TALK && r.task === TK_IDLE && r.arrived) { setTask(r, TK_ACT); r.act = ACT_TALK; r.ref = a; r.st = 1; r.wait = a.wait; }
+          break;
+        }
+        let ok = false;
+        if (a.act === ACT_ATTEND) { if (C.fQueen[a.cell] > 1) ok = followField(a, C.fQueen); else { a.tx = r.x; a.ty = r.y; ok = true; } }
+        else if (lineWalkable(a.x, a.y, r.x, r.y)) { a.tx = r.x; a.ty = r.y; a.path = null; ok = true; }
+        else ok = a.path ? followPath(a) : navTo(a, r.x, r.y);
+        if (!ok) { a.think += dt; if (a.think > 2) { a.ref = null; setTask(a, TK_IDLE); } } else a.think = 0;
+      } else {
+        if (a.act === ACT_TALK && r && !r.dead) a.dir = r.x > a.x ? 0 : 1; else a.dir = 2;
+        if ((a.wait -= dt) <= 0) { a.ref = null; setTask(a, TK_IDLE); }
+      }
+      break;
+    }
     case TK_FLEE: {
       a.think += dt;
       if (a.think > 3.5) { setTask(a, TK_IDLE); break; }
@@ -1733,7 +1979,10 @@ function tickAnt(a, dt) {
         }
         const f = a.col === 0 && a.post === 1 ? C.fQueen : C.home;
         if (f[a.cell] <= 2 || !followField(a, f)) { a.st = 1; a.wait = 5 + rand() * 8; }
-      } else { a.wait -= dt; if (a.wait <= 0) soldierDecide(a); }
+      } else {
+        if ((tick + a.id) % 30 === 0) { const p = a.col === 0 && nearestPrey(a, 9); if (p) { a.ref = p; setTask(a, TK_FIGHT); break; } }      // a sentry that spots prey goes for it
+        a.wait -= dt; if (a.wait <= 0) soldierDecide(a);
+      }
       break;
     }
     case TK_ALARM: {
@@ -1743,30 +1992,36 @@ function tickAnt(a, dt) {
       if (a.st === 0) {
         const gx = (a.goal % TW) + 0.5, gy = ((a.goal / TW) | 0) + 0.5, dx = gx - a.x, dy = gy - a.y;
         if (dx * dx + dy * dy < 6 || !(a.path ? followPath(a) : navTo(a, gx, gy))) { a.st = 1; a.wait = 4 + rand() * 4; a.path = null; }
-      } else { a.wait -= dt; if (a.wait <= 0) setTask(a, TK_GUARD); else wanderNear(a, 3); }
+      } else {
+        if ((tick + a.id) % 30 === 0) { const p = a.col === 0 && nearestPrey(a, 9); if (p) { a.ref = p; setTask(a, TK_FIGHT); break; } }
+        a.wait -= dt; if (a.wait <= 0) setTask(a, TK_GUARD); else wanderNear(a, 3);
+      }
       break;
     }
     case TK_FIGHT: {
       const e = a.ref;
       if (!e || e.dead || e.hp <= 0) {
         a.ref = null;
-        if (a.resume) { const r = a.resume; a.resume = 0; setTask(a, r); } else soldierDecide(a);
+        let meat = null;
+        if (e && e.isCritter) for (const it of items) if (!it.dead && !it.stored && !it.taken && (it.kind === I_MEAT || it.kind === I_BEETLE) && d2(it, e) < 4) { meat = it; break; }
+        if (meat) { meat.taken = a.id; a.ref = meat; setTask(a, TK_TOITEM); }
+        else if (a.resume) { const r = a.resume; a.resume = 0; setTask(a, r); } else soldierDecide(a);
         break;
       }
-      const dd = d2(a, e);
-      if (dd < 2.6) { attack(a, e); if (dd > 0.5) { a.tx = e.x; a.ty = e.y; } }
+      const dd = d2(a, e), reach = e.isCritter ? 2.4 + CRIT[e.kind].scale * 0.9 : 2.6;
+      if (dd < reach) { attack(a, e); if (dd > 0.5) { a.tx = e.x; a.ty = e.y; } }
       else if (a.arrived || (a.repath -= dt) <= 0) {
         a.repath = 0.5;
         if (dd < 64 && lineWalkable(a.x, a.y, e.x, e.y)) { a.tx = e.x; a.ty = e.y; a.path = null; a.think = 0; }
         else if (a.path ? followPath(a) : navTo(a, e.x, e.y)) a.think = 0;
-        else { a.think += 0.5; if (a.think > 2) { a.ref = null; a.think = 0; soldierDecide(a); } }
+        else { a.think += 0.5; if (a.think > 2) { a.avoid = e; a.avoidT = simTime + 30; a.ref = null; a.think = 0; soldierDecide(a); } }      // cannot get at it: leave it be for a while
       }
       break;
     }
     case TK_QUEEN: {
       a.hunger += dt / 22;
       a.lay -= dt;
-      if (a.lay <= 0) { a.lay = 4.5 + rand() * 3; if (a.hunger < 1.15 && C.pop + C.broodN < (a.col === 0 ? 230 : 34)) layEgg(a); }
+      if (a.lay <= 0) { a.lay = 4.5 + rand() * 3; if (a.hunger < 1.15 && C.pop + C.broodN < (a.col === 0 ? 230 : 34) && C.broodN < Math.max(6, C.nW * 0.6)) layEgg(a); }
       if (a.arrived && (a.wait -= dt) <= 0) { a.wait = 3 + rand() * 5; wanderNear(a, 2); }
       break;
     }
@@ -1862,6 +2117,420 @@ function tickSpider(s, dt) {
   stepToward(s, sp * dt);
   if (windT > 0 && (s.y | 0) < ground[s.x | 0]) { const nx = s.x + windDir * 0.02; if (walk[(nx | 0) + (s.y | 0) * TW]) s.x = nx; }
   if (!s.arrived) s.anim += dt * 9;
+}
+
+
+/* ---------- the other animals of the terrarium ---------- */
+const CRIT = {
+  aphid:       { name: 'APHID',       hp: 2,  life: 900, meat: 0, cap: 48, prey: 0, sp: 0,   scale: 1 },
+  ladybug:     { name: 'LADYBUG',     hp: 18, life: 150, meat: 0, cap: 3,  prey: 0, sp: 2.6, scale: 1 },
+  caterpillar: { name: 'CATERPILLAR', hp: 8,  life: 140, meat: 1, cap: 5,  prey: 1, sp: 1.3, scale: 1 },
+  butterfly:   { name: 'BUTTERFLY',   hp: 3,  life: 100, meat: 0, cap: 4,  prey: 0, sp: 3,   scale: 1, fly: 1 },
+  snail:       { name: 'SNAIL',       hp: 40, life: 320, meat: 0, cap: 3,  prey: 0, sp: 0.5, scale: 2 },
+  worm:        { name: 'EARTHWORM',   hp: 12, life: 260, meat: 1, cap: 6,  prey: 1, sp: 0,   scale: 1 },
+  hopper:      { name: 'GRASSHOPPER', hp: 10, life: 160, meat: 1, cap: 3,  prey: 1, sp: 0,   scale: 1 },
+  beetle:      { name: 'STAG BEETLE', hp: 60, life: 280, meat: 0, cap: 2,  prey: 0, sp: 0.9, scale: 2 },
+  centipede:   { name: 'CENTIPEDE',   hp: 55, life: 220, meat: 1, cap: 1,  prey: 0, sp: 0,   scale: 1 },
+  frog:        { name: 'FROG',        hp: 90, life: 240, meat: 1, cap: 1,  prey: 0, sp: 0,   scale: 2 },
+  fly:         { name: 'FLY',         hp: 2,  life: 70,  meat: 0, cap: 5,  prey: 0, sp: 5.5, scale: 1, fly: 1 },
+  firefly:     { name: 'FIREFLY',     hp: 2,  life: 90,  meat: 0, cap: 6,  prey: 0, sp: 1.6, scale: 1, fly: 1 },
+  woodlouse:   { name: 'WOODLOUSE',   hp: 6,  life: 220, meat: 1, cap: 5,  prey: 1, sp: 1.5, scale: 1 },
+  bee:         { name: 'BEE',         hp: 4,  life: 80,  meat: 0, cap: 3,  prey: 0, sp: 4.5, scale: 1, fly: 1 },
+};
+function spawnCritter(kind, x, y) {
+  const def = CRIT[kind];
+  const c = { isCritter: true, id: nextId++, kind, x, y, tx: x, ty: y, cell: (x | 0) + (y | 0) * TW, arrived: true, blocked: false,
+    hp: def.hp, maxHp: def.hp, cd: 0, hurt: 0, age: 0, life: def.life * (0.75 + rand() * 0.5), st: 0, t: rand() * 3, wait: 0, sp: def.sp,
+    face: rand() < 0.5 ? 1 : -1, anim: 0, dead: false, ref: null, foe: false, danger: false, air: !!def.fly, vx: 0, vy: 0, eat: 0, honey: 0, tender: 0,
+    shell: false, tongue: 0, leaving: false, meals: 0, hist: [], plant: -1, gx: x, gy: y, lost: 0 };
+  critters.push(c);
+  return c;
+}
+function killCritter(c, quiet) {
+  if (c.dead) return;
+  c.dead = true;
+  const def = CRIT[c.kind];
+  if (!quiet) burst(c.x * TP, c.y * TP, 5, 0x8a847c, 50);
+  if ((def.meat || c.kind === 'beetle') && walk[c.cell] && c.y < TH - DRAIN) spawnItem(c.kind === 'beetle' ? I_BEETLE : I_MEAT, c.x, c.y);
+  if (c.kind === 'frog' && walk[c.cell]) spawnItem(I_MEAT, c.x + 0.7, c.y);
+}
+function critStep(c, dirX) {      // aim at the next column along the surface; false at a wall or a gap
+  const tx = (c.x | 0) + dirX;
+  if (tx < 2 || tx > TW - 3) return false;
+  return walkSurface(c, tx);
+}
+function pushHist(c) {
+  const h = c.hist, n = h.length;
+  if (n && Math.abs(h[n - 2] - c.x) + Math.abs(h[n - 1] - c.y) < 0.45) return;
+  h.push(c.x, c.y);
+  if (h.length > 16) h.splice(0, 2);
+}
+function moveBurrow(c, dx, dy, sp) {      // crawl through soil, opening a one-tile tunnel as it goes
+  const d = Math.hypot(dx, dy);
+  if (d < 0.05) return;
+  const ok = (nx, ny) => { const j = (nx | 0) + (ny | 0) * TW; return nx > 3 && nx < TW - 4 && ny > 3 && ny < TH - DRAIN - 3 && !water[j] && !lava[j] && tile[j] !== T_BEDROCK && (!tile[j] || DIGGABLE[tile[j]]); };
+  let nx = c.x + (dx / d) * sp, ny = c.y + (dy / d) * sp;
+  if (!ok(nx, ny)) { if (ok(nx, c.y)) ny = c.y; else if (ok(c.x, ny)) nx = c.x; else return; }
+  const j = (nx | 0) + (ny | 0) * TW;
+  if (tile[j]) digCell(nx | 0, ny | 0);
+  if (Math.abs(dx) > 0.3) c.face = dx > 0 ? 1 : -1;
+  c.x = nx; c.y = ny; c.anim += sp * 2;
+  pushHist(c);
+}
+function spawnBurrower(kind, x, y) {      // worms and centipedes start inside the soil, with their first tunnel dug
+  x = clamp(x | 0, 4, TW - 5); y = clamp(y | 0, 4, TH - DRAIN - 4);
+  for (let k = 0; k < 8 && tile[x + y * TW] && !DIGGABLE[tile[x + y * TW]]; k++) y++;
+  if (tile[x + y * TW]) digCell(x, y);
+  return spawnCritter(kind, x + 0.5, y + 0.5);
+}
+function hopTo(c, tx, vy0) { c.air = true; c.vx = (tx - c.x) / ((2 * vy0) / 40); c.vy = -vy0; }
+function tickHop(c, dt) {      // ballistic hop; true while still in the air
+  if (!c.air) return false;
+  c.vy += 40 * dt; c.x = clamp(c.x + c.vx * dt, 3, TW - 4); c.y += c.vy * dt;
+  const sc = surfaceCell(c.x | 0), sy = sc >= 0 ? ((sc / TW) | 0) + 0.1 : TH;
+  if (c.vy > 0 && c.y >= sy) { c.y = sy; c.tx = c.x; c.ty = c.y; c.air = false; c.arrived = true; }
+  else if (c.y > TH - 2) c.dead = true;
+  return true;
+}
+function bushCells(b) {
+  const out = [];
+  for (let x = Math.max(1, b.x - 4); x <= Math.min(TW - 2, b.x + 4); x++) for (let y = surf[x] - 7; y < surf[x]; y++) {
+    if (y < 1) continue;
+    const d = decor[x + y * TW];
+    if (d === D_BUSH || d === D_BBERRY) out.push(x + y * TW);
+  }
+  return out;
+}
+function addAphids(b, n) {
+  const cells = bushCells(b), k = bushes.indexOf(b);
+  for (let q = 0; q < n && cells.length; q++) {
+    const j = cells[(rand() * cells.length) | 0];
+    const c = spawnCritter('aphid', (j % TW) + 0.3 + rand() * 0.4, ((j / TW) | 0) + 0.3 + rand() * 0.4);
+    c.plant = k; c.gx = c.x; c.gy = c.y;
+  }
+}
+function aphidCount(k) { let n = 0; for (const c of critters) if (!c.dead && c.kind === 'aphid' && c.plant === k) n++; return n; }
+function tickAphid(c, dt) {
+  const b = bushes[c.plant];
+  if (!b || b.dead) { killCritter(c, true); return; }
+  if ((c.t -= dt) <= 0) {
+    c.t = 4 + rand() * 5;
+    const cells = bushCells(b);
+    if (cells.length) { const j = cells[(rand() * cells.length) | 0]; c.gx = (j % TW) + 0.3 + rand() * 0.4; c.gy = ((j / TW) | 0) + 0.3 + rand() * 0.4; }
+    if (c.honey < 2 && rand() < 0.15) c.honey++;
+    if (c.age > 30 && rand() < 0.1 * (0.4 + humid) && aphidCount(c.plant) < 8) { const k = spawnCritter('aphid', c.x, c.y); k.plant = c.plant; k.gx = c.x; k.gy = c.y; }
+  }
+  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
+  if (d > 0.02) { const s = Math.min(d, 0.8 * dt); c.x += (dx / d) * s; c.y += (dy / d) * s; c.anim += dt * 6; }
+}
+function tickLadybug(c, dt) {
+  if (c.st === 2) {      // flying off through the lid
+    c.air = true;
+    c.x = clamp(c.x + c.vx * dt, 3, TW - 4); c.y += c.vy * dt; c.anim += dt * 14;
+    if (c.y < 3) c.dead = true;
+    return;
+  }
+  if (c.hurt > 0) { c.st = 2; c.foe = false; c.vx = c.face * 5; c.vy = -7; return; }
+  if ((c.t -= dt) <= 0) {
+    c.t = 1.5 + rand();
+    let best = null, bd = 70 * 70;
+    for (const o of critters) { if (o.kind !== 'aphid' || o.dead) continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }
+    c.ref = best; c.foe = !!best;
+  }
+  const ap = c.ref;
+  if (ap && !ap.dead) {
+    if (Math.abs(ap.x - c.x) < 1.1 && Math.abs(ap.y - c.y) < 1.6) {
+      if (c.cd <= 0) {
+        c.cd = 2.2; killCritter(ap, true); c.eat++;
+        burst(ap.x * TP, ap.y * TP, 2, 0x6db33f, 30);
+        if (c.eat >= 4) { c.st = 2; c.foe = false; c.vx = c.face * 5; c.vy = -7; }
+      }
+    } else if (c.arrived) { c.tx = ap.x; c.ty = ap.y; }
+  } else if (c.arrived && rand() < 0.05) { if (!critStep(c, c.face)) c.face = -c.face; }
+}
+function tickCaterpillar(c, dt) {
+  if (c.st === 2) {      // cocoon
+    if ((c.t -= dt) <= 0) { const b = spawnCritter('butterfly', c.x, c.y - 0.6); b.gx = c.x; b.gy = Math.max(4, c.y - 5); c.dead = true; burst(c.x * TP, c.y * TP, 6, 0xf3e6c8, -10); }
+    return;
+  }
+  if ((c.t -= dt) <= 0) {
+    c.t = 1.2 + rand() * 1.5;
+    const cx = c.x | 0, cy = c.y | 0;
+    let best = -1, bd = 81;
+    for (let y = Math.max(1, cy - 5); y <= Math.min(TH - 2, cy + 3); y++) for (let x = Math.max(1, cx - 7); x <= Math.min(TW - 2, cx + 7); x++) {
+      const i = x + y * TW, d = decor[i];
+      if ((d === D_BUSH || d === D_BBERRY || d === D_STEM || d >= D_BUD) && y < surf[x]) { const dd = (x - cx) * (x - cx) + (y - cy) * (y - cy); if (dd < bd) { bd = dd; best = i; } }
+    }
+    if (best >= 0) { c.gx = (best % TW) + 0.5; c.gy = ((best / TW) | 0) + 0.5; c.tx = c.gx; c.ty = c.gy; c.st = 1; }
+    else { c.st = 0; if (rand() < 0.15) c.face = -c.face; if (!critStep(c, c.face)) c.face = -c.face; }
+  }
+  if (c.st === 1 && c.arrived && Math.abs(c.gx - c.x) < 0.8 && Math.abs(c.gy - c.y) < 0.8) {
+    const i = (c.gx | 0) + (c.gy | 0) * TW, d = decor[i];
+    if (d && d !== D_TRUNK) { decor[i] = 0; markDirty(c.gx | 0, c.gy | 0); burst(c.gx * TP, c.gy * TP, 2, 0x57a845, 30); c.eat++; }
+    c.st = 0; c.t = 1.5 + rand() * 1.5;
+    if (c.eat >= 7) { c.st = 2; c.t = 12; c.tx = c.x; c.ty = c.y; }
+  }
+}
+function flowerSpot() {      // a random flower head, or a random spot above the ground
+  for (let k = 0; k < 12; k++) {
+    const x = 4 + ((rand() * (TW - 8)) | 0), y = surf[x] - 1 - ((rand() * 4) | 0);
+    if (y > 1 && decor[x + y * TW] >= D_BUD) return x + y * TW;
+  }
+  const x = 6 + ((rand() * (TW - 12)) | 0);
+  return x + Math.max(3, surf[x] - 3 - ((rand() * 6) | 0)) * TW;
+}
+function tickFlyer(c, dt, sits, sleeps, seedChance) {      // butterflies and bees: flutter from flower to flower
+  if (c.st === 1) { if ((c.t -= dt) <= 0) { c.st = 0; const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2; } return; }
+  if (c.st === 2) { if (light > 0.3 || lampOn) c.st = 0; return; }
+  if (sleeps && light < 0.15 && !lampOn) { c.st = 2; return; }
+  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
+  if (d < 0.35) {
+    const i = (c.gx | 0) + (c.gy | 0) * TW;
+    if (decor[i] >= D_BUD) { c.st = 1; c.t = sits + rand() * sits; if (rand() < seedChance) spawnItem(I_SEED, c.gx + rand() - 0.5, surf[c.gx | 0] - 0.6); }
+    const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2;
+    return;
+  }
+  if ((c.t -= dt) <= 0) { c.t = 2 + rand() * 3; const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2; }
+  const sp = CRIT[c.kind].sp, w = Math.sin(c.age * 7 + c.id) * 1.6;
+  c.x = clamp(c.x + ((dx / d) * sp + w) * dt, 3, TW - 4);
+  c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 5 + c.id) * 1.1) * dt, 3, TH - 14);
+  if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
+  c.anim += dt * 9;
+}
+function tickSnail(c, dt) {
+  if (c.shell) { if ((c.t -= dt) <= 0) c.shell = false; return; }
+  if (c.hurt > 0) { c.shell = true; c.t = 6; return; }
+  c.sp = 0.35 + 0.6 * humid;      // snails like it damp
+  if (c.arrived && (c.t -= dt) <= 0) {
+    c.t = 0.6 + rand() * 2.5;
+    if (rand() < 0.12) c.face = -c.face;
+    if (!critStep(c, c.face)) c.face = -c.face;
+    for (const it of items) if (!it.dead && !it.stored && (it.kind === I_LEAF || it.kind === I_BERRY) && Math.abs(it.x - c.x) < 0.9 && Math.abs(it.y - c.y) < 2) { it.dead = true; burst(it.x * TP, it.y * TP, 3, 0x57a845, 30); c.eat++; break; }
+  }
+}
+function tickWorm(c, dt) {
+  if ((c.t -= dt) <= 0) {
+    c.t = 0.6 + rand() * 1.4;
+    const depth = c.y - ground[clamp(c.x | 0, 0, TW - 1)];
+    let dy = Math.round((rand() - 0.5) * 1.6);
+    if (rand() < 0.08) c.face = -c.face;
+    if (c.st === 0 && humid > 0.72 && depth < 14 && rand() < 0.3) { c.st = 1; c.wait = 12 + rand() * 10; }      // after rain they come up for a while
+    if (c.st === 1) { dy = depth < 1.5 ? 0 : -1; if (depth < 1.5 && (c.wait -= 2) <= 0) c.st = 0; }
+    else if (depth < 2) dy = 1;
+    else if (depth > 70 || c.y > TH - DRAIN - 5) dy = -1;
+    c.gx = c.face; c.gy = dy;
+  }
+  moveBurrow(c, c.gx, c.gy, 1.4 * dt);
+}
+function tickHopper(c, dt) {
+  if (tickHop(c, dt)) return;
+  if ((c.t -= dt) > 0) return;
+  let scared = false;
+  for (const a of ants) { if (!a.dead && Math.abs(a.x - c.x) < 3.5 && Math.abs(a.y - c.y) < 3) { scared = true; break; } }
+  if (!scared && (light < 0.3 || rand() < 0.6)) { c.t = 1 + rand() * 3; return; }
+  for (let k = 0; k < 6; k++) {
+    const d = (scared ? c.face : rand() < 0.5 ? -1 : 1) * (5 + rand() * 7), tx = clamp(Math.round(c.x + d), 3, TW - 4);
+    if (surfaceCell(tx) >= 0 || k === 5) { c.face = tx > c.x ? 1 : -1; hopTo(c, tx, 14); break; }
+  }
+}
+function tickBeetle(c, dt) {
+  if (c.arrived && (c.t -= dt) <= 0) {
+    c.t = 1 + rand() * 3;
+    if (c.st === 0) {      // walk to a tree and feed on its sap
+      let best = null, bd = 1e9;
+      for (const t of trees) { if (t.dead) continue; const d = Math.abs(t.x - c.x); if (d < bd) { bd = d; best = t; } }
+      if (best && bd > 2) { c.face = best.x > c.x ? 1 : -1; c.st = 1; }
+      else if (best) { c.st = 2; c.t = 8 + rand() * 14; }
+    }
+    if (c.st === 1) { if (!critStep(c, c.face)) { c.face = -c.face; c.st = 0; } }
+    else if (c.st === 2) { c.st = 0; c.face = rand() < 0.5 ? -1 : 1; }
+  }
+}
+function tickCentipede(c, dt) {
+  if (c.st === 1) {      // it has eaten enough: slinks away downwards and is gone
+    c.foe = false; c.danger = false;
+    if ((c.t -= dt) <= 0) { c.dead = true; return; }
+    moveBurrow(c, c.face, 1, 2.2 * dt);
+    return;
+  }
+  c.foe = true; c.danger = true;
+  if ((c.t -= dt) <= 0) {
+    c.t = 0.6 + rand() * 0.3;
+    let best = null, bd = 169;
+    for (const a of ants) { if (a.dead || a.role === R_QUEEN) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }
+    c.ref = best;
+    if (!best) { c.gx = clamp(c.x + c.face * 6, 5, TW - 6); c.gy = clamp(c.y + (rand() - 0.5) * 4, ground[clamp(c.x | 0, 0, TW - 1)] + 3, TH - DRAIN - 5); }
+  }
+  const r = c.ref;
+  if (r && !r.dead) {
+    c.gx = r.x; c.gy = r.y;
+    if (d2(c, r) < 2 && c.cd <= 0) { c.cd = 0.8; hurtAnt(r, 7); c.eat++; if (c.eat >= 4) { c.st = 1; c.t = 12; } }
+  }
+  moveBurrow(c, c.gx - c.x, c.gy - c.y, 2.4 * dt);
+}
+function tickFrog(c, dt) {
+  c.foe = true; c.danger = true;
+  if (c.tongue > 0) { c.tongue -= dt; if (c.tongue <= 0) c.st = 0; }
+  if (tickHop(c, dt)) return;
+  if (c.leaving && (c.x < 5 || c.x > TW - 6)) { c.dead = true; return; }
+  if ((c.t -= dt) > 0) return;
+  c.t = 0.35 + rand() * 0.25;
+  let best = null, bd = 4.8 * 4.8;
+  for (const a of ants) { if (a.dead) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }
+  for (const o of critters) { if (o.dead || !CRIT[o.kind].fly || o.kind === 'firefly') continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }
+  if (best && c.cd <= 0) {      // the tongue
+    c.cd = 3 + rand() * 2.5; c.tongue = 0.2; c.st = 1; c.gx = best.x; c.gy = best.y;
+    if (best.isAnt) killAnt(best); else killCritter(best, true);
+    c.eat++; c.meals++;
+    if (c.meals >= 4) c.leaving = true;      // four meals and it is full: it leaves the tank
+  } else if (c.leaving || c.eat > 0 && rand() < 0.04 || (c.wait -= 1) <= 0) {
+    const e = colonies[0].entrance >= 0 ? colonies[0].entrance % TW : TW >> 1;
+    let tx = c.leaving ? (c.x < TW / 2 ? 3 : TW - 4) : clamp(c.x + (rand() < 0.5 ? -1 : 1) * (10 + rand() * 16), 5, TW - 6);
+    if (!c.leaving && Math.abs(tx - e) < 30) tx = clamp(e + (tx > e ? 34 : -34), 5, TW - 6);
+    hopTo(c, tx, 13); c.wait = 20 + rand() * 20; c.eat = c.leaving ? c.eat : 0;
+  }
+}
+function tickFly(c, dt) {
+  if (c.st === 1) { if ((c.t -= dt) <= 0) c.st = 0; return; }
+  if ((c.t -= dt) <= 0 || c.arrived) {
+    c.t = 1.5 + rand() * 2.5;
+    let best = null, bd = 60 * 60;
+    for (const it of items) { if (it.dead || it.stored) continue; const d = d2(c, it); if (d < bd) { bd = d; best = it; } }
+    if (best && rand() < 0.7) { c.gx = best.x; c.gy = best.y - 0.5; }
+    else { c.gx = clamp(c.x + (rand() * 2 - 1) * 20, 4, TW - 5); c.gy = clamp(surf[c.gx | 0] - 2 - rand() * 12, 3, TH - 20); }
+    c.arrived = false;
+  }
+  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
+  if (d < 0.3) { c.arrived = true; if (rand() < 0.6) { c.st = 1; c.t = 2 + rand() * 3; } return; }
+  const sp = CRIT.fly.sp, w = Math.sin(c.age * 13 + c.id) * 3;
+  c.x = clamp(c.x + ((dx / d) * sp + w) * dt, 3, TW - 4); c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 11 + c.id) * 2) * dt, 2, TH - 20);
+  if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
+  c.anim += dt * 16;
+}
+function tickFirefly(c, dt) {
+  if (light > 0.6) { c.dead = true; return; }      // fireflies only come out at night
+  if ((c.t -= dt) <= 0) { c.t = 2 + rand() * 3; c.gx = clamp(c.x + (rand() * 2 - 1) * 14, 4, TW - 5); c.gy = clamp(surf[c.gx | 0] - 2 - rand() * 10, 3, TH - 20); }
+  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy) || 1, sp = CRIT.firefly.sp;
+  c.x = clamp(c.x + ((dx / d) * sp + Math.sin(c.age * 2 + c.id) * 0.8) * dt, 3, TW - 4);
+  c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 2.3 + c.id) * 0.6) * dt, 3, TH - 20);
+  if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
+  c.anim += dt * 8;
+}
+function tickWoodlouse(c, dt) {
+  if (c.st === 1) { if ((c.t -= dt) <= 0) c.st = 0; return; }      // curled up
+  if (c.arrived && (c.t -= dt) <= 0) {
+    c.t = 0.5 + rand() * 1.5;
+    if (rand() < 0.1) c.face = -c.face;
+    if (!critStep(c, c.face)) c.face = -c.face;
+    for (const it of items) if (!it.dead && !it.stored && (it.kind === I_LEAF || it.kind === I_CORPSE) && Math.abs(it.x - c.x) < 0.9 && Math.abs(it.y - c.y) < 2) { it.dead = true; burst(it.x * TP, it.y * TP, 2, 0x8a847c, 30); c.eat++; c.t = 2.5; break; }
+  }
+}
+const CRIT_TICK = {
+  aphid: tickAphid, ladybug: tickLadybug, caterpillar: tickCaterpillar, butterfly: (c, dt) => tickFlyer(c, dt, 3, true, 0.3), bee: (c, dt) => tickFlyer(c, dt, 2, true, 0.5),
+  snail: tickSnail, worm: tickWorm, hopper: tickHopper, beetle: tickBeetle, centipede: tickCentipede, frog: tickFrog, fly: tickFly, firefly: tickFirefly, woodlouse: tickWoodlouse,
+};
+function tickCritter(c, dt) {
+  const def = CRIT[c.kind];
+  c.age += dt; if (c.cd > 0) c.cd -= dt; if (c.hurt > 0) c.hurt -= dt;
+  c.cell = (c.x | 0) + (c.y | 0) * TW;
+  const ci = c.cell;
+  if (c.age > c.life) { killCritter(c, true); return; }
+  if (!def.fly && !c.air) {
+    if (water[ci] > 4 && (c.y | 0) >= surf[c.x | 0]) c.hp -= 6 * dt;      // flooded burrows drown; puddles on the surface do not
+    if (!walk[ci] && c.kind !== 'worm' && c.kind !== 'centipede') {
+      if (tile[ci]) {      // buried by a mound or a cave-in: scramble up to the surface
+        const sc = surfaceCell(clamp(c.x | 0, 2, TW - 3));
+        if (sc >= 0) { c.x = (sc % TW) + 0.5; c.y = ((sc / TW) | 0) + 0.1; c.tx = c.x; c.ty = c.y; c.arrived = true; } else c.hp = 0;
+        c.lost = 0;
+      } else if ((c.lost += dt) > 1) {      // the ground moved from under it: drop to the nearest surface
+        const sc = surfaceCell(clamp(c.x | 0, 2, TW - 3));
+        if (sc >= 0) { c.x = (sc % TW) + 0.5; c.y = ((sc / TW) | 0) + 0.1; c.tx = c.x; c.ty = c.y; c.arrived = true; }
+        c.lost = 0;
+      }
+    } else c.lost = 0;
+  }
+  if (fire[ci] || lava[ci]) c.hp -= (lava[ci] ? 45 : 14) * dt;
+  if (toxic[ci] > 40) c.hp -= 8 * dt;
+  if (c.hp <= 0) { killCritter(c); return; }
+  if (windT > 0 && def.fly) c.x = clamp(c.x + windDir * 3 * dt, 3, TW - 4);
+  CRIT_TICK[c.kind](c, dt);
+  if (def.fly || c.air || c.kind === 'aphid' || c.kind === 'worm' || c.kind === 'centipede') return;
+  const px = c.x;
+  stepToward(c, c.sp * dt);
+  if (c.x !== px) { c.face = c.x > px ? 1 : -1; c.anim += dt * 8; } else if (c.y !== c.ty) c.anim += dt * 8;
+}
+function surfSpawn(kind, x) {      // put a surface animal on the ground at column x
+  const c = surfaceCell(clamp(x, 3, TW - 4));
+  if (c < 0) return null;
+  return spawnCritter(kind, (c % TW) + 0.5, ((c / TW) | 0) + 0.1);
+}
+function spawnCritterAt(kind, wx, wy) {      // the SPAWN tool
+  const def = CRIT[kind];
+  if (kind === 'aphid') {
+    let best = null, bd = 9;
+    for (const b of bushes) { if (b.dead) continue; const d = Math.abs(b.x - wx); if (d < bd) { bd = d; best = b; } }
+    if (!best) { toast('APHIDS NEED A BUSH NEARBY'); return null; }
+    addAphids(best, 3); toast('APHIDS ON THE BUSH');
+    return null;
+  }
+  if (kind === 'worm' || kind === 'centipede') {
+    const x = clamp(wx | 0, 4, TW - 5), y = clamp(wy | 0, 4, TH - DRAIN - 4), yy = y >= ground[x] + 1 ? y : ground[x] + 8;
+    if (tile[x + yy * TW] && !DIGGABLE[tile[x + yy * TW]]) { toast('TOO HARD - SOIL ONLY'); return null; }
+    if (tile[x + yy * TW]) digCell(x, yy);
+    return spawnCritter(kind, x + 0.5, yy + 0.5);
+  }
+  const c = def.fly ? spawnCritter(kind, clamp(wx, 4, TW - 5), clamp(wy, 3, TH - 20)) : surfSpawn(kind, wx | 0);
+  if (!c) toast('NO ROOM THERE');
+  return c;
+}
+let wildT = 4;
+const wildCool = { frog: 30, centipede: 90 };      // seconds before the next predator may arrive
+function tickWildlife(dt) {      // the tank keeps its own balance: animals come and go on their own
+  wildCool.frog -= dt; wildCool.centipede -= dt;
+  if ((wildT -= dt) > 0) return;
+  wildT = 3;
+  const C = colonies[0], e = C.entrance >= 0 ? C.entrance % TW : TW >> 1;
+  const far = (lo) => { for (let k = 0; k < 24; k++) { const x = 6 + ((rand() * (TW - 12)) | 0); if (Math.abs(x - e) >= lo) return x; } return e < TW / 2 ? TW - 8 : 8; };
+  const day = light > 0.4, night = light < 0.25, n = {};
+  for (const c of critters) if (!c.dead) n[c.kind] = (n[c.kind] || 0) + 1;
+  const under = (kind) => (n[kind] || 0) < CRIT[kind].cap;
+  if ((n.aphid || 0) < 8 && rand() < 0.4) { const b = bushes[(rand() * bushes.length) | 0]; if (b && !b.dead) addAphids(b, 3); }
+  if (under('ladybug') && (n.aphid || 0) >= 8 && rand() < 0.1) { const x = far(8); if (ventOn) spawnCritter('ladybug', x + 0.5, 2); else surfSpawn('ladybug', x); }
+  if (under('caterpillar') && day && rand() < 0.1) surfSpawn('caterpillar', far(6));
+  if (under('butterfly') && day && rand() < (ventOn ? 0.3 : 0.05)) spawnCritter('butterfly', 120 + (rand() * 2 - 1) * 30, 3);
+  if (under('bee') && day && weather !== 'rain' && rand() < (ventOn ? 0.2 : 0.04)) spawnCritter('bee', 120 + (rand() * 2 - 1) * 30, 3);
+  if (under('fly') && day && rand() < (ventOn ? 0.3 : 0.1)) spawnCritter('fly', 120 + (rand() * 2 - 1) * 30, 3);
+  if (under('firefly') && night && rand() < 0.35) { const x = far(0); spawnCritter('firefly', x + 0.5, Math.max(4, surf[x] - 4 - rand() * 8)); }
+  if (under('snail') && rand() < 0.06) surfSpawn('snail', far(14));
+  if (under('worm') && rand() < 0.12) { const x = far(3); spawnBurrower('worm', x, ground[x] + 6 + rand() * 30); }
+  if (under('hopper') && day && rand() < 0.08) surfSpawn('hopper', far(10));
+  if (under('beetle') && rand() < 0.04) surfSpawn('beetle', far(14));
+  if (under('woodlouse') && rand() < 0.12) surfSpawn('woodlouse', far(4));
+  if (under('centipede') && wildCool.centipede <= 0 && rand() < 0.05 && C.pop > 25) { const x = far(45); spawnBurrower('centipede', x, ground[x] + 14 + rand() * 10); wildCool.centipede = 200; }
+  if (under('frog') && wildCool.frog <= 0 && (humid > 0.7 || rain > 0.5) && rand() < 0.3) { surfSpawn('frog', far(40)); wildCool.frog = 150; }
+}
+function seedFauna() {      // the animals that are already at home when a new world is set up
+  const e = colonies[0].entrance >= 0 ? colonies[0].entrance % TW : -1;
+  const far = (lo) => { for (let k = 0; k < 24; k++) { const x = 6 + ((rand() * (TW - 12)) | 0); if (Math.abs(x - e) >= lo) return x; } return e < TW / 2 ? TW - 8 : 8; };
+  for (let k = 0; k < 6; k++) { const b = bushes[(rand() * bushes.length) | 0]; if (b && !b.dead) addAphids(b, 2 + ((rand() * 3) | 0)); }
+  for (let k = 0; k < 4; k++) { const x = far(3); spawnBurrower('worm', x, ground[x] + 6 + rand() * 30); }
+  for (const [kind, n, lo] of [['woodlouse', 3, 4], ['snail', 2, 12], ['hopper', 2, 10], ['beetle', 1, 14], ['caterpillar', 2, 6], ['ladybug', 1, 20], ['butterfly', 3, 0], ['fly', 3, 0], ['bee', 1, 0]]) {
+    for (let k = 0; k < n; k++) {
+      const x = far(lo);
+      if (CRIT[kind].fly) spawnCritter(kind, x + 0.5, Math.max(4, surf[x] - 4 - rand() * 8)); else surfSpawn(kind, x);
+    }
+  }
+}
+function growBush(b) {      // a bush that lost leaves to caterpillars grows them back
+  const cells = bushCells(b);
+  if (cells.length >= 12) return;
+  const j = cells.length ? cells[(rand() * cells.length) | 0] : -1;
+  for (let k = 0; k < 6 && j >= 0; k++) {
+    const x = (j % TW) + ((rand() * 3) | 0) - 1, y = ((j / TW) | 0) + ((rand() * 3) | 0) - 1;
+    if (x < 1 || x >= TW - 1 || y < 1 || y >= surf[x] || decor[x + y * TW]) continue;
+    decor[x + y * TW] = D_BUSH; markDirty(x, y);
+    return;
+  }
 }
 
 /* ---------- items ---------- */
@@ -1999,14 +2668,16 @@ function planner(C) {
   if (want < 0) makeTunnelPlan(); else makeChamberPlan(want);
 }
 function colonyUpdate() {
-  for (const C of colonies) { C.pop = 0; C.nW = 0; C.nS = 0; C.diggers = 0; C.foragers = 0; C.nurses = 0; C.cleaners = 0; C.foodN = 0; C.food = 0; C.broodN = 0; }
+  for (const C of colonies) { C.pop = 0; C.nW = 0; C.nS = 0; C.diggers = 0; C.foragers = 0; C.nurses = 0; C.cleaners = 0; C.herders = 0; C.foodN = 0; C.food = 0; C.broodN = 0; C.resting = 0; C.hunting = 0; C.hungry = 0; }
   for (const a of ants) {
     if (a.dead) continue;
     const C = colonies[a.col];
     C.pop++;
     if (a.role === R_WORKER) C.nW++; else if (a.role === R_SOLDIER) C.nS++;
     if (a.task === TK_DIG) C.diggers++; else if (a.task === TK_FORAGE || a.task === TK_TOITEM) C.foragers++;
-    else if (a.task === TK_FETCH || a.task === TK_FEED) C.nurses++; else if (a.task === TK_TRASH) C.cleaners++;
+    else if (a.task === TK_FETCH || a.task === TK_FEED) C.nurses++; else if (a.task === TK_TRASH) C.cleaners++; else if (a.task === TK_HERD) C.herders++;
+    else if (a.task === TK_REST) C.resting++; else if (a.task === TK_FIGHT && a.ref && a.ref.isCritter) C.hunting++;
+    if (a.hunger > 0.8) C.hungry++;
   }
   for (const b of brood) if (!b.dead) colonies[b.col].broodN++;
   for (const it of items) if (it.stored && !it.dead && it.kind !== I_CORPSE && it.ch) { const C = colonies[it.ch.col]; C.foodN++; C.food += it.val; }
@@ -2066,6 +2737,7 @@ function tickFlora(dt) {
     b.t = 8 + rand() * 10;
     const x = clamp(b.x + Math.round((rand() * 2 - 1) * 2), 1, TW - 2);
     if (itemsNear(x, 5) < 6) spawnItem(I_BERRY, x + 0.5, surf[x] - 0.6);
+    if (rand() < 0.5) growBush(b);
   }
 }
 const DAY_LEN = 240;
@@ -2099,7 +2771,31 @@ function tickEnv(dt) {
     if ((s.t -= dt) <= 0) { showers.splice(k, 1); continue; }
     for (let q = 0; q < 2; q++) spawnDrop(clamp(s.x + (rand() * 2 - 1) * s.r, 1, TW - 2), -0.5, 0.7 + rand() * 0.5);
   }
-  surfaceSpeed = (1 - 0.4 * rain) * (0.8 + 0.2 * light);
+  surfaceSpeed = (1 - 0.4 * rain) * (0.8 + 0.2 * light) * clamp((tempC - 6) / 14, 0.55, 1.1);      // cold ants are slow
+}
+let tempC = 22, humid = 0.55, lampOn = false, ventOn = false;
+function tickClimate(dt) {      // the tank has its own weather: warmth from the sun and the lamp, moisture from rain and open water
+  const sun = light * (weather === 'sunny' ? 1 : weather === 'cloudy' ? 0.6 : 0.35);
+  const tT = 17 + 9 * sun + heat * 11 + (lampOn ? 5 : 0) - (1 - light) * 4 - (ventOn ? 1 : 0);
+  tempC += (tT - tempC) * Math.min(1, dt / 12);
+  let open = 0;
+  for (let x = 1; x < TW - 1; x++) { const s = surf[x]; if (water[x + (s - 1) * TW] || water[x + s * TW]) open++; }
+  const tH = clamp(0.42 + 0.42 * rain + 0.1 * Math.min(1, open / 60) - 0.14 * sun - heat * 0.25 - (ventOn ? 0.2 : 0) - (lampOn ? 0.05 : 0), 0.1, 1);
+  humid += (tH - humid) * Math.min(1, dt / 15);
+}
+function colonyFocus() {      // what the colony is busy with right now
+  const C = colonies[0];
+  if (!C.queen || C.queen.dead) return 'NO QUEEN';
+  if (C.pop === 0) return 'EMPTY';
+  if (alarms.some((al) => simTime - al.t < 8)) return 'DEFENDING THE NEST';
+  if (C.hunting > 0) return 'HUNTING PREY';
+  if (C.resting > C.pop * 0.25) return 'SLEEPING';
+  if (C.foodN < Math.max(4, C.pop * 0.12)) return 'FORAGING';
+  if (light < 0.3 && !lampOn) return 'RESTING AT NIGHT';
+  if (C.herders > 0) return 'TENDING APHIDS';
+  if (plans.some((p) => !p.done)) return 'EXPANDING THE NEST';
+  if (C.broodN > C.nurses * 3) return 'RAISING BROOD';
+  return 'PROSPERING';
 }
 function compact(arr) {
   let j = 0;
@@ -2111,6 +2807,7 @@ function simTick() {
   tick++; simTime += dt;
   aBudget = 6; fieldBudget = 1;
   tickEnv(dt);
+  if (tick % 30 === 0) tickClimate(0.5);
   tickDrops();
   if ((tick & 1) === 0) stepWater();
   if (tick % 6 === 0) stepLava();
@@ -2121,15 +2818,16 @@ function simTick() {
   flash = flash > 0.01 ? flash * 0.86 : 0;
   shake = shake > 0.05 ? shake * 0.88 : 0;
   if (tick % 6 === 0) { phStep(phFood, 0.9935, 0.06); phStep(phAlarm, 0.975, 0.1); phStep(phDig, 0.99, 0.05); }
-  if (fieldsDirty && tick % 20 === 0) refreshFields();
+  if ((fieldsDirty || foodFieldsDirty) && tick % 20 === 0) refreshFields();
   for (let k = ants.length - 1; k >= 0; k--) tickAnt(ants[k], dt);
   for (const s of spiders) if (!s.dead) tickSpider(s, dt);
+  for (let k = critters.length - 1; k >= 0; k--) if (!critters[k].dead) tickCritter(critters[k], dt);
   tickBrood(dt);
   for (const it of items) if (!it.dead) tickItem(it, dt);
-  tickBeacons(dt); tickFlora(dt); tickParticles(dt);
-  for (const f of floats) { f.t -= dt; f.y -= dt * 10; }
+  tickBeacons(dt); tickFlora(dt); tickWildlife(dt); tickParticles(dt);
+  for (const f of floats) { f.t -= dt; f.y -= dt * 10; if (f.t <= 0) f.dead = true; }
   if (tick % 30 === 0) colonyUpdate();
-  compact(ants); compact(brood); compact(items); compact(spiders); compact(beacons); compact(floats);
+  compact(ants); compact(brood); compact(items); compact(spiders); compact(critters); compact(beacons); compact(floats);
 }
 /* ---------- sprites (all procedural pixel art) ---------- */
 function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -2168,7 +2866,7 @@ function rot90(src, cw) {
   return c;
 }
 function orient(src) { return [src, flipH(src), rot90(src, false), rot90(src, true)]; }
-const SPR = { ant: [[], []], item: [], brood: [], spider: [], beacon: [] };
+const SPR = { ant: [[], []], item: [], brood: [], spider: [], beacon: [], critter: {} };
 function buildSprites() {
   const P0 = { a: '#c8691f', t: '#9c4a16', h: '#e58f33', k: '#6e3410', A: '#f6b45c' };
   const P1 = { a: '#b3262b', t: '#861a1f', h: '#dc4444', k: '#56101a', A: '#f08a7a' };
@@ -2212,12 +2910,44 @@ function buildSprites() {
   SPR.item[I_LEAF] = fromMap(['..ll..', '.llLl.', 'llLlll', '.ll.l.'], { l: '#57a845', L: '#9ad87a' });
   SPR.item[I_CORPSE] = rot90(remap(fromMap(W[0], P0), { '200,105,31': '#6a625a', '156,74,22': '#5a524a', '229,143,51': '#7a726a', '110,52,16': '#4a423a', '246,180,92': '#8a827a' }), true);
   SPR.item[I_SPIDER] = rot90(remap(sp0, { '58,48,64': '#4a4450', '84,70,94': '#5a5460', '42,34,48': '#3a3440', '70,58,78': '#4a4450', '90,76,100': '#4a4450', '255,64,64': '#7a3030', '122,31,42': '#5a2030', '138,58,58': '#6a4040' }), true);
+  SPR.item[I_HONEY] = fromMap(['.y.', 'yYy', '.y.'], { y: '#ffd24a', Y: '#fff2a0' });
+  SPR.item[I_MEAT] = fromMap(['.rrrr.', 'rRRRRr', 'rRRwwr', '.rrrr.'], { r: '#b0483e', R: '#e07a70', w: '#f3e6c8' });
   SPR.brood[B_EGG] = fromMap(['ww', 'wg'], { w: '#fbf8ee', g: '#d8d2c0' });
   SPR.brood[B_LARVA] = fromMap(['cCcc', 'cccc', '.cc.'], { c: '#f0e2b8', C: '#fff8e0' });
   SPR.brood[B_PUPA] = fromMap(['.tt.', 'tTtt', 'tttt', '.tt.'], { t: '#c9a565', T: '#e6c88a' });
   SPR.dirt = fromMap(['sd', 'ds'], { s: '#e3c48a', d: '#cba96c' });
   SPR.sun = (() => { const c = mk(17, 17), g = c.getContext('2d'); for (let y = 0; y < 17; y++) for (let x = 0; x < 17; x++) { const dx = x - 8, dy = y - 8, d = dx * dx + dy * dy; if (d <= 49) { g.fillStyle = d <= 20 ? '#fff2a0' : '#ffd94a'; g.fillRect(x, y, 1, 1); } } return c; })();
   SPR.moon = (() => { const c = mk(11, 11), g = c.getContext('2d'); for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const dx = x - 5, dy = y - 5, d = dx * dx + dy * dy; if (d <= 25) { g.fillStyle = (dx + 2) * (dx + 2) + (dy + 1) * (dy + 1) <= 5 ? '#c4c8d8' : '#eef0f8'; g.fillRect(x, y, 1, 1); } } return c; })();
+  SPR.dial = (() => {
+    const c = mk(23, 23), g = c.getContext('2d');
+    for (let y = 0; y < 23; y++) for (let x = 0; x < 23; x++) { const dx = x - 11, dy = y - 11, d = dx * dx + dy * dy; if (d <= 121) { g.fillStyle = d > 90 ? '#2a1b12' : '#f3e6c8'; g.fillRect(x, y, 1, 1); } }
+    g.fillStyle = '#6b4a2e';
+    for (let k = 0; k <= 4; k++) { const a = Math.PI * (0.75 + 0.375 * k); g.fillRect(Math.round(11 + Math.cos(a) * 8.5), Math.round(11 + Math.sin(a) * 8.5), 1, 1); }
+    return c;
+  })();
+  // the other animals
+  const CP = { k: '#1b120c', g: '#6db33f', G: '#3f8f3a', t: '#9be04a', r: '#e0503c', R: '#a8301f', y: '#f2c94c', Y: '#e89a2e', o: '#f29a2e', O: '#c8763a', w: '#fff8e8',
+    e: '#a8a298', E: '#7c766e', b: '#b8a080', B: '#6e5a44', s: '#c9a565', S: '#ecd49a', p: '#e8a0a0', P: '#c07070', d: '#3a3540' };
+  const crit = (kind, frames, scale) => { const f = frames.map((m) => fromMap(m, CP)); SPR.critter[kind] = [f[0], f[1] || f[0], flipH(f[0]), flipH(f[1] || f[0])]; CRIT[kind].scale = scale || 1; };
+  crit('aphid', [['.t.', 'tgt', '.t.']]);
+  crit('ladybug', [['..rrrrr..', '.rkrkrkr.', 'rrrrrrrrk', 'rkrkrrrkk', 'rrrrrrrrk', '.rkrkrkr.', '..kkkkk..']]);
+  crit('caterpillar', [['..ggg.gg..', '.gGgGgGgGg', 'gGGgGGgGGk', '.ggg.ggg..'], ['...ggg.gg.', '.gGgGgGgGg', 'gGGgGGgGGk', '..ggg.ggg.']]);
+  crit('butterfly', [['oo.....yy', 'oooo..yyyy', 'oooOoyyyYy', '.oooOyyYy.', '..ookkky..', '.oooOyyYy.', 'oooOoyyyYy', 'oooo..yyyy', 'oo.....yy'],
+    ['...oo.yy..', '..ooooyyy.', '..ooOoyYy.', '...oOyyY..', '...okky...', '...oOyyY..', '..ooOoyYy.', '..ooooyyy.', '...oo.yy..']]);
+  crit('bee', [['..ww....', '.wwww...', '.yyyykk.', 'yykkyykk', 'yykkyy..', '.kkkk...'], ['........', '.yyyykk.', 'yykkyykk', 'yykkyy..', '.wwww...', '..ww....']]);
+  crit('fly', [['w...w', '.ddd.', 'ddddd', '.d.d.'], ['.....', 'wdddw', 'ddddd', '.d.d.']]);
+  crit('firefly', [['.d.d.', 'ddddd', '.yyy.', '.d.d.'], ['.....', 'ddddd', '.yYy.', '.d.d.']]);
+  crit('snail', [['....sss....', '...sSSSs...', '..sSSsSSs..', '..sSsSSSs..', '..sSSSSSs..', '...sssss...', 'BbbbbbbbbBk', '.BbbbbbbbbB']], 2);
+  crit('hopper', [['.......k.k..', '..gg...kkk..', '.gGGg.gGgk..', 'gGGgGggGg...', 'gGGGGGGg....', '.gGGGGg.....', 'k.k..k.k....', 'k...k...k...']]);
+  crit('beetle', [['.........kk.kk', '........k..k..', '...dddd..kk...', '..dDDDdddkk...', '.dDDDDDdddk...', '.dDDdDDdddk...', '.dDDDDDdd.....', '..ddddd.......', '.k.k.k.k.k....']], 2);
+  crit('frog', [['.........oo.oo.', '........oOooOok', '..gggg...oooook', '.gGGGGg.oooo...', 'gGGgGGGgoooo...', 'gGGGGGGGgoo....', 'gGGGGGGGGoo....', '.gGGGGGGGo.....', '.ggGGGGggg.....', 'gg.gggg.gg.....', 'gg......gg.....'],
+    ['.........oo.oo.', '........oOooOok', '..gggg...oooook', '.gGGGGg.ooook..', 'gGGgGGGgoopk...', 'gGGGGGGGgok....', 'gGGGGGGGGoo....', '.gGGGGGGGo.....', '.ggGGGGggg.....', 'gg.gggg.gg.....', 'gg......gg.....']], 2);
+  crit('woodlouse', [['..eee...', '.eEEEe..', 'eEEEEEek', '.eEEEe..', '.k.k.k..'], ['..eee...', '.eEEEe..', 'eEEEEEek', '.eEEEe..', '..k.k.k.']]);
+  SPR.critter.shell = fromMap(['..sss..', '.sSSSs.', 'sSSsSSs', 'sSsSSSs', 'sSSSSSs', '.sssss.', 'BBBBBBB'], CP);
+  SPR.critter.cocoon = fromMap(['.sss.', 'sSSSs', 'sSSSs', 'sSSSs', 'sSSSs', 'sSSSs', '.sss.'], CP);
+  SPR.critter.curled = fromMap(['.eee.', 'eEEEe', 'eEEEE', 'eEEEe', '.eee.'], CP);
+  SPR.critter.worm = fromMap(['ppPppPppPppp'], CP);
+  SPR.critter.centipede = fromMap(['kPkPkPkPkPkPk'], CP);
   SPR.clouds = [0, 1, 2].map((k) => {
     const w = 26 + k * 9, c = mk(w, 10), g = c.getContext('2d'), R = mulberry32(77 + k * 13);
     for (let q = 0; q < 6; q++) {
@@ -2290,6 +3020,8 @@ function buildIcons() {
   add('clone', ['............', '..kk...kk...', '.kkkk.kkkk..', '.kkkk.kkkk..', '..kk...kk...', '............', '.k..k.k..k..', '..kk...kk...', '.k..k.k..k..', '............', '............', '............']);
   add('giant', ['............', '...kkkkkk...', '..kkkkkkkk..', '..kkkkkkkk..', '...kkkkkk...', '.k..kkkk..k.', '..k.kkkk.k..', '...kkkkkk...', '..k.kkkk.k..', '.k..k..k..k.', '............', '............']);
   add('daynight', ['..yy.....ww.', '.yyyy...www.', 'yyyyyy..www.', 'yyyyyy..www.', '.yyyy....ww.', '..yy.....w..', '............', '............', '............', '............', '............', '............']);
+  add('lamp', ['...kkkkkk...', '..kwwwwwwk..', '.kwwyyyywwk.', '.kwyyyyyywk.', '.kwyyyyyywk.', '..kwyyyywk..', '...kwwwwk...', '....kwwk....', '....kkkk....', '....kggk....', '...kggggk...', '...kkkkkk...']);
+  add('vent', ['kkkkkkkkkkkk', 'kGkGkGkGkGkk', 'kkkkkkkkkkkk', 'kGkGkGkGkGkk', 'kkkkkkkkkkkk', 'kGkGkGkGkGkk', 'kkkkkkkkkkkk', 'kGkGkGkGkGkk', 'kkkkkkkkkkkk', 'kGkGkGkGkGkk', 'kkkkkkkkkkkk', '............']);
   add('water', ['...u....', '..uuu...', '..uUu...', '.uuUuu..', '.uuuuu..', 'uuuuuuu.', 'uuuuuuu.', '.uuuuu..'], null, 2);
   add('toxic', ['...t....', '..ttt...', '..tTt...', '.ttTtt..', '.tpttt..', 'tptttpt.', 'tttpttt.', '.ttttt..'], null, 2);
   const blk = ['............', '.kkkkkkkkkk.', '.kssssssssk.', '.kssssssssk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '.kbbbbbbbbk.', '.kbbbbbbbbk.', '.kkkkkkkkkk.', '............'];
@@ -2306,6 +3038,16 @@ function buildIcons() {
   fromSprite('queen', SPR.ant[0][R_QUEEN][0][0], 1);
   fromSprite('rival', SPR.ant[1][R_WORKER][0][0], 2);
   fromSprite('spider', SPR.spider[0][0], 1);
+}
+function buildCritterIcons() {
+  const icon = (name, spr) => {
+    const o = mk(24, 24), g = o.getContext('2d'), s = Math.max(1, Math.floor(22 / Math.max(spr.width, spr.height)));
+    g.imageSmoothingEnabled = false;
+    g.drawImage(spr, Math.round((24 - spr.width * s) / 2), Math.round((24 - spr.height * s) / 2), spr.width * s, spr.height * s);
+    ICONS[name] = o;
+  };
+  for (const k in SPR.critter) if (Array.isArray(SPR.critter[k]) && k !== 'beetle') icon(k, SPR.critter[k][0]);
+  icon('stag', SPR.critter.beetle[0]); icon('worm', SPR.critter.worm); icon('centipede', SPR.critter.centipede);
 }
 function iconURL(name) { return ICONS[name].toDataURL('image/png'); }
 
@@ -2324,18 +3066,30 @@ PH_ALL[1].styles = ['rgba(255,80,60,.25)', 'rgba(255,80,60,.45)', 'rgba(255,100,
 PH_ALL[2].styles = ['rgba(95,208,224,.25)', 'rgba(95,208,224,.45)', 'rgba(95,208,224,.65)', 'rgba(160,240,255,.85)'];
 const FONT35 = { 0: ['111', '101', '101', '101', '111'], 1: ['010', '110', '010', '010', '111'], 2: ['111', '001', '111', '100', '111'], 3: ['111', '001', '111', '001', '111'],
   4: ['101', '101', '111', '001', '001'], 5: ['111', '100', '111', '001', '111'], 6: ['111', '100', '111', '101', '111'], 7: ['111', '001', '001', '001', '001'],
-  8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], '+': ['000', '010', '111', '010', '000'] };
+  8: ['111', '101', '111', '101', '111'], 9: ['111', '101', '111', '001', '111'], '+': ['000', '010', '111', '010', '000'],
+  A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'], C: ['011', '100', '100', '100', '011'], D: ['110', '101', '101', '101', '110'],
+  E: ['111', '100', '110', '100', '111'], F: ['111', '100', '110', '100', '100'], G: ['011', '100', '101', '101', '011'], H: ['101', '101', '111', '101', '101'],
+  I: ['111', '010', '010', '010', '111'], K: ['101', '101', '110', '101', '101'], L: ['100', '100', '100', '100', '111'], M: ['101', '111', '111', '101', '101'],
+  N: ['110', '101', '101', '101', '101'], O: ['010', '101', '101', '101', '010'], P: ['110', '101', '110', '100', '100'], Q: ['010', '101', '101', '110', '011'],
+  R: ['110', '101', '110', '101', '101'], S: ['011', '100', '010', '001', '110'], T: ['111', '010', '010', '010', '010'], U: ['101', '101', '101', '101', '111'],
+  V: ['101', '101', '101', '101', '010'], W: ['101', '101', '111', '111', '101'], X: ['101', '101', '010', '101', '101'], Y: ['101', '101', '010', '010', '010'],
+  Z: ['111', '001', '010', '100', '111'], '.': ['000', '000', '000', '000', '010'], '%': ['101', '001', '010', '100', '101'], '-': ['000', '000', '111', '000', '000'], ' ': ['000', '000', '000', '000', '000'] };
+function drawText(b, txt, x, y, k, col) {      // 3x5 pixel font, k art px per dot
+  b.fillStyle = col;
+  let cx = Math.round(x);
+  for (const ch of txt) { const g = FONT35[ch]; if (g) for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (g[r][c] === '1') b.fillRect(cx + c * k, Math.round(y) + r * k, k, k); cx += 4 * k; }
+}
 function clampCam() {
-  const vw = scrW / cam.S, vh = scrH / cam.S;
-  cam.x = vw >= PW ? (PW - vw) / 2 : clamp(cam.x, 0, PW - vw);
-  cam.y = vh >= PH ? (PH - vh) / 2 : clamp(cam.y, 0, PH - vh);
+  const vw = scrW / cam.S, vh = scrH / cam.S, W = PW + 2 * MX, H = PH + MT + MB;
+  cam.x = vw >= W ? (PW - vw) / 2 : clamp(cam.x, -MX, PW + MX - vw);
+  cam.y = vh >= H ? (PH + MB - MT - vh) / 2 : clamp(cam.y, -MT, PH + MB - vh);
 }
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   scrW = Math.max(1, Math.round(window.innerWidth * dpr));
   scrH = Math.max(1, Math.round(window.innerHeight * dpr));
   canvas.width = scrW; canvas.height = scrH;
-  Smin = Math.min(scrW / PW, scrH / PH) * 0.98;
+  Smin = Math.min(scrW / (PW + 2 * MX), scrH / (PH + MT + MB)) * 0.98;
   if (firstSize) { firstSize = false; cam.S = clamp(Math.round(scrW / 360), Math.max(1, Smin), 8); }
   cam.S = clamp(cam.S, Smin, Smax);
   clampCam();
@@ -2381,7 +3135,7 @@ function drawSky(b, vx, vy, vw, vh) {
   if (rain > 0.02) { b.fillStyle = 'rgba(70,82,104,' + (rain * 0.42).toFixed(3) + ')'; b.fillRect(0, 0, vw, vh); }
 }
 function drawNight(b, vx, vy, vw, vh) {
-  const a = (1 - light) * 0.62;
+  const a = (1 - light) * 0.62 * (lampOn ? 0.5 : 1);
   if (a < 0.01) return;
   b.fillStyle = 'rgba(8,12,40,' + a.toFixed(3) + ')';
   b.beginPath(); b.moveTo(-1, -1);
@@ -2479,6 +3233,40 @@ function drawBolts(b, vx, vy, vw, vh) {
   }
 }
 function blit(b, spr, x, y, vx, vy) { b.drawImage(spr, Math.round(x - spr.width / 2 - vx), Math.round(y - spr.height / 2 - vy)); }
+function drawChain(b, c, vx, vy) {      // worms and centipedes: a chain of segments that follows the path
+  const h = c.hist, cent = c.kind === 'centipede', n = Math.min(cent ? 7 : 5, h.length >> 1), sz = cent ? 3 : 2;
+  for (let k = n - 1; k >= 0; k--) {
+    const x = Math.round(h[k * 2] * TP - vx), y = Math.round(h[k * 2 + 1] * TP - vy);
+    b.fillStyle = (k & 1) ? (cent ? '#5a201c' : '#c07070') : (cent ? '#8a3a34' : '#e8a0a0');
+    b.fillRect(x - (sz >> 1), y - (sz >> 1), sz, sz);
+    if (cent && ((k + (c.anim | 0)) & 1)) { b.fillStyle = '#2a1410'; b.fillRect(x - 2, y + 1, 1, 1); b.fillRect(x + 2, y + 1, 1, 1); }
+  }
+  const x = Math.round(c.x * TP - vx), y = Math.round(c.y * TP - vy);
+  b.fillStyle = cent ? '#3a1410' : '#a85a5a'; b.fillRect(x - 1, y - 1, sz + 1, sz + 1);
+}
+function drawCritters(b, vx, vy, vw, vh) {
+  for (const c of critters) {
+    if (c.dead) continue;
+    const px = c.x * TP, py = c.y * TP;
+    if (px < vx - 40 || px > vx + vw + 40 || py < vy - 40 || py > vy + vh + 40) continue;
+    if (c.kind === 'worm' || c.kind === 'centipede') { drawChain(b, c, vx, vy); continue; }
+    const def = CRIT[c.kind];
+    let spr = SPR.critter[c.kind][(c.face > 0 ? 0 : 2) + ((c.anim | 0) & 1)], k = def.scale, feet = !(def.fly || c.kind === 'aphid');
+    if (c.kind === 'snail' && c.shell) { spr = SPR.critter.shell; feet = true; }
+    else if (c.kind === 'caterpillar' && c.st === 2) { spr = SPR.critter.cocoon; feet = false; }
+    else if (c.kind === 'woodlouse' && c.st === 1) spr = SPR.critter.curled;
+    const w = spr.width * k, h = spr.height * k;
+    b.drawImage(spr, Math.round(px - w / 2 - vx), feet ? Math.round(py - h + 3 - vy) : Math.round(py - h / 2 - vy), w, h);
+    if (c.hurt > 0) { b.fillStyle = '#ffffff'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 2, 4, 3); }
+    if (c.kind === 'aphid' && c.honey > 0) { b.fillStyle = '#ffd24a'; b.fillRect(Math.round(px - vx) + 1, Math.round(py - vy) - 3, 1, 1); }
+    if (c.kind === 'firefly' && Math.sin(c.age * 3 + c.id * 1.7) > 0.2) { b.fillStyle = 'rgba(255,240,120,.35)'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 2, 5, 5); b.fillStyle = '#fff6a0'; b.fillRect(Math.round(px - vx), Math.round(py - vy), 1, 1); }
+    if (c.kind === 'frog' && c.tongue > 0) {
+      const tx = c.gx * TP - vx, ty = c.gy * TP - vy, n = Math.ceil(Math.hypot(tx - px, ty - py)) || 1;
+      b.fillStyle = '#e86a8a';
+      for (let q = 0; q <= n; q += 2) b.fillRect(Math.round(px + ((tx - px) * q) / n + 4 * c.face), Math.round(py - 6 + ((ty - py + 6) * q) / n), 1, 1);
+    }
+  }
+}
 function drawAnts(b, vx, vy, vw, vh) {
   for (const a of ants) {
     if (a.dead) continue;
@@ -2538,16 +3326,91 @@ function drawCursor(b, vx, vy) {
     for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { b.fillRect(px + sx * q - (sx > 0 ? 2 : 0), py + sy * q, 3, 1); b.fillRect(px + sx * q, py + sy * q - (sy > 0 ? 2 : 0), 1, 3); }
   }
 }
+function drawRoom(b, vx, vy, vw, vh) {      // the tank stands on a table in a dim room
+  const tableY = PH + 34, top = -MT - 400, h = tableY - top, bands = 12;
+  for (let i = 0; i < bands; i++) {
+    const y0 = top + (h * i) / bands - vy;
+    if (y0 > vh || y0 + h / bands + 1 < 0) continue;
+    const q = i / (bands - 1);
+    b.fillStyle = 'rgb(' + ((30 + q * 26) | 0) + ',' + ((22 + q * 18) | 0) + ',' + ((17 + q * 12) | 0) + ')';
+    b.fillRect(0, Math.floor(y0), vw, Math.ceil(h / bands) + 1);
+  }
+  b.fillStyle = 'rgba(255,214,150,.05)';
+  for (let k = 0; k < 2; k++) {      // window light on the wall
+    const x0 = PW * (0.6 + k * 0.17) - vx;
+    b.beginPath(); b.moveTo(x0, -MT - vy); b.lineTo(x0 + 70, -MT - vy); b.lineTo(x0 - 150, tableY - vy); b.lineTo(x0 - 220, tableY - vy); b.closePath(); b.fill();
+  }
+  if (lampOn) for (let r = 5; r >= 1; r--) { b.fillStyle = 'rgba(255,190,90,' + (0.03 * (6 - r)).toFixed(3) + ')'; const w = r * 90; b.fillRect(Math.round(PW / 2 - w - vx), Math.round(-MT - 60 - vy), w * 2, 100 + r * 22); }
+  const ty = Math.floor(tableY - vy);
+  if (ty < vh) {
+    b.fillStyle = '#5c3f28'; b.fillRect(0, ty, vw, vh - ty + 1);
+    b.fillStyle = '#7a5636'; b.fillRect(0, ty, vw, 2);
+    b.fillStyle = '#4a3220';
+    for (let x = Math.floor(vx / 64) * 64; x < vx + vw; x += 64) b.fillRect(Math.round(x - vx), ty + 2, 1, vh - ty);
+    b.fillStyle = 'rgba(0,0,0,.35)'; b.fillRect(Math.round(-24 - vx), ty + 2, PW + 48, 4);
+  }
+}
+function dial(b, cx, cy, v, col, label, vx, vy, vw, vh) {
+  const x = Math.round(cx - vx), y = Math.round(cy - vy);
+  if (x < -30 || x > vw + 30 || y < -20 || y > vh + 20) return;
+  b.drawImage(SPR.dial, x - 11, y - 11);
+  const a = Math.PI * (0.75 + 1.5 * v), ex = Math.cos(a) * 7.5, ey = Math.sin(a) * 7.5;
+  b.fillStyle = col;
+  for (let k = 0; k <= 15; k++) b.fillRect(Math.round(x + (ex * k) / 15), Math.round(y + (ey * k) / 15), 1, 1);
+  b.fillStyle = '#2a1b12'; b.fillRect(x - 1, y - 1, 2, 2);
+  drawText(b, label, x + 14, y - 2, 1, '#f3e6c8');
+}
+function drawTank(b, vx, vy, vw, vh) {      // plinth, glass walls, lid with a vent and a heat lamp, gauges
+  const R = (x, y, w, h, c) => { const x0 = x - vx, y0 = y - vy; if (x0 > vw || y0 > vh || x0 + w < 0 || y0 + h < 0) return; b.fillStyle = c; b.fillRect(Math.round(x0), Math.round(y0), w, h); };
+  R(-14, PH + 3, PW + 28, 31, '#6b4a2e');
+  R(-14, PH + 3, PW + 28, 2, '#8f663c'); R(-14, PH + 30, PW + 28, 4, '#46301e'); R(-14, PH + 3, 2, 31, '#8f663c'); R(PW + 12, PH + 3, 2, 31, '#46301e');
+  for (let k = 0; k < 6; k++) R(-12, PH + 8 + k * 4, PW + 24, 1, k & 1 ? 'rgba(40,24,12,.22)' : 'rgba(160,120,70,.14)');
+  const px = PW / 2 - 56;
+  R(px, PH + 8, 112, 22, '#3a2a14'); R(px + 1, PH + 9, 110, 20, '#c9a04a'); R(px + 1, PH + 9, 110, 1, '#f0d27a'); R(px + 1, PH + 28, 110, 1, '#8a6a2a');
+  drawText(b, 'MYRMECARIUM', PW / 2 - 43 - vx, PH + 14 - vy, 2, '#3a2a14');
+  R(-5, -8, 5, PH + 11, '#9fd4da'); R(-5, -8, 1, PH + 11, '#e6fbff'); R(-2, -8, 2, PH + 11, '#c4eef2');
+  R(PW, -8, 5, PH + 11, '#9fd4da'); R(PW + 4, -8, 1, PH + 11, '#5f9aa2'); R(PW, -8, 2, PH + 11, '#c4eef2');
+  R(-5, PH, PW + 10, 3, '#8fc6cc');
+  R(-10, -20, PW + 20, 12, '#211d1b'); R(-10, -20, PW + 20, 2, '#4a4441'); R(-10, -10, PW + 20, 2, '#0f0d0c');
+  for (let x = 12; x < PW - 12; x += 6) { if (Math.abs(x - PW / 2) < 62) continue; R(x, -17, 3, 2, ventOn ? '#8a8480' : '#5a5552'); R(x, -14, 3, 2, ventOn ? '#8a8480' : '#5a5552'); }
+  R(PW / 2 - 34, -42, 68, 22, '#2b2623'); R(PW / 2 - 30, -46, 60, 4, '#3a3431'); R(PW / 2 - 38, -22, 76, 4, '#171412');
+  if (lampOn) { R(PW / 2 - 26, -22, 52, 3, '#ffe9a0'); R(PW / 2 - 20, -19, 40, 2, '#fff6d0'); } else R(PW / 2 - 26, -22, 52, 3, '#4a3f38');
+  dial(b, PW / 2 - 124, PH + 19, clamp(tempC / 45, 0, 1), '#c0392b', Math.round(tempC) + 'C', vx, vy, vw, vh);
+  dial(b, PW / 2 + 112, PH + 19, clamp(humid, 0, 1), '#2a7fd0', Math.round(humid * 100) + '%', vx, vy, vw, vh);
+}
+function drawGlass(b, vx, vy, vw, vh) {      // the front pane: reflections, lamp light, condensation
+  const a = clamp(0.1 / cam.S, 0.02, 0.09);
+  b.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+  const poly = (pts) => { b.beginPath(); for (let k = 0; k < pts.length; k += 2) { if (k) b.lineTo(pts[k] - vx, pts[k + 1] - vy); else b.moveTo(pts[k] - vx, pts[k + 1] - vy); } b.closePath(); b.fill(); };
+  poly([PW * 0.16, 0, PW * 0.22, 0, PW * 0.067, PH * 0.75, 0, PH * 0.75, 0, PH * 0.45]);
+  poly([PW * 0.25, 0, PW * 0.265, 0, PW * 0.112, PH * 0.75, PW * 0.097, PH * 0.75]);
+  const bh = PH * 0.05;
+  if (lampOn) for (let k = 0; k < 10; k++) { const q = 1 - k / 10; b.fillStyle = 'rgba(255,200,110,' + (0.055 * q * q).toFixed(3) + ')'; b.fillRect(0, Math.round(k * bh - vy), vw, Math.ceil(bh) + 1); }
+  const fog = clamp((humid - 0.62) / 0.38, 0, 1);
+  if (fog > 0.01) {
+    for (let k = 0; k < 10; k++) { const q = 1 - k / 10; b.fillStyle = 'rgba(226,240,246,' + (fog * 0.3 * q * q).toFixed(3) + ')'; b.fillRect(0, Math.round(k * bh - vy), vw, Math.ceil(bh) + 1); }
+    for (let i = 0; i < 150; i++) {
+      if (humid < 0.62 + hash2(i, 3, 71) * 0.36) continue;
+      const x = hash2(i, 1, 71) * PW - vx, y = hash2(i, 2, 71) * PH * 0.6 - vy;
+      if (x < 0 || x > vw || y < 0 || y > vh) continue;
+      const big = hash2(i, 4, 71) > 0.6 ? 2 : 1;
+      b.fillStyle = 'rgba(236,250,255,.6)'; b.fillRect(Math.round(x), Math.round(y), big, big);
+    }
+  }
+}
 function render() {
   flushDirty();
   const S = cam.S, b = bctx;
   const bw = S >= 1 ? Math.ceil(scrW / S) : scrW, bh = S >= 1 ? Math.ceil(scrH / S) : scrH;
   if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
-  b.imageSmoothingEnabled = S < 1;
   if (S >= 1) b.setTransform(1, 0, 0, 1, 0, 0); else b.setTransform(S, 0, 0, S, 0, 0);
+  b.imageSmoothingEnabled = S < 1;      // after the transform: resizing the buffer resets the context state
   let vx = S >= 1 ? Math.floor(cam.x) : cam.x, vy = S >= 1 ? Math.floor(cam.y) : cam.y;
   const vw = S >= 1 ? bw : bw / S, vh = S >= 1 ? bh : bh / S;   // viewport in art px
   if (shake > 0.05) { vx += Math.round((vrand() - 0.5) * shake); vy += Math.round((vrand() - 0.5) * shake); }
+  drawRoom(b, vx, vy, vw, vh);
+  const cx0 = Math.max(0, Math.round(-vx)), cy0 = Math.max(0, Math.round(-vy)), cw0 = Math.min(vw, PW - vx) - cx0, ch0 = Math.min(vh, PH - vy) - cy0;
+  b.save(); b.beginPath(); b.rect(cx0, cy0, Math.max(0, cw0), Math.max(0, ch0)); b.clip();      // everything inside the glass
   drawSky(b, vx, vy, vw, vh);
   const sx = Math.max(0, Math.floor(vx)), sy = Math.max(0, Math.floor(vy)), ex = Math.min(PW, Math.ceil(vx + vw)), ey = Math.min(PH, Math.ceil(vy + vh));
   if (ex > sx && ey > sy) b.drawImage(terrain, sx, sy, ex - sx, ey - sy, sx - vx, sy - vy, ex - sx, ey - sy);
@@ -2565,6 +3428,7 @@ function render() {
     if (px < vx - 6 || px > vx + vw + 6 || py < vy - 6 || py > vy + vh + 6) continue;
     blit(b, SPR.brood[br.kind], px, py, vx, vy);
   }
+  drawCritters(b, vx, vy, vw, vh);
   drawAnts(b, vx, vy, vw, vh);
   for (const s of spiders) {
     if (s.dead) continue;
@@ -2600,6 +3464,9 @@ function render() {
   drawDrops(b, vx, vy, vw, vh);
   if (flash > 0.01) { b.fillStyle = 'rgba(255,248,214,' + flash.toFixed(3) + ')'; b.fillRect(0, 0, vw, vh); }
   drawBolts(b, vx, vy, vw, vh);
+  drawGlass(b, vx, vy, vw, vh);
+  b.restore();
+  drawTank(b, vx, vy, vw, vh);
   drawCursor(b, vx, vy);
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(buf, 0, 0, bw, bh, 0, 0, scrW, scrH);
@@ -2642,11 +3509,12 @@ function startColony(e) {
   return e;
 }
 function wipeEntities() {
-  ants.length = 0; brood.length = 0; items.length = 0; spiders.length = 0; beacons.length = 0; plans.length = 0; chambers.length = 0; alarms.length = 0; floats.length = 0;
+  ants.length = 0; brood.length = 0; items.length = 0; spiders.length = 0; critters.length = 0; wildT = 4; wildCool.frog = 30; wildCool.centipede = 90; beacons.length = 0; plans.length = 0; chambers.length = 0; alarms.length = 0; floats.length = 0;
   planCells.clear(); pN = 0; selected = null; follow = false;
-  dN = 0; rainAcc = 0; showers.length = 0; meteors.length = 0; bolts.length = 0; shake = 0; flash = 0;
+  dN = 0; rainAcc = 0; showers.length = 0; meteors.length = 0; bolts.length = 0; boltN = 0; shake = 0; flash = 0;
   fire.fill(0); lava.fill(0); scorch.fill(0); ice.fill(0); fCount = 0; fFlag.fill(0); fTarget = fList; lCount = 0; lFlag.fill(0); lTarget = lList;
   tornadoes.length = 0; waves.length = 0; bombs.length = 0; quakeT = 0; eruptT = 0; storm = 0; stormT = 0; windT = 0; heat = 0; meteorQ = 0; eventT = 40;
+  tempC = 22; humid = 0.55; lampOn = false; ventOn = false;
   for (const C of colonies) { C.queen = null; C.entrance = -1; C.treasure = 0; C.pop = 0; C.nW = 0; C.nS = 0; C.broodN = 0; C.foodN = 0; C.food = 0; }
   phClear(phFood); phClear(phAlarm); phClear(phDig);
 }
@@ -2663,6 +3531,7 @@ function newWorld(seed, colony) {
   rebuildAll();
   dayT = 0.34; day = 1; weather = 'sunny'; rain = 0; autoWeather = true; weatherTimer = 45;
   tick = 0; simTime = 0; sweepPos = 0;
+  seedFauna();
   colonyUpdate(); refreshFields();
   return e;
 }
@@ -2772,6 +3641,7 @@ function doSpawn(kind, wx, wy) {
   } else if (kind === 'queen') spawnQueen(wx, wy);
   else if (SPAWN_ITEM[kind]) { if (!spawnItem(SPAWN_ITEM[kind], wx, wy)) toast('TOO MUCH FOOD ALREADY'); }
   else if (kind === 'spider') { if (!spawnSpider(wx, wy)) toast('NO ROOM FOR A SPIDER'); }
+  else if (CRIT[kind]) spawnCritterAt(kind, wx, wy);
   else if (kind === 'rival') spawnRival(wx, wy);
   else if (kind === 'water') flood(wx, wy);
   else if (kind === 'toxic') toxify(wx, wy);
@@ -2808,7 +3678,7 @@ function lightning(wx, wy) {
   let x = wx + (rand() - 0.5) * 14, y = -1;
   while (y < wy - 1) { pts.push([x, y]); y += 4 + rand() * 5; x += (wx - x) * 0.3 + (rand() - 0.5) * 5; }
   pts.push([wx, wy]);
-  bolts.push({ pts, t: 8 });
+  bolts.push({ pts, t: 8 }); boltN++;
   explode(wx, wy, 2.7, true);
   flash = Math.max(flash, 0.5);
 }
@@ -2859,6 +3729,7 @@ function eraseAt(wx, wy, r) {
   let n = 0;
   for (const a of ants) if (!a.dead && !(a.role === R_QUEEN && a.col === 0) && Math.hypot(a.x - wx, a.y - wy) < r) { a.dead = true; releaseAll(a); burst(a.x * TP, a.y * TP, 3, 0xf3e6c8, 40); n++; }
   for (const sp of spiders) if (!sp.dead && Math.hypot(sp.x - wx, sp.y - wy) < r) { sp.dead = true; burst(sp.x * TP, sp.y * TP, 8, 0x6a5a70, 50); n++; }
+  for (const c of critters) if (!c.dead && Math.hypot(c.x - wx, c.y - wy) < r) { c.dead = true; burst(c.x * TP, c.y * TP, 3, 0x8a847c, 40); n++; }
   for (const it of items) if (!it.dead && !it.stored && Math.hypot(it.x - wx, it.y - wy) < r) { it.dead = true; n++; }
   for (const b of beacons) if (!b.dead && Math.hypot(b.x - wx, b.y - wy) < r) { b.dead = true; n++; }
   for (const b of brood) if (!b.dead && Math.hypot(b.x - wx, b.y - wy) < r) { b.dead = true; if (b.ch) { b.ch.occ[chIndex(b.ch, b.cell)] = 0; b.ch.n--; } n++; }
@@ -2885,6 +3756,7 @@ function tickQuake(dt) {
     if (rand() < (t === T_DIRT ? 0.3 : y > ground[x] ? 0.45 : 0.8)) { digCell(x, y, true); burst(x * TP + 2, y * TP + 2, 2, TILE_COL[t], 80); }
   }
   for (const a of ants) if (!a.dead && Math.hypot(a.x - quakeX, a.y - quakeY) < 5) { a.hp -= 2.5 * dt; a.wait = 0.4; }
+  for (const c of critters) if (!c.dead && Math.hypot(c.x - quakeX, c.y - quakeY) < 6) c.hp -= 5 * dt;
   const x0 = Math.max(1, (quakeX - 17) | 0), x1 = Math.min(TW - 2, (quakeX + 17) | 0);
   for (let x = x0; x <= x1; x++) {
     if (mound[x] > 0.3 && rand() < 0.03) { mound[x] *= 0.6; markDirty(x, surf[x] - 1); }
@@ -2939,6 +3811,7 @@ function tickTornadoes(dt) {
       }
     }
     for (const sp of spiders) if (!sp.dead && Math.abs(sp.x - t.x) < 3 && Math.abs(sp.y - by) < 4 && rand() < 0.03 && toss(sp, (rand() - 0.5) * 8, 0, 3 + rand() * 4)) sp.hp -= 6;
+    for (const c of critters) if (!c.dead && !CRIT[c.kind].fly && Math.abs(c.x - t.x) < 3 && Math.abs(c.y - by) < 4 && rand() < 0.03 && toss(c, (rand() - 0.5) * 8, 0, 3 + rand() * 4)) { c.hp -= 6; c.air = false; c.tx = c.x; c.ty = c.y; }
     for (const it of items) if (!it.dead && !it.stored && Math.abs(it.x - t.x) < 3 && Math.abs(it.y - by) < 4 && rand() < 0.05) { it.x = clamp(it.x + (rand() - 0.5) * 10 + Math.sign(t.vx) * 4, 2, TW - 3); it.y = Math.max(2, it.y - 3 - rand() * 6); }
   }
 }
@@ -3104,6 +3977,7 @@ function tapAt(cx, cy) {
   const wx = (cam.x + (cx * dpr) / cam.S) / TP, wy = (cam.y + (cy * dpr) / cam.S) / TP;
   let best = null, bd = 9;
   for (const a of ants) { if (a.dead) continue; const dx = a.x - wx, dy = a.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = a; } }
+  for (const c of critters) { if (c.dead) continue; const dx = c.x - wx, dy = c.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
   select(best);
 }
 function zoomAt(cx, cy, f) {
@@ -3182,7 +4056,10 @@ function subOptions(t) {
     { id: 'm_clay', label: 'CLAY', icon: 'clay' }, { sep: 1 }, { id: 'd1', label: 'S' }, { id: 'd2', label: 'M' }, { id: 'd3', label: 'L' }];
   if (t === 'spawn') return [{ id: 'worker', label: 'WORKER', icon: 'worker' }, { id: 'soldier', label: 'SOLDIER', icon: 'soldier' }, { id: 'queen', label: 'QUEEN', icon: 'queen' }, { sep: 1 },
     { id: 'berry', label: 'BERRY', icon: 'berry' }, { id: 'seed', label: 'SEED', icon: 'seed' }, { id: 'sugar', label: 'SUGAR', icon: 'sugar' }, { id: 'beetle', label: 'BEETLE', icon: 'beetle' }, { id: 'leaf', label: 'LEAF', icon: 'leaf' }, { sep: 1 },
-    { id: 'spider', label: 'SPIDER', icon: 'spider' }, { id: 'rival', label: 'RIVAL COLONY', icon: 'rival' }, { id: 'water', label: 'FLOOD', icon: 'water' }, { id: 'toxic', label: 'TOXIN', icon: 'toxic' }];
+    { id: 'spider', label: 'SPIDER', icon: 'spider' }, { id: 'rival', label: 'RIVAL COLONY', icon: 'rival' }, { id: 'water', label: 'FLOOD', icon: 'water' }, { id: 'toxic', label: 'TOXIN', icon: 'toxic' }, { sep: 1 },
+    { id: 'aphid', label: 'APHIDS', icon: 'aphid' }, { id: 'ladybug', label: 'LADYBUG', icon: 'ladybug' }, { id: 'caterpillar', label: 'CATERPILLAR', icon: 'caterpillar' }, { id: 'butterfly', label: 'BUTTERFLY', icon: 'butterfly' },
+    { id: 'bee', label: 'BEE', icon: 'bee' }, { id: 'fly', label: 'FLY', icon: 'fly' }, { id: 'firefly', label: 'FIREFLY', icon: 'firefly' }, { id: 'snail', label: 'SNAIL', icon: 'snail' }, { id: 'hopper', label: 'GRASSHOPPER', icon: 'hopper' },
+    { id: 'beetle', label: 'STAG BEETLE', icon: 'stag' }, { id: 'woodlouse', label: 'WOODLOUSE', icon: 'woodlouse' }, { id: 'worm', label: 'EARTHWORM', icon: 'worm' }, { id: 'centipede', label: 'CENTIPEDE', icon: 'centipede' }, { id: 'frog', label: 'FROG', icon: 'frog' }];
   if (t === 'beacon') return [{ id: 'b0', label: 'DIG HERE', icon: 'bdig' }, { id: 'b1', label: 'GATHER HERE', icon: 'bgather' }, { id: 'b2', label: 'ATTACK HERE', icon: 'battack' }];
   if (t === 'power') return [{ id: 'p_bolt', label: 'LIGHTNING', icon: 'bolt' }, { id: 'p_meteor', label: 'METEOR', icon: 'meteor' }, { id: 'p_quake', label: 'QUAKE', icon: 'quake' },
     { id: 'p_tornado', label: 'TORNADO', icon: 'tornado' }, { id: 'p_storm', label: 'STORM', icon: 'storm' }, { id: 'p_wind', label: 'WIND', icon: 'wind' }, { sep: 1 },
@@ -3192,7 +4069,8 @@ function subOptions(t) {
   if (t === 'weather') return [{ id: 'w_rain', label: 'RAIN', icon: 'rain' }, { id: 'w_sunny', label: 'SUNNY', icon: 'sun' }, { id: 'w_cloud', label: 'CLOUDY', icon: 'cloud' },
     { id: 'w_auto', label: 'AUTO', icon: 'dice' }, { sep: 1 }, { id: 's1', label: '1X' }, { id: 's2', label: '2X' }, { id: 's5', label: '5X' }, { sep: 1 },
     { id: 't_dawn', label: 'DAWN', icon: 'dawn' }, { id: 't_noon', label: 'NOON', icon: 'sun' }, { id: 't_dusk', label: 'DUSK', icon: 'dusk' }, { id: 't_night', label: 'NIGHT', icon: 'moon' }, { sep: 1 },
-    { id: 'ev', label: 'EVENTS', icon: 'dice' }, { sep: 1 }, { id: 'clear', label: 'CLEAR', icon: 'broom' }, { id: 'regen', label: 'REGEN', icon: 'dice' }];
+    { id: 'ev', label: 'EVENTS', icon: 'dice' }, { id: 'lamp', label: 'LAMP', icon: 'lamp' }, { id: 'vent', label: 'VENT', icon: 'vent' }, { sep: 1 },
+    { id: 'clear', label: 'CLEAR', icon: 'broom' }, { id: 'regen', label: 'REGEN', icon: 'dice' }];
   return null;
 }
 function isSubOn(id) {
@@ -3201,7 +4079,7 @@ function isSubOn(id) {
   if (tool === 'spawn') return id === spawnKind;
   if (tool === 'beacon') return id === 'b' + beaconKind;
   if (tool === 'power') return id === powerKind;
-  if (tool === 'weather') return id === 's' + speed || (id === 'w_auto' && autoWeather) || (!autoWeather && id === 'w_' + weather) || (id === 'ev' && eventsOn);
+  if (tool === 'weather') return id === 's' + speed || (id === 'w_auto' && autoWeather) || (!autoWeather && id === 'w_' + weather) || (id === 'ev' && eventsOn) || (id === 'lamp' && lampOn) || (id === 'vent' && ventOn);
   return false;
 }
 let toastT = 0, pending = '', pendingT = 0;
@@ -3251,6 +4129,8 @@ function pickSub(id) {
     dayT = t === 'dawn' ? 0.27 : t === 'noon' ? 0.5 : t === 'dusk' ? 0.73 : 0.9;
     toast('TIME: ' + t.toUpperCase());
   } else if (id === 'ev') { eventsOn = !eventsOn; if (eventsOn) eventT = 15; toast(eventsOn ? 'RANDOM EVENTS ON' : 'RANDOM EVENTS OFF'); }
+  else if (id === 'lamp') { lampOn = !lampOn; toast(lampOn ? 'HEAT LAMP ON' : 'HEAT LAMP OFF'); }
+  else if (id === 'vent') { ventOn = !ventOn; toast(ventOn ? 'LID VENT OPEN' : 'LID VENT CLOSED'); }
   else if (id.startsWith('p_')) powerKind = id;
   else spawnKind = id;
   refreshSub();
@@ -3258,7 +4138,7 @@ function pickSub(id) {
 function select(a) {
   selected = a;
   if (!a) follow = false;
-  else $('in-ic').src = iconURL(a.col ? 'rival' : a.role === R_WORKER ? 'worker' : a.role === R_SOLDIER ? 'soldier' : 'queen');
+  else $('in-ic').src = a.isCritter ? iconURL(a.kind === 'beetle' ? 'stag' : a.kind) : iconURL(a.col ? 'rival' : a.role === R_WORKER ? 'worker' : a.role === R_SOLDIER ? 'soldier' : 'queen');
   updateInspect();
 }
 function updateInspect() {
@@ -3266,17 +4146,42 @@ function updateInspect() {
   if (!selected || selected.dead) { el.classList.add('hide'); if (selected) { selected = null; follow = false; } return; }
   el.classList.remove('hide');
   const a = selected;
-  $('in-role').textContent = (a.col ? 'RIVAL ' : '') + (a.big ? 'GIANT ' : '') + ROLE_NAME[a.role];
-  let task = TASK_NAME[a.task];
-  if (a.task === TK_TOITEM && a.ref) task += ': ' + ITEM_NAME[a.ref.kind];
-  else if (a.task === TK_FEED && a.ref) task += a.ref.isAnt ? ': QUEEN' : ': LARVA';
-  else if (a.task === TK_DIG && a.plan) task += ' (' + a.plan.kind.toUpperCase() + ')';
-  $('in-task').textContent = task;
-  $('in-carry').textContent = a.carry ? ITEM_NAME[a.carry] : 'NOTHING';
+  if (a.isCritter) {
+    $('in-role').textContent = CRIT[a.kind].name;
+    $('in-task').textContent = critState(a);
+    $('in-carry').textContent = a.kind === 'aphid' ? (a.honey > 0 ? 'HONEYDEW READY' : 'NO HONEYDEW YET') : 'NOTHING';
+    $('in-need').textContent = (a.kind === 'aphid' ? 'ON A BUSH' : a.air ? 'IN THE AIR' : 'ON THE GROUND') + (a.age > a.life * 0.85 ? ' · OLD' : '');
+  } else {
+    $('in-role').textContent = (a.col ? 'RIVAL ' : '') + (a.big ? 'GIANT ' : '') + ROLE_NAME[a.role];
+    let task = TASK_NAME[a.task];
+    if (a.task === TK_TOITEM && a.ref) task += ': ' + ITEM_NAME[a.ref.kind];
+    else if (a.task === TK_FEED && a.ref) task += a.ref.isAnt ? ': QUEEN' : ': LARVA';
+    else if (a.task === TK_DIG && a.plan) task += ' (' + a.plan.kind.toUpperCase() + ')';
+    else if (a.task === TK_ACT) task = ACT_NAME[a.act];
+    $('in-task').textContent = task;
+    $('in-carry').textContent = a.carry ? ITEM_NAME[a.carry] : 'NOTHING';
+    $('in-need').textContent = (a.hunger > 0.8 ? 'HUNGRY' : a.hunger > 0.4 ? 'PECKISH' : 'FED') + ' · ' + (a.task === TK_REST ? 'ASLEEP' : a.rest > 1 ? 'TIRED' : a.rest > 0.6 ? 'WEARY' : 'RESTED') + (a.age > a.life * 0.85 ? ' · OLD' : '');
+  }
   const f = a.hp / a.maxHp;
   $('in-hp').style.width = Math.max(0, Math.round(f * 100)) + '%';
   $('in-hp').style.background = f > 0.5 ? 'var(--leaf)' : f > 0.25 ? 'var(--amber)' : 'var(--red)';
   $('in-follow').classList.toggle('on', follow);
+}
+function critState(c) {
+  if (c.kind === 'aphid') return c.tender ? 'BEING MILKED BY AN ANT' : 'SUCKING SAP';
+  if (c.kind === 'ladybug') return c.st === 2 ? 'FLYING AWAY' : c.ref && !c.ref.dead ? 'HUNTING APHIDS' : 'LOOKING FOR APHIDS';
+  if (c.kind === 'caterpillar') return c.st === 2 ? 'IN A COCOON' : c.st === 1 ? 'EATING LEAVES' : 'LOOKING FOR LEAVES';
+  if (c.kind === 'butterfly' || c.kind === 'bee') return c.st === 1 ? 'DRINKING NECTAR' : c.st === 2 ? 'SLEEPING' : 'FLYING TO A FLOWER';
+  if (c.kind === 'snail') return c.shell ? 'HIDING IN ITS SHELL' : 'GRAZING';
+  if (c.kind === 'worm') return c.st === 1 ? 'ON THE SURFACE AFTER RAIN' : 'TUNNELLING';
+  if (c.kind === 'hopper') return c.air ? 'LEAPING' : 'RESTING';
+  if (c.kind === 'beetle') return c.st === 2 ? 'FEEDING ON SAP' : 'WALKING TO A TREE';
+  if (c.kind === 'centipede') return c.st === 1 ? 'SLINKING AWAY' : c.ref && !c.ref.dead ? 'HUNTING ANTS' : 'PROWLING';
+  if (c.kind === 'frog') return c.leaving ? 'HOPPING AWAY' : c.tongue > 0 ? 'CATCHING PREY' : 'WAITING FOR PREY';
+  if (c.kind === 'fly') return c.st === 1 ? 'EATING' : 'BUZZING AROUND';
+  if (c.kind === 'firefly') return 'GLOWING';
+  if (c.kind === 'woodlouse') return c.st === 1 ? 'CURLED UP' : 'EATING DEAD LEAVES';
+  return 'ALIVE';
 }
 function updateHud() {
   const C = colonies[0];
@@ -3285,6 +4190,7 @@ function updateHud() {
   $('s-food').textContent = C.food;
   $('s-gem').textContent = C.treasure;
   $('s-time').textContent = 'DAY ' + day;
+  $('s-clim').textContent = Math.round(tempC) + 'C  ' + Math.round(humid * 100) + '% RH  ' + colonyFocus();
   const g = $('i-time').getContext('2d');
   g.clearRect(0, 0, 24, 24);
   if (light > 0.5) g.drawImage(SPR.sun, 3, 3); else g.drawImage(SPR.moon, 6, 6);
@@ -3357,7 +4263,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function init() {
-  buildSprites(); buildIcons(); buildUI();
+  buildSprites(); buildIcons(); buildCritterIcons(); buildUI();
   const m = /[?&]seed=(\d+)/.exec(location.href);
   const e = newWorld(m ? +m[1] : (((Date.now() ^ (Math.random() * 1e9)) & 0x7fffffff) || 1), true);
   resize(); centerOnNest(e);
@@ -3385,11 +4291,16 @@ function init() {
     window.__game = { simTick, render, step(n) { for (let i = 0; i < n; i++) simTick(); }, newWorld, clearWorld, pickTool, pickSub, toolAt, tapAt, applyBrush, doSpawn, doPower, addBeacon,
       setTile, digCell, killAnt, setIce, quake, freezeAt, gust, spawnTornado, startStorm, volcano, feast, cloneAt, giantAt, toggleDayNight, runEvent, EVENTS, ice, tornadoes, waves, bombs,
       get wind() { return { dir: windDir, t: windT }; }, get storm() { return storm; }, get heat() { return heat; }, get quakeT() { return quakeT; },
+      get tempC() { return tempC; }, get humid() { return humid; }, get lampOn() { return lampOn; }, set lampOn(v) { lampOn = !!v; }, get ventOn() { return ventOn; }, set ventOn(v) { ventOn = !!v; }, colonyFocus,
       events: { log: eventLog, get on() { return eventsOn; }, set on(v) { eventsOn = !!v; }, get next() { return eventT; } },
+      critters, CRIT, SPR, spawnCritter, spawnCritterAt, killCritter, addAphids, hurtAnt, tickWildlife, I_HONEY, I_MEAT, setTask, spawnItem,
+      roles: { WORKER: R_WORKER, SOLDIER: R_SOLDIER, QUEEN: R_QUEEN },
+      tasks: { IDLE: TK_IDLE, FORAGE: TK_FORAGE, TOITEM: TK_TOITEM, TOFOOD: TK_TOFOOD, DIG: TK_DIG, DIRT: TK_DIRT, FETCH: TK_FETCH, FEED: TK_FEED, EGG: TK_EGG, TRASH: TK_TRASH, FLEE: TK_FLEE,
+        GUARD: TK_GUARD, ALARM: TK_ALARM, FIGHT: TK_FIGHT, QUEEN: TK_QUEEN, RAID: TK_RAID, HERD: TK_HERD, EAT: TK_EAT, REST: TK_REST, ACT: TK_ACT },
       explode, plantTree, plantBush, plantFlower, startFire, pourLava, fire, lava, scorch, rainY, meteors, showers, drops: { get n() { return dN; }, x: dX, y: dY },
-      get shake() { return shake; }, get flash() { return flash; },
+      get shake() { return shake; }, get flash() { return flash; }, get boltCount() { return boltN; },
       setWeather, setSpeed(v) { speed = v; }, centerOnNest, updateHud, ants, brood, items, spiders, beacons, plans, chambers, colonies, alarms, cam, tile, water, toxic, solid, walk, surf, ground, mound, decor, trees, bushes, nestCells,
-      phFood, phAlarm, phDig, constants: { TW, TH, TP, SKY, PW, PH, N, T_AIR, T_SOIL, T_DIRT, T_CLAY, T_STONE, T_BEDROCK, T_SAND, T_ROOT, I_SEED, I_BERRY, I_SUGAR, I_BEETLE, I_LEAF }, get seed() { return worldSeed; }, get tick() { return tick; }, get dayT() { return dayT; }, get weather() { return weather; }, get light() { return light; },
+      phFood, phAlarm, phDig, constants: { TW, TH, TP, SKY, PW, PH, N, MX, MT, MB, DRAIN, T_AIR, T_SOIL, T_DIRT, T_CLAY, T_STONE, T_BEDROCK, T_SAND, T_ROOT, I_SEED, I_BERRY, I_SUGAR, I_BEETLE, I_LEAF }, get seed() { return worldSeed; }, get tick() { return tick; }, get dayT() { return dayT; }, set dayT(v) { dayT = v; }, get weather() { return weather; }, get light() { return light; },
       get selected() { return selected; }, get navVersion() { return navVersion; }, get nestN() { return nestN; }, get pN() { return pN; }, get showPhero() { return showPhero; }, set showPhero(v) { showPhero = v; }, get speed() { return speed; } };
     updateHud(); render();
   } else requestAnimationFrame(frame);

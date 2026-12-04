@@ -10,10 +10,12 @@
     "tools": "node god-tools.mjs",
     "soak": "node soak.mjs",
     "touch": "node touch.mjs",
-    "test": "node check.mjs && node smoke.mjs && node touch.mjs && node god-tools.mjs && node roof.mjs && node powers.mjs && node events.mjs && node soak.mjs",
+    "test": "node check.mjs && node smoke.mjs && node touch.mjs && node god-tools.mjs && node roof.mjs && node powers.mjs && node events.mjs && node fauna.mjs && node life.mjs && node soak.mjs",
     "roof": "node roof.mjs",
     "powers": "node powers.mjs",
-    "events": "node events.mjs"
+    "events": "node events.mjs",
+    "fauna": "node fauna.mjs",
+    "life": "node life.mjs"
   },
   "devDependencies": {
     "@napi-rs/canvas": "^1.2.1",

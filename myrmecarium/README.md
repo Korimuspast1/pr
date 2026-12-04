@@ -1,6 +1,6 @@
 # Myrmecarium
 
-A pixel-art ant colony god sandbox that runs from a single HTML file.
+A pixel-art ant colony god sandbox in a glass terrarium, running from a single HTML file.
 
 - `index.html` — the whole game: embedded CSS, vanilla JavaScript, HTML5 Canvas, an
   embedded pixel font, procedural art and sound-free feedback. No network access, no
@@ -15,11 +15,11 @@ A pixel-art ant colony god sandbox that runs from a single HTML file.
 |---|---|
 | PAN | One finger drags the camera, two fingers pinch-zoom (always). |
 | DIG / FILL | Tap or drag to tunnel through earth, or build it back up with dirt, stone, sand or clay. |
-| SPAWN | Workers, soldiers, a queen; berries, seeds, sugar crumbs, dead beetles, leaves; spiders, a rival colony, a flood, toxin. |
+| SPAWN | Workers, soldiers, a queen; berries, seeds, sugar crumbs, dead beetles, leaves; all fourteen kinds of animal; spiders, a rival colony, a flood, toxin. |
 | ORDER | Drop a *Dig here*, *Gather here* or *Attack here* pheromone beacon. |
 | POWER | Twenty god powers: lightning, meteor, earthquake, tornado, storm, wind, fire, lava, volcano, freeze, a local rain cloud, a rain of food, planting a tree / bush / flower, cloning ants, a giant ant, healing, erasing, and day / night. |
-| WORLD | Rain / sunny / cloudy / auto weather, time of day, 1x / 2x / 5x speed, random events on / off, clear or regenerate the world. |
-| INSP | Tap an ant to track its role, task, cargo and health; follow it with the camera. |
+| WORLD | Rain / sunny / cloudy / auto weather, time of day, 1x / 2x / 5x speed, random events on / off, the heat lamp, the lid vent, clear or regenerate the world. |
+| INSP | Tap an ant to track its role, task, cargo, needs and health, or an animal to see what it is doing; follow it with the camera. |
 
 Rain is physical: every drop falls from the sky and stops at the first solid tile in its
 column. A roof, an overhang or a mound therefore keeps everything under it dry — build a
@@ -39,6 +39,35 @@ WIND blows to the right; drag it to blow in the direction of the drag.
 The world also brings its own surprises every 45–90 seconds while **WORLD › EVENTS** is
 on: storms, heat waves, earthquakes, meteor showers, a food bloom, spiders, a raid by the
 rival colony, a flood wave, frost and gales. A banner names each one as it starts.
+
+## The terrarium
+
+The colony lives in a glass tank on a plinth: glass walls with reflections, a lid with
+vent slats, a heat lamp over it and two dial gauges. The tank has a climate of its own —
+temperature and humidity drift with the weather, the time of day and the lamp, and the
+glass fogs up when it gets humid. **WORLD › LAMP** warms the tank and keeps the colony
+awake after dark; **WORLD › VENT** opens the lid so that ladybugs, butterflies, bees and
+flies can fly in. Warmth makes surface activity a little faster, cold slows it down. The
+HUD chip shows the climate and what the colony is busy with right now.
+
+## The other animals
+
+Fourteen kinds of animal share the tank from the start: aphids, ladybugs, caterpillars
+(which spin a cocoon and come out as butterflies), butterflies, bees, flies, fireflies
+(at night), snails, grasshoppers, stag beetles, woodlice, earthworms, centipedes and
+frogs. They are part of the simulation, not decoration: they move, eat, hide, sleep,
+tunnel and get eaten. Ladybugs hunt aphids, caterpillars strip bushes, woodlice clear
+away dead leaves, worms open tunnels in the soil, frogs and centipedes hunt ants, and a
+frog leaves after four catches. They come and go on their own, and the **SPAWN** tool can
+place any of them.
+
+## What the ants do
+
+Ants are not just busy, they have reasons. A hungry worker walks to a storeroom that has
+food and eats a bite out of a stored item; a tired one finds a quiet corner and sleeps
+(most of the colony turns in at night unless the lamp is on); a sentry that spots a
+caterpillar drops its post and hunts it; and spare time goes into scouting, grooming,
+tending the queen, nursing the brood and antennae-talk with nestmates.
 
 The eye button toggles the pheromone overlay, the pause button stops time, `?` reopens
 the help card. On a keyboard: `1`–`8` pick tools, `Space` pauses, `P` toggles the overlay.
@@ -60,8 +89,24 @@ debug key so it can be installed directly.
 ```bash
 cd tools
 npm install
-npm test        # file check, boot + render, touch + toolbar, god tools, roof / rain, god powers, random events, 36,000-tick soak
+npm test        # all ten suites, about half a minute
 ```
+
+| Suite | What it covers |
+|---|---|
+| `check` | the file is self-contained: one inline script, no remote references, no network calls |
+| `smoke` | boots, renders, runs 600 ticks, every ant on walkable ground |
+| `touch` | toolbar, options, pan / pinch, dig brush, inspector |
+| `god-tools` | dig / fill brushes, spawning, beacons, weather, speed, clear / regenerate |
+| `roof` | physical rain: a roof keeps the inside dry, a hole lets the rain in |
+| `powers` | all twenty god powers, replayed identically from the same seed |
+| `events` | all ten random events, the EVENTS switch, replay |
+| `fauna` | the fourteen animals: movement, food chain, herding, hunting, metamorphosis, balance over a day |
+| `life` | hunger, sleep, spare-time activities, what the colony is focused on |
+| `soak` | 36,000 ticks: no errors, the colony feeds itself and grows, the nest expands, identical replay |
+
+`node soak.mjs <seed>` runs the soak on another world (`?seed=<n>` in the game does the
+same for a player).
 
 ## Credits
 
