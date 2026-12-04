@@ -1,25 +1,21 @@
 package com.dotsagent.ai.agent
 
+import android.accessibilityservice.AccessibilityService
 import android.content.Context
-import android.os.Build
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import com.dotsagent.ai.data.SettingsRepository
 import com.dotsagent.ai.model.AgentActionDecision
 import com.dotsagent.ai.model.AgentRunState
 import com.dotsagent.ai.model.AgentStepLog
 import com.dotsagent.ai.model.ChatTurn
-import com.dotsagent.ai.model.ProviderConfig
 import com.dotsagent.ai.model.TaskSession
 import com.dotsagent.ai.model.VisionMode
 import com.dotsagent.ai.network.AiApiClient
 import com.dotsagent.ai.service.AgentForegroundService
 import com.dotsagent.ai.service.DotsAccessibilityService
-import com.dotsagent.ai.service.ScreenSnapshot
 import com.dotsagent.ai.service.VoiceInputController
 import com.dotsagent.ai.util.AppLauncherHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,19 +30,20 @@ import kotlinx.coroutines.launch
 data class AgentUiState(
     val runState: AgentRunState = AgentRunState.IDLE,
     val currentSession: TaskSession? = null,
-    val liveStatusLine: String = "Готов к выполнению задач",
-    val pendingQuestion: String? = null,
-    val lastError: String? = null,
+    val liveStatusLine: String = "Готов к поручению",
+    val currentStep: Int = 0,
+    val maxSteps: Int = 25,
+    val lastTouchPoint: Pair<Float, Float>? = null,
 )
 
 class AgentController(
     private val appContext: Context,
     private val repository: SettingsRepository,
+    val voiceController: VoiceInputController,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activeJob: Job? = null
-
-    val voiceController = VoiceInputController(appContext)
+    private var userReplyDeferred: CompletableDeferred<String>? = null
 
     var onCloakOverlay: ((Boolean) -> Unit)? = null
     var onCollapseOverlayForExecution: (() -> Unit)? = null
@@ -55,30 +52,109 @@ class AgentController(
     private val _uiState = MutableStateFlow(AgentUiState())
     val uiState: StateFlow<AgentUiState> = _uiState.asStateFlow()
 
+    fun startNewSessionView() {
+        if (_uiState.value.runState.isBusy) return
+        _uiState.update {
+            it.copy(
+                runState = AgentRunState.IDLE,
+                currentSession = null,
+                liveStatusLine = "Готов к поручению",
+                currentStep = 0,
+            )
+        }
+    }
+
+    fun loadHistoricalSession(session: TaskSession) {
+        if (_uiState.value.runState.isBusy) return
+        _uiState.update {
+            it.copy(
+                runState = session.state,
+                currentSession = session,
+                liveStatusLine = session.finalSummary.ifBlank { session.userGoal },
+                currentStep = session.steps.size,
+            )
+        }
+    }
+
     fun submitTask(goalText: String, fromOverlay: Boolean = false) {
         val cleanGoal = goalText.trim()
-        if (cleanGoal.isEmpty()) return
+        if (cleanGoal.isBlank()) return
 
-        activeJob?.cancel()
+        // If waiting for user answer in ask_user state, treat input as answer inside the SAME turn!
+        val waiting = userReplyDeferred
+        if (_uiState.value.runState == AgentRunState.PAUSED_FOR_USER && waiting != null && !waiting.isCompleted) {
+            waiting.complete(cleanGoal)
+            return
+        }
 
-        val provider = resolveActiveProvider()
+        // Capture any currently open chat BEFORE stopping previous job so 2nd+ messages stay in the SAME chat!
         val existingChat = _uiState.value.currentSession
+        stopTaskInternal(updateUi = false)
 
+        val provider = repository.getActiveProvider()
+        if (provider == null || provider.selectedModel.isBlank()) {
+            val errMsg = "Сначала добавьте ИИ-провайдера и выберите модель в Настройках."
+            val errTurn = ChatTurn(
+                userMessage = cleanGoal,
+                assistantSummary = errMsg,
+                state = AgentRunState.ERROR,
+            )
+            val errSession = existingChat?.appendTurn(errTurn) ?: TaskSession(
+                userGoal = cleanGoal,
+                providerModelLabel = "Не настроен провайдер",
+                state = AgentRunState.ERROR,
+                finalSummary = errMsg,
+                turns = listOf(errTurn),
+            )
+            _uiState.update {
+                it.copy(
+                    runState = AgentRunState.ERROR,
+                    currentSession = errSession,
+                    liveStatusLine = errMsg,
+                )
+            }
+            return
+        }
+
+        val providerLabel = "${provider.name} • ${provider.displayModelShort}"
+        val accService = DotsAccessibilityService.instance
+        if (accService == null) {
+            val errMsg = "Включите службу «Dots AI» в Специальных возможностях, чтобы агент мог нажимать на экран."
+            val errTurn = ChatTurn(
+                userMessage = cleanGoal,
+                assistantSummary = errMsg,
+                state = AgentRunState.ERROR,
+            )
+            val errSession = existingChat?.appendTurn(errTurn, providerLabel) ?: TaskSession(
+                userGoal = cleanGoal,
+                providerModelLabel = providerLabel,
+                state = AgentRunState.ERROR,
+                finalSummary = errMsg,
+                turns = listOf(errTurn),
+            )
+            _uiState.update {
+                it.copy(
+                    runState = AgentRunState.ERROR,
+                    currentSession = errSession,
+                    liveStatusLine = errMsg,
+                )
+            }
+            return
+        }
+
+        val settings = repository.settings.value
         val newTurn = ChatTurn(
             userMessage = cleanGoal,
             state = AgentRunState.THINKING,
         )
 
-        val updatedSession = if (existingChat != null) {
-            existingChat.appendTurn(newTurn).copy(
-                providerModelLabel = provider?.let { "${it.name} • ${it.displayModelShort}" }
-                    ?: existingChat.providerModelLabel
-            )
+        // Stay in the SAME chat if one is already open; only start a new chat when existingChat == null!
+        val targetSession = if (existingChat != null) {
+            existingChat.appendTurn(newTurn, providerLabel)
         } else {
             TaskSession(
                 userGoal = cleanGoal,
-                providerModelLabel = provider?.let { "${it.name} • ${it.displayModelShort}" }
-                    ?: "Провайдер не настроен",
+                providerModelLabel = providerLabel,
                 state = AgentRunState.THINKING,
                 turns = listOf(newTurn),
             )
@@ -87,106 +163,98 @@ class AgentController(
         _uiState.update {
             it.copy(
                 runState = AgentRunState.THINKING,
-                currentSession = updatedSession,
+                currentSession = targetSession,
                 liveStatusLine = "Анализирую задачу…",
-                pendingQuestion = null,
-                lastError = null,
+                currentStep = 0,
+                maxSteps = settings.maxSteps,
             )
         }
 
-        if (fromOverlay) {
+        scope.launch {
+            repository.saveSession(targetSession)
+        }
+
+        if (fromOverlay || settings.autoCollapseToBubbleOnStart) {
             onCollapseOverlayForExecution?.invoke()
         }
 
+        AgentForegroundService.startOrUpdate(
+            appContext,
+            "Выполняю: ${cleanGoal.take(50)}"
+        )
+
         activeJob = scope.launch {
-            repository.saveSession(updatedSession)
-            runAutonomousLoop(userGoal = cleanGoal, launchedFromOverlay = fromOverlay)
+            if (!fromOverlay) {
+                onMinimizeMainAppForExecution?.invoke()
+                delay(700L)
+            }
+            runAutonomousLoop(targetSession)
         }
     }
 
     fun retryLastTurn() {
-        val session = _uiState.value.currentSession ?: return
+        val existingChat = _uiState.value.currentSession ?: return
         if (_uiState.value.runState.isBusy) return
-        val lastTurn = session.turns.lastOrNull() ?: return
-        val goalToRetry = lastTurn.userMessage.trim()
-        if (goalToRetry.isEmpty()) return
+        val lastTurn = existingChat.turns.lastOrNull() ?: return
+        val goal = lastTurn.userMessage.trim()
+        if (goal.isBlank()) return
 
-        activeJob?.cancel()
-        val provider = resolveActiveProvider()
+        stopTaskInternal(updateUi = false)
 
-        val resetSession = session.updateLastTurn {
+        val provider = repository.getActiveProvider() ?: return
+        if (provider.selectedModel.isBlank()) return
+        if (DotsAccessibilityService.instance == null) return
+
+        val providerLabel = "${provider.name} • ${provider.displayModelShort}"
+        val settings = repository.settings.value
+
+        val resetSession = existingChat.updateLastTurn {
             it.copy(
                 steps = emptyList(),
                 assistantSummary = "",
+                pendingQuestion = "",
                 state = AgentRunState.THINKING,
             )
-        }.copy(
-            providerModelLabel = provider?.let { "${it.name} • ${it.displayModelShort}" }
-                ?: session.providerModelLabel
-        )
+        }.copy(providerModelLabel = providerLabel)
 
         _uiState.update {
             it.copy(
                 runState = AgentRunState.THINKING,
                 currentSession = resetSession,
                 liveStatusLine = "Повторяю выполнение…",
-                pendingQuestion = null,
-                lastError = null,
+                currentStep = 0,
+                maxSteps = settings.maxSteps,
             )
         }
+
+        scope.launch { repository.saveSession(resetSession) }
+        if (settings.autoCollapseToBubbleOnStart) {
+            onCollapseOverlayForExecution?.invoke()
+        }
+        AgentForegroundService.startOrUpdate(appContext, "Выполняю: ${goal.take(50)}")
 
         activeJob = scope.launch {
-            repository.saveSession(resetSession)
-            runAutonomousLoop(userGoal = goalToRetry, launchedFromOverlay = false)
-        }
-    }
-
-    fun resumeAfterUserConfirmation(extraInstruction: String = "") {
-        val current = _uiState.value.currentSession ?: return
-        if (_uiState.value.runState != AgentRunState.PAUSED_FOR_USER) return
-
-        val baseGoal = current.activeTurn.userMessage
-        val addendum = extraInstruction.trim()
-        val updatedGoal = if (addendum.isNotBlank()) {
-            "$baseGoal\nУточнение пользователя: $addendum"
-        } else {
-            baseGoal
-        }
-
-        val resumed = current.updateLastTurn {
-            it.copy(
-                userMessage = updatedGoal,
-                state = AgentRunState.THINKING,
-            )
-        }
-
-        _uiState.update {
-            it.copy(
-                runState = AgentRunState.THINKING,
-                currentSession = resumed,
-                liveStatusLine = "Продолжаю выполнение…",
-                pendingQuestion = null,
-                lastError = null,
-            )
-        }
-        onCollapseOverlayForExecution?.invoke()
-
-        activeJob?.cancel()
-        activeJob = scope.launch {
-            repository.saveSession(resumed)
-            runAutonomousLoop(userGoal = updatedGoal, launchedFromOverlay = true)
+            onMinimizeMainAppForExecution?.invoke()
+            delay(700L)
+            runAutonomousLoop(resetSession)
         }
     }
 
     fun stopTask(reason: String = "Остановлено пользователем") {
+        stopTaskInternal(updateUi = true, reason = reason)
+    }
+
+    private fun stopTaskInternal(updateUi: Boolean, reason: String = "Остановлено") {
+        userReplyDeferred?.cancel()
+        userReplyDeferred = null
         activeJob?.cancel()
         activeJob = null
         onCloakOverlay?.invoke(false)
 
-        val current = _uiState.value.currentSession
-        if (current != null) {
-            val stopped = current.updateLastTurn {
-                it.copy(
+        if (updateUi) {
+            val cur = _uiState.value.currentSession
+            val updatedSession = cur?.updateLastTurn { last ->
+                last.copy(
                     state = AgentRunState.STOPPED,
                     assistantSummary = reason,
                 )
@@ -194,542 +262,512 @@ class AgentController(
             _uiState.update {
                 it.copy(
                     runState = AgentRunState.STOPPED,
-                    currentSession = stopped,
+                    currentSession = updatedSession,
                     liveStatusLine = reason,
-                    pendingQuestion = null,
+                    lastTouchPoint = null,
                 )
             }
-            scope.launch { repository.saveSession(stopped) }
-        } else {
-            _uiState.update {
-                it.copy(
-                    runState = AgentRunState.IDLE,
-                    liveStatusLine = "Готов к выполнению задач",
-                    pendingQuestion = null,
-                )
+            if (updatedSession != null) {
+                scope.launch { repository.saveSession(updatedSession) }
             }
-        }
-        AgentForegroundService.updateIdleOrStop(appContext)
-    }
-
-    fun loadHistoricalSession(session: TaskSession) {
-        if (_uiState.value.runState.isBusy) return
-        _uiState.update {
-            it.copy(
-                currentSession = session,
-                runState = AgentRunState.IDLE,
-                liveStatusLine = "Открыт диалог (${session.turns.size} сообщ.)",
-                pendingQuestion = null,
-                lastError = null,
-            )
+            AgentForegroundService.updateIdleOrStop(appContext)
         }
     }
 
-    fun startNewSessionView() {
-        if (_uiState.value.runState.isBusy) return
-        _uiState.update {
-            it.copy(
-                currentSession = null,
-                runState = AgentRunState.IDLE,
-                liveStatusLine = "Готов к выполнению задач",
-                pendingQuestion = null,
-                lastError = null,
-            )
-        }
-    }
-
-    private fun resolveActiveProvider(): ProviderConfig? {
-        val list = repository.providers.value
-        val activeId = repository.settings.value.activeProviderId
-        return list.firstOrNull { it.id == activeId } ?: list.firstOrNull()
-    }
-
-    private suspend fun runAutonomousLoop(userGoal: String, launchedFromOverlay: Boolean) {
-        val provider = resolveActiveProvider()
-        if (provider == null || provider.selectedModel.isBlank()) {
-            failSession(
-                "Сначала добавьте провайдера ИИ в Настройках: укажите API-ключ, модели подтянутся автоматически."
-            )
-            return
-        }
-
-        val a11y = DotsAccessibilityService.instance
-        if (a11y == null) {
-            failSession(
-                "Включите спецвозможности для «Dots AI» (Настройки → Спецвозможности → Установленные сервисы → Dots AI), чтобы агент видел экран и нажимал кнопки."
-            )
-            return
-        }
-
-        val settings = repository.settings.value
-        val maxSteps = settings.maxStepsPerTask.coerceIn(5, 60)
-
-        AgentForegroundService.startOrUpdate(
-            appContext,
-            "Выполняю: ${userGoal.take(48)}"
-        )
-
-        // When user typed their task inside Dots AI (MainActivity) while a game/app (like Drone Flames)
-        // was open underneath, smoothly step Dots AI into the background so Step 1 sees the real game/app!
-        if (!launchedFromOverlay) {
-            onMinimizeMainAppForExecution?.invoke()
-            delay(720L)
-        } else {
-            delay(320L)
-        }
-
-        val installedAppsSummary = AppLauncherHelper.listLaunchableAppsSummary(appContext)
-        val modelSupportsVision = provider.models
-            .firstOrNull { it.id == provider.selectedModel }
-            ?.supportsVision
-            ?: AiApiClient.inferVisionSupport(provider.selectedModel, null)
-
-        var stepNum = (_uiState.value.currentSession?.activeTurn?.steps?.size ?: 0) + 1
+    private suspend fun runAutonomousLoop(startSession: TaskSession) {
+        var session = startSession
+        val recentActionFingerprints = mutableListOf<String>()
+        var extraUserContext = ""
 
         try {
-            while (stepNum <= maxSteps) {
-                val service = DotsAccessibilityService.instance
-                    ?: throw IllegalStateException("Сервис спецвозможностей был отключён во время работы")
+            val installedAppsSample = runCatching {
+                AppLauncherHelper.listLaunchableApps(appContext)
+                    .joinToString(", ") { it.label }
+                    .take(900)
+            }.getOrDefault("")
 
-                updateLiveState(AgentRunState.THINKING, "Шаг $stepNum: смотрю на экран…")
+            val maxSteps = repository.settings.value.maxSteps
 
-                // Cloak floating overlay briefly so screenshots & tree never see our own overlay
-                onCloakOverlay?.invoke(true)
-                delay(140L)
+            for (step in 1..maxSteps) {
+                val acc = DotsAccessibilityService.instance
+                    ?: throw IllegalStateException("Служба Специальных возможностей отключилась")
+                val provider = repository.getActiveProvider()
+                    ?: throw IllegalStateException("Провайдер ИИ не найден")
+                val settings = repository.settings.value
 
-                // Probe tree first: if it's a game/canvas (< 5 UI nodes), force Vision screenshot unless explicitly OFF!
-                val initialTree = service.captureScreenSnapshot(includeScreenshot = false)
-                val isGameOrCanvasScreen = initialTree.elements.size < 5 &&
-                    initialTree.foregroundPackage != appContext.packageName
-                val shouldSendVision = when (settings.visionMode) {
-                    VisionMode.ALWAYS -> true
-                    VisionMode.OFF -> false
-                    VisionMode.AUTO -> modelSupportsVision || isGameOrCanvasScreen
+                _uiState.update {
+                    it.copy(
+                        runState = AgentRunState.THINKING,
+                        currentStep = step,
+                        maxSteps = maxSteps,
+                        liveStatusLine = "Шаг $step/$maxSteps • Смотрю на экран…",
+                    )
                 }
-
-                val snapshot = if (shouldSendVision) {
-                    service.captureScreenSnapshot(includeScreenshot = true)
-                } else {
-                    initialTree
-                }
-                onCloakOverlay?.invoke(false)
-
-                val currentSess = _uiState.value.currentSession
-                val earlierTurns = currentSess?.turns?.dropLast(1).orEmpty()
-                val currentTurnSteps = currentSess?.activeTurn?.steps.orEmpty()
-
-                val userStepPrompt = buildStepUserPrompt(
-                    goal = userGoal,
-                    stepNum = stepNum,
-                    maxSteps = maxSteps,
-                    snapshot = snapshot,
-                    earlierTurns = earlierTurns,
-                    recentSteps = currentTurnSteps.takeLast(8),
-                    installedApps = installedAppsSummary,
-                    confirmSensitive = settings.confirmSensitiveActions,
+                AgentForegroundService.startOrUpdate(
+                    appContext,
+                    "Шаг $step/$maxSteps • Читаю экран…"
                 )
 
-                val decisionResult = AiApiClient.requestNextAction(
+                val modelVision = provider.activeModelInfo?.supportsVision
+                    ?: AiApiClient.inferVisionSupport(provider.selectedModel, null)
+
+                // Temporarily cloak floating overlay so screenshot & UI tree see 100% clean underlying app
+                onCloakOverlay?.invoke(true)
+                delay(115L)
+                val snapshot = try {
+                    val quickTree = acc.captureScreenSnapshot(includeScreenshot = false)
+                    val isGameOrCanvas = quickTree.elements.size < 5 &&
+                        quickTree.packageName != appContext.packageName
+                    val wantScreenshot = when (settings.visionMode) {
+                        VisionMode.ALWAYS -> true
+                        VisionMode.TREE_ONLY -> false
+                        VisionMode.AUTO -> modelVision || isGameOrCanvas
+                    }
+                    if (wantScreenshot) {
+                        acc.captureScreenSnapshot(includeScreenshot = true)
+                    } else {
+                        quickTree
+                    }
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+
+                val loopWarning = if (recentActionFingerprints.size >= 2 &&
+                    recentActionFingerprints.takeLast(2).distinct().size == 1
+                ) {
+                    "\nВНИМАНИЕ: Предыдущее действие повторилось дважды! Если экран не изменился, выбери другой элемент, прокрути экран (scroll), используй координаты tap_xy или открой приложение через open_app."
+                } else {
+                    ""
+                }
+
+                val currentTurn = session.activeTurn
+                val earlierTurns = session.turns.dropLast(1)
+
+                val userPrompt = buildStepUserPrompt(
+                    goal = currentTurn.userMessage,
+                    earlierTurns = earlierTurns,
+                    step = step,
+                    maxSteps = maxSteps,
+                    foregroundPkg = snapshot.packageName,
+                    elementsText = snapshot.elements.joinToString("\n") {
+                        it.toPromptLine(snapshot.screenWidth, snapshot.screenHeight)
+                    }.ifBlank {
+                        "(Текстовых узлов нет — скорее всего открыта 3D/2D ИГРА или графический холст! Ориентируйся по СКРИНШОТУ и жёлтой координатной линейке 100..900 по краям 0..1000, используй tap_xy и swipe!)"
+                    },
+                    previousSteps = currentTurn.steps.takeLast(8),
+                    installedAppsHint = if (step <= 2) installedAppsSample else "",
+                    extraUserContext = extraUserContext,
+                    loopWarning = loopWarning,
+                )
+
+                _uiState.update {
+                    it.copy(liveStatusLine = "Шаг $step/$maxSteps • Думает ${provider.displayModelShort}…")
+                }
+
+                val decision = AiApiClient.requestNextAction(
                     provider = provider,
                     systemPrompt = SYSTEM_AGENT_PROMPT,
-                    userPrompt = userStepPrompt,
+                    userPrompt = userPrompt,
                     screenshotBase64Jpeg = snapshot.screenshotBase64Jpeg,
-                )
-
-                val decision = decisionResult.getOrElse { err ->
+                ).getOrElse { err ->
                     throw IllegalStateException(AiApiClient.humanizeThrowable(err))
                 }
 
-                // Terminal actions: complete or ask_user
-                if (decision.action == "complete" || decision.action == "done" || decision.action == "finish") {
-                    val finalText = decision.summary
-                        .ifBlank { decision.statusText }
-                        .ifBlank { "Задача успешно выполнена!" }
-                    appendStepAndPersist(
-                        stepNum = stepNum,
+                // Handle completion
+                if (decision.action == "done" || decision.action == "finish" || decision.action == "complete") {
+                    val doneText = decision.summary.ifBlank {
+                        decision.statusText.ifBlank { "Поручение выполнено!" }
+                    }
+                    val finalStep = AgentStepLog(
+                        stepNumber = step,
+                        statusText = "Готово",
                         thought = decision.thought,
-                        actionLabel = "✓ Готово: $finalText",
-                        ok = true,
+                        actionLabel = "Завершено: $doneText",
                     )
-                    completeSession(finalText, speakOut = settings.speakCompletion)
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.COMPLETED,
+                            assistantSummary = doneText,
+                            steps = turn.steps + finalStep,
+                        )
+                    }
+                    repository.saveSession(session)
+                    _uiState.update {
+                        it.copy(
+                            runState = AgentRunState.COMPLETED,
+                            currentSession = session,
+                            liveStatusLine = doneText,
+                            lastTouchPoint = null,
+                        )
+                    }
+                    voiceController.speakIfEnabled(settings.ttsVoiceReply, doneText)
+                    AgentForegroundService.updateIdleOrStop(appContext)
                     return
                 }
 
+                // Handle ask_user pause (for confirmations, 2FA, ambiguity)
                 if (decision.action == "ask_user") {
-                    val question = decision.summary
-                        .ifBlank { decision.text }
-                        .ifBlank { decision.statusText }
-                        .ifBlank { "Требуется ваше подтверждение для продолжения" }
-                    appendStepAndPersist(
-                        stepNum = stepNum,
+                    val question = decision.summary.ifBlank {
+                        decision.statusText.ifBlank { "Уточните, пожалуйста, дальнейшее действие" }
+                    }
+                    val askLog = AgentStepLog(
+                        stepNumber = step,
+                        statusText = "Жду ответа",
                         thought = decision.thought,
                         actionLabel = "Вопрос: $question",
-                        ok = true,
                     )
-                    pauseForUser(question, speakOut = settings.speakCompletion)
-                    return
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.PAUSED_FOR_USER,
+                            pendingQuestion = question,
+                            steps = turn.steps + askLog,
+                        )
+                    }
+                    repository.saveSession(session)
+                    _uiState.update {
+                        it.copy(
+                            runState = AgentRunState.PAUSED_FOR_USER,
+                            currentSession = session,
+                            liveStatusLine = question,
+                        )
+                    }
+                    voiceController.speakIfEnabled(settings.ttsVoiceReply, question)
+                    AgentForegroundService.startOrUpdate(appContext, "Жду вашего ответа: $question")
+
+                    val deferred = CompletableDeferred<String>()
+                    userReplyDeferred = deferred
+                    val reply = deferred.await()
+                    userReplyDeferred = null
+                    extraUserContext += "\nОтвет пользователя на шаг $step: $reply"
+                    val replyStep = AgentStepLog(
+                        stepNumber = step,
+                        statusText = "Ответ получен",
+                        thought = "Пользователь ответил: $reply",
+                        actionLabel = "Вы ответили: $reply",
+                    )
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.THINKING,
+                            pendingQuestion = "",
+                            steps = turn.steps + replyStep,
+                        )
+                    }
+                    _uiState.update { it.copy(currentSession = session, runState = AgentRunState.THINKING) }
+                    continue
                 }
 
-                // Execute physical UI action
-                val statusMsg = decision.statusText.ifBlank { "Шаг $stepNum: ${decision.action}" }
-                updateLiveState(AgentRunState.ACTING, statusMsg)
-                AgentForegroundService.startOrUpdate(appContext, statusMsg)
-
-                if (settings.hapticOnStep) {
-                    pulseGentleHaptic()
+                // Execute action on screen
+                _uiState.update {
+                    it.copy(
+                        runState = AgentRunState.ACTING,
+                        liveStatusLine = "Шаг $step • ${decision.statusText}",
+                    )
                 }
-
-                onCloakOverlay?.invoke(true)
-                delay(90L)
-                val outcome = executeDecisionOnDevice(service, decision)
-                onCloakOverlay?.invoke(false)
-
-                appendStepAndPersist(
-                    stepNum = stepNum,
-                    thought = decision.thought,
-                    actionLabel = outcome.first,
-                    ok = outcome.second,
+                AgentForegroundService.startOrUpdate(
+                    appContext,
+                    "Шаг $step • ${decision.statusText}"
                 )
 
-                // Settle delay so animations / game menus / app transitions finish cleanly
-                val settleMs = when (decision.action) {
-                    "open_app" -> 2100L
-                    "type_text" -> 1100L
-                    "wait" -> decision.waitMs
-                    else -> 1200L
+                val actionDescription = executeDecision(
+                    acc = acc,
+                    d = decision,
+                    foregroundPkg = snapshot.packageName,
+                    showRipple = settings.showTouchRipple,
+                )
+                val fingerprint = "${decision.action}:${decision.elementId}:${decision.x},${decision.y}:${decision.text}:${decision.appName}"
+                recentActionFingerprints.add(fingerprint)
+
+                val stepLog = AgentStepLog(
+                    stepNumber = step,
+                    statusText = decision.statusText,
+                    thought = decision.thought,
+                    actionLabel = actionDescription,
+                )
+                session = session.updateLastTurn { turn ->
+                    turn.copy(steps = turn.steps + stepLog)
                 }
-                delay(settleMs)
-                stepNum++
+                _uiState.update { it.copy(currentSession = session) }
+
+                val settleWait = if (decision.action == "wait") {
+                    decision.waitMs
+                } else {
+                    settings.stepDelayMs
+                }
+                delay(settleWait)
+                _uiState.update { it.copy(lastTouchPoint = null) }
             }
 
-            completeSession(
-                "Достигнут лимит шагов ($maxSteps). Проверьте текущий результат на экране или напишите продолжение в этом же чате.",
-                speakOut = settings.speakCompletion
-            )
+            // Reached maxSteps
+            val limitMsg = "Достигнут лимит в $maxSteps шагов. Проверьте результат или продолжите задачу в этом же чате."
+            session = session.updateLastTurn { turn ->
+                turn.copy(
+                    state = AgentRunState.COMPLETED,
+                    assistantSummary = limitMsg,
+                )
+            }
+            repository.saveSession(session)
+            _uiState.update {
+                it.copy(
+                    runState = AgentRunState.COMPLETED,
+                    currentSession = session,
+                    liveStatusLine = limitMsg,
+                )
+            }
+            AgentForegroundService.updateIdleOrStop(appContext)
         } catch (ce: CancellationException) {
-            onCloakOverlay?.invoke(false)
             throw ce
         } catch (e: Throwable) {
-            onCloakOverlay?.invoke(false)
-            val cleanMsg = AiApiClient.humanizeThrowable(e)
-            failSession(cleanMsg)
+            val msg = AiApiClient.humanizeThrowable(e)
+            // Single clean error summary — no duplicate red step card!
+            session = session.updateLastTurn { turn ->
+                turn.copy(
+                    state = AgentRunState.ERROR,
+                    assistantSummary = msg,
+                )
+            }
+            repository.saveSession(session)
+            _uiState.update {
+                it.copy(
+                    runState = AgentRunState.ERROR,
+                    currentSession = session,
+                    liveStatusLine = msg,
+                    lastTouchPoint = null,
+                )
+            }
+            AgentForegroundService.updateIdleOrStop(appContext)
         }
     }
 
-    private suspend fun executeDecisionOnDevice(
-        service: DotsAccessibilityService,
+    private suspend fun executeDecision(
+        acc: DotsAccessibilityService,
         d: AgentActionDecision,
-    ): Pair<String, Boolean> {
+        foregroundPkg: String,
+        showRipple: Boolean,
+    ): String {
         return when (d.action) {
             "open_app" -> {
-                val target = d.appName.ifBlank { d.text }
                 val res = AppLauncherHelper.launchAppByNameOrPackage(
                     context = appContext,
-                    query = target,
-                    currentForegroundPackage = service.lastForegroundPackageName(),
+                    query = d.appName,
+                    currentForegroundPackage = foregroundPkg,
                 )
-                if (res.launched) {
-                    "Прил. «${res.matchedLabel}»" to true
-                } else {
-                    "Не найдено приложение «$target» — ищу на экране" to false
-                }
+                res.fold(
+                    onSuccess = { "Открыто приложение «${it.label}»" },
+                    onFailure = {
+                        acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                        "Не найдено «${d.appName}», перехожу на главный экран"
+                    }
+                )
             }
 
-            "tap" -> {
-                if (d.elementId > 0) {
-                    val ok = service.tapElement(d.elementId)
-                    "Нажатие на элемент [${d.elementId}]" to ok
+            "tap_element", "click", "tap" -> {
+                val pt = if (d.elementId > 0) {
+                    acc.resolveElementCenter(d.elementId)
                 } else if (d.x >= 0 && d.y >= 0) {
-                    val ok = service.tapNormalized(d.x, d.y)
-                    "Нажатие (${d.x}, ${d.y})" to ok
+                    acc.resolveNormalizedPoint(d.x, d.y)
+                } else null
+
+                if (showRipple && pt != null) {
+                    _uiState.update { it.copy(lastTouchPoint = pt) }
+                }
+
+                onCloakOverlay?.invoke(true)
+                val ok = try {
+                    delay(50L)
+                    if (d.elementId > 0) {
+                        acc.tapElement(d.elementId)
+                    } else if (d.x >= 0 && d.y >= 0) {
+                        acc.tapNormalized(d.x, d.y)
+                    } else false
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+                if (d.elementId > 0) {
+                    "Нажатие на элемент [${d.elementId}]" + if (!ok) " (попытка)" else ""
                 } else {
-                    "Пропуск нажатия (нет координат)" to false
+                    "Нажатие в точку (${d.x}, ${d.y})"
                 }
             }
 
             "tap_xy" -> {
-                val cx = d.x.coerceIn(0, 1000)
-                val cy = d.y.coerceIn(0, 1000)
-                val ok = service.tapNormalized(cx, cy)
-                "Касание экрана ($cx, $cy)" to ok
+                val pt = acc.resolveNormalizedPoint(d.x.coerceAtLeast(0), d.y.coerceAtLeast(0))
+                if (showRipple) _uiState.update { it.copy(lastTouchPoint = pt) }
+                onCloakOverlay?.invoke(true)
+                try {
+                    delay(50L)
+                    acc.tapNormalized(d.x.coerceAtLeast(0), d.y.coerceAtLeast(0))
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+                "Нажатие по координатам (${d.x}, ${d.y})"
             }
 
             "long_press" -> {
-                val ok = service.longPressElementOrPoint(d.elementId, d.x, d.y)
-                "Долгое нажатие" to ok
+                onCloakOverlay?.invoke(true)
+                try {
+                    delay(50L)
+                    acc.longPressElementOrNormalized(d.elementId, d.x, d.y)
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+                "Долгое нажатие" + if (d.elementId > 0) " [${d.elementId}]" else " (${d.x}, ${d.y})"
             }
 
             "type_text", "input_text", "type" -> {
-                val ok = service.typeTextIntoField(
-                    elementId = d.elementId,
-                    text = d.text,
-                    clearFirst = d.clearFirst,
-                    pressEnter = d.pressEnter,
-                )
-                val preview = d.text.take(28) + if (d.text.length > 28) "…" else ""
-                "Ввод текста «$preview»" to ok
+                onCloakOverlay?.invoke(true)
+                val ok = try {
+                    delay(50L)
+                    acc.typeTextIntoField(
+                        elementId = d.elementId,
+                        text = d.text,
+                        clearFirst = d.clearFirst,
+                        pressEnter = d.pressEnter,
+                    )
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+                "Ввод текста «${d.text.take(40)}»" +
+                    (if (d.pressEnter) " + Enter" else "") +
+                    (if (!ok) " (ожидание фокуса)" else "")
             }
 
             "scroll" -> {
-                val dir = d.direction.ifBlank { "down" }
-                val ok = service.scrollDirection(dir)
-                val dirRu = when (dir) {
-                    "up" -> "вверх"
-                    "left" -> "влево"
-                    "right" -> "вправо"
-                    else -> "вниз"
+                onCloakOverlay?.invoke(true)
+                try {
+                    delay(50L)
+                    acc.scrollDirection(d.direction)
+                } finally {
+                    onCloakOverlay?.invoke(false)
                 }
-                "Прокрутка $dirRu" to ok
+                "Прокрутка экрана (${d.direction})"
             }
 
             "swipe" -> {
-                val ok = service.swipeNormalized(
-                    d.x.coerceIn(0, 1000),
-                    d.y.coerceIn(0, 1000),
-                    d.x2.coerceIn(0, 1000),
-                    d.y2.coerceIn(0, 1000),
-                )
-                "Жест перетаскивания (${d.x},${d.y} → ${d.x2},${d.y2})" to ok
+                onCloakOverlay?.invoke(true)
+                try {
+                    delay(50L)
+                    acc.swipeNormalized(
+                        d.x.coerceAtLeast(0),
+                        d.y.coerceAtLeast(0),
+                        d.x2.coerceAtLeast(0),
+                        d.y2.coerceAtLeast(0),
+                    )
+                } finally {
+                    onCloakOverlay?.invoke(false)
+                }
+                "Свайп (${d.x},${d.y}) → (${d.x2},${d.y2})"
             }
 
             "back" -> {
-                val ok = service.pressBack()
-                "Системная кнопка Назад" to ok
+                acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+                "Системная кнопка «Назад»"
             }
 
             "home" -> {
-                val ok = service.pressHome()
-                "Переход на рабочий стол" to ok
+                acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+                "Переход на главный экран"
             }
 
             "recents" -> {
-                val ok = service.pressRecents()
-                "Открытие недавних приложений" to ok
+                acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+                "Недавние приложения"
             }
 
             "notifications" -> {
-                val ok = service.openNotifications()
-                "Открытие шторки уведомлений" to ok
-            }
-
-            "wait" -> {
-                "Ожидание загрузки (${d.waitMs} мс)" to true
+                acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
+                "Шторка уведомлений"
             }
 
             else -> {
-                "Ожидание (${d.action})" to false
+                "Ожидание (${d.waitMs} мс)"
             }
         }
     }
 
     private fun buildStepUserPrompt(
         goal: String,
-        stepNum: Int,
-        maxSteps: Int,
-        snapshot: ScreenSnapshot,
         earlierTurns: List<ChatTurn>,
-        recentSteps: List<AgentStepLog>,
-        installedApps: String,
-        confirmSensitive: Boolean,
+        step: Int,
+        maxSteps: Int,
+        foregroundPkg: String,
+        elementsText: String,
+        previousSteps: List<AgentStepLog>,
+        installedAppsHint: String,
+        extraUserContext: String,
+        loopWarning: String,
     ): String = buildString {
         if (earlierTurns.isNotEmpty()) {
-            appendLine("ПРЕДЫДУЩИЕ СООБЩЕНИЯ В ЭТОМ ЖЕ ДИАЛОГЕ С ПОЛЬЗОВАТЕЛЕМ:")
-            earlierTurns.takeLast(5).forEachIndexed { idx, turn ->
-                appendLine("• Сообщение #${idx + 1} пользователя: ${turn.userMessage}")
-                if (turn.assistantSummary.isNotBlank()) {
-                    appendLine("  Ответ/итог агента: ${turn.assistantSummary}")
+            appendLine("ПРЕДЫДУЩИЕ СООБЩЕНИЯ В ЭТОМ ЖЕ ЧАТЕ:")
+            earlierTurns.takeLast(6).forEachIndexed { idx, t ->
+                appendLine("${idx + 1}) Пользователь: ${t.userMessage}")
+                if (t.assistantSummary.isNotBlank()) {
+                    appendLine("   Итог агента: ${t.assistantSummary}")
                 }
             }
-            appendLine("ВАЖНО: Текущее задание продолжает ЭТОТ ЖЕ открытый диалог/экран/игру!")
-            appendLine("Если нужное приложение, игра или чат уже открыты на экране — работай ПРЯМО в нём и НЕ перезапускай приложение заново!")
             appendLine()
         }
 
-        appendLine("ТЕКУЩАЯ ЗАДАЧА ПОЛЬЗОВАТЕЛЯ: $goal")
-        appendLine("ТЕКУЩИЙ ШАГ: $stepNum из $maxSteps")
-        appendLine("АКТИВНОЕ ПРИЛОЖЕНИЕ НА ЭКРАНЕ: ${snapshot.foregroundPackage.ifBlank { "неизвестно" }}")
-        appendLine("РАЗРЕШЕНИЕ ЭКРАНА: ${snapshot.screenWidth}x${snapshot.screenHeight} (${if (snapshot.screenWidth > snapshot.screenHeight) "горизонтальная ориентация / альбомная" else "вертикальная ориентация"})")
-        if (confirmSensitive) {
-            appendLine("БЕЗОПАСНОСТЬ: перед списанием реальных денег или удалением аккаунта используй ask_user.")
+        appendLine("ТЕКУЩЕЕ НОВОЕ СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ (продолжение этого же диалога): $goal")
+        if (extraUserContext.isNotBlank()) {
+            appendLine(extraUserContext.trim())
         }
-        appendLine()
+        appendLine("ШАГ: $step из $maxSteps")
+        appendLine("ТЕКУЩЕЕ ПРИЛОЖЕНИЕ (package): ${foregroundPkg.ifBlank { "неизвестно / рабочий стол" }}")
 
-        if (recentSteps.isNotEmpty()) {
-            appendLine("ИСТОРИЯ ПОСЛЕДНИХ ШАГОВ ЭТОГО СООБЩЕНИЯ:")
-            recentSteps.forEach { s ->
-                val mark = if (s.succeeded) "OK" else "FAIL"
-                appendLine("- Шаг ${s.stepNumber} [$mark]: ${s.actionLabel} | Мысль: ${s.thought}")
-            }
-            appendLine()
+        if (installedAppsHint.isNotBlank()) {
+            appendLine("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ (можно открыть через open_app, если приложение ещё НЕ открыто): $installedAppsHint")
         }
 
-        if (stepNum <= 2) {
-            appendLine("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ (для быстрого запуска через open_app только если нужного приложения ещё нет на экране):")
-            appendLine(installedApps)
-            appendLine()
-        }
-
-        appendLine("ИНТЕРАКТИВНЫЕ ЭЛЕМЕНТЫ НА ЭКРАНЕ:")
-        if (snapshot.elements.isEmpty()) {
-            appendLine("(Текстовых Accessibility-узлов нет — скорее всего на экране 3D/2D ИГРА или графический холст! Обязательно ориентируйся по СКРИНШОТУ и координатной сетке 0..1000 по краям, используй tap_xy и swipe!)")
-        } else {
-            appendLine(snapshot.treeSummaryText)
-            if (snapshot.elements.size < 5) {
-                appendLine("(Узлов мало — если это игра или кастомный интерфейс, смело используй tap_xy / swipe по координатам 0..1000 со скриншота!)")
+        if (previousSteps.isNotEmpty()) {
+            appendLine("\nШАГИ ВЫПОЛНЕНИЯ ТЕКУЩЕГО СООБЩЕНИЯ:")
+            previousSteps.forEach { s ->
+                appendLine("- Шаг ${s.stepNumber}: ${s.actionLabel} | мысль: ${s.thought.take(100)}")
             }
         }
-    }
 
-    private fun updateLiveState(state: AgentRunState, status: String) {
-        _uiState.update {
-            it.copy(
-                runState = state,
-                liveStatusLine = status,
-            )
+        if (loopWarning.isNotBlank()) {
+            appendLine(loopWarning)
         }
-    }
 
-    private suspend fun appendStepAndPersist(
-        stepNum: Int,
-        thought: String,
-        actionLabel: String,
-        ok: Boolean,
-    ) {
-        val cur = _uiState.value.currentSession ?: return
-        val log = AgentStepLog(
-            stepNumber = stepNum,
-            thought = thought,
-            actionLabel = actionLabel,
-            succeeded = ok,
-        )
-        val updated = cur.updateLastTurn {
-            it.copy(steps = it.steps + log)
-        }
-        _uiState.update { it.copy(currentSession = updated) }
-        repository.saveSession(updated)
-    }
-
-    private suspend fun completeSession(summary: String, speakOut: Boolean) {
-        val cur = _uiState.value.currentSession ?: return
-        val done = cur.updateLastTurn {
-            it.copy(
-                state = AgentRunState.COMPLETED,
-                assistantSummary = summary,
-            )
-        }
-        _uiState.update {
-            it.copy(
-                runState = AgentRunState.COMPLETED,
-                currentSession = done,
-                liveStatusLine = summary,
-                pendingQuestion = null,
-            )
-        }
-        repository.saveSession(done)
-        AgentForegroundService.updateIdleOrStop(appContext)
-        if (speakOut) {
-            voiceController.speak(summary)
-        }
-    }
-
-    private suspend fun pauseForUser(question: String, speakOut: Boolean) {
-        val cur = _uiState.value.currentSession ?: return
-        val paused = cur.updateLastTurn {
-            it.copy(
-                state = AgentRunState.PAUSED_FOR_USER,
-                assistantSummary = question,
-            )
-        }
-        _uiState.update {
-            it.copy(
-                runState = AgentRunState.PAUSED_FOR_USER,
-                currentSession = paused,
-                liveStatusLine = question,
-                pendingQuestion = question,
-            )
-        }
-        repository.saveSession(paused)
-        AgentForegroundService.startOrUpdate(appContext, "Жду ответа: ${question.take(45)}")
-        if (speakOut) {
-            voiceController.speak(question)
-        }
-    }
-
-    private suspend fun failSession(errorMessage: String) {
-        val cur = _uiState.value.currentSession
-        if (cur != null) {
-            // Only update the turn summary once — never add a duplicate error step card!
-            val failed = cur.updateLastTurn {
-                it.copy(
-                    state = AgentRunState.ERROR,
-                    assistantSummary = errorMessage,
-                )
-            }
-            _uiState.update {
-                it.copy(
-                    runState = AgentRunState.ERROR,
-                    currentSession = failed,
-                    liveStatusLine = errorMessage,
-                    lastError = errorMessage,
-                )
-            }
-            repository.saveSession(failed)
-        } else {
-            _uiState.update {
-                it.copy(
-                    runState = AgentRunState.ERROR,
-                    liveStatusLine = errorMessage,
-                    lastError = errorMessage,
-                )
-            }
-        }
-        AgentForegroundService.updateIdleOrStop(appContext)
-    }
-
-    private fun pulseGentleHaptic() {
-        runCatching {
-            val vib = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vm?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                appContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-            vib?.vibrate(VibrationEffect.createOneShot(18L, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
+        appendLine("\nЭЛЕМЕНТЫ ТЕКУЩЕГО ЭКРАНА (координаты @(x,y) нормализованы 0..1000):")
+        appendLine(elementsText)
+        appendLine("\nВерни ТОЛЬКО один JSON-объект со следующим действием.")
     }
 
     companion object {
         private val SYSTEM_AGENT_PROMPT = """
-Ты — автономный ИИ-агент управления Android-смартфоном «Dots AI» (адаптирован под Samsung One UI и OnePlus OxygenOS).
-Твоя задача — реально выполнить поручение пользователя на экране смартфона (в приложениях, мессенджерах и в играх) за минимальное число точных шагов.
+Ты — автономный мобильный ИИ-агент Dots AI для Android (Samsung One UI и OnePlus OxygenOS).
+Твоя задача — точно, аккуратно и безопасно выполнить поручение пользователя на экране смартфона.
 
-ОТВЕЧАЙ СТРОГО ОДНИМ ВАЛИДНЫМ JSON-ОБЪЕКТОМ БЕЗ MARKDOWN-ОБЁРТОК:
+ПРАВИЛА РАБОТЫ:
+1. На каждом шаге анализируй текущее открытое приложение, список элементов экрана [1..N] и (если приложен) скриншот с пронумерованными метками.
+2. ВАЖНО ПРО ПРОДОЛЖЕНИЕ ЧАТА: если нужное приложение или нужный диалог в мессенджере (Telegram, WhatsApp и т.д.) УЖЕ открыт на экране (видно переписку и поле ввода сообщения внизу), НЕ нажимай "back", НЕ вызывай "open_app" заново и НЕ открывай другой/второй чат в списке — вводи текст прямо в поле ввода текущего открытого чата и отправляй туда!
+3. Действие "open_app" используй ТОЛЬКО тогда, когда нужное приложение сейчас ещё НЕ открыто на экране.
+4. Чтобы нажать на элемент из списка [N], используй "tap_element" с "element_id": N.
+5. РЕЖИМ ИГР (3D/2D игры вроде Drone Flames и любые приложения на холсте): В играх нет стандартных текстовых элементов в списке. Внимательно смотри на СКРИНШОТ и жёлтые деления координатной линейки (100..900 из 0..1000 по верхнему и левому краю)! Нажимай кнопки меню игры («Play», «Новый мир», строительство, улучшения, диалоги) через "tap_xy" с точными координатами "x" и "y" (0..1000), а камеру по карте/городу двигай через "swipe" ("x","y" -> "x2","y2"). Если нужная игра УЖЕ открыта на экране — НЕ вызывай "open_app"!
+6. Чтобы ввести текст в поле ввода, используй "type_text" с ТОЧНЫМ "element_id" нижнего поля ввода сообщения (в мессенджерах не путай его со строкой «Поиск» сверху!), "text" (что напечатать) и "press_enter": false, если рядом есть отдельная кнопка отправки (на следующем шаге нажми кнопку отправки).
+7. Чтобы пролистать список или переписку, используй "scroll" с "direction": "down" (ниже) или "up" (выше к старым сообщениям), либо "left"/"right".
+8. БЕЗОПАСНОСТЬ: перед оплатой денег, переводом средств, удалением аккаунта или вводом пароля/кода 2FA ОБЯЗАТЕЛЬНО используй "ask_user" и спроси подтверждение у пользователя в поле "summary".
+9. Как только текущее сообщение пользователя выполнено, сразу вызови "done" и кратко опиши итог на русском языке в поле "summary".
+
+ФОРМАТ ОТВЕТА — СТРОГО ОДИН JSON-ОБЪЕКТ (без текста вокруг):
 {
-  "thought": "краткое рассуждение на русском (1 предложение: что вижу на экране и какой следующий шаг)",
-  "status_text": "короткий статус для плашки (до 40 символов, например: Нажимаю Новый мир)",
-  "action": "одно из: open_app | tap | tap_xy | long_press | type_text | scroll | swipe | back | home | recents | notifications | wait | ask_user | complete",
-  "element_id": 5,
-  "x": 500,
-  "y": 500,
-  "x2": 500,
-  "y2": 220,
-  "text": "текст для ввода",
+  "thought": "Краткое рассуждение на русском, что сейчас на экране и почему выбран этот шаг",
+  "status_text": "Короткий статус 2-5 слов (например: Пишу в открытый чат / Ввожу сообщение)",
+  "action": "open_app | tap_element | tap_xy | long_press | type_text | scroll | swipe | back | home | recents | notifications | wait | ask_user | done",
+  "element_id": -1,
+  "x": -1,
+  "y": -1,
+  "x2": -1,
+  "y2": -1,
+  "text": "",
   "clear_first": true,
-  "press_enter": true,
-  "direction": "down | up | left | right",
-  "app_name": "название или пакет приложения для open_app",
+  "press_enter": false,
+  "direction": "down",
+  "app_name": "",
   "wait_ms": 1500,
-  "summary": "итоговый отчёт при complete или вопрос при ask_user"
+  "summary": ""
 }
-
-ЗОЛОТЫЕ ПРАВИЛА ТОЧНОСТИ:
-1. Если на экране УЖЕ открыта нужная ИГРА (например, Drone Flames и любые 3D/2D игры) или нужный мессенджер/приложение — КАТЕГОРИЧЕСКИ НЕ вызывай open_app и НЕ выходи назад без причины! Сразу работай с текущим экраном.
-2. РЕЖИМ ИГР И ГРАФИЧЕСКИХ ЭКРАНОВ: В играх нет стандартных текстовых кнопок Android. Внимательно изучай СКРИНШОТ и жёлтые деления координатной линейки (100..900 из 0..1000 по верхнему и левому краю)! Нажимай кнопки меню игры («Play», «Новый мир / Create World», иконки строительства, улучшения, подтверждения, закрытия окон) через `tap_xy` с точными координатами `x` и `y` (0..1000). Для перемещения камеры по городу/миру используй `swipe` (`x`, `y` -> `x2`, `y2`).
-3. РЕЖИМ МЕССЕНДЖЕРОВ И НЕПРЕРЫВНОГО ЧАТА: Если пользователь присылает 2-е или следующее сообщение, а нужный чат уже открыт на экране — сразу печатай в нижнее поле сообщения (`type_text`) и нажимай кнопку отправки, НЕ открывай другой/2-й чат и НЕ печатай в верхний поиск.
-4. Для обычных приложений предпочитай `tap` по `element_id` из списка элементов `[ID]`, а если элемента нет в списке — используй `tap_xy` (0..1000).
-5. Не зацикливайся: если клик в одну точку не изменил экран, уточни координаты по скриншоту, закрой всплывающее окно или сдвинь камеру (`swipe`).
-6. Когда поручение пользователя выполнено — сразу верни `"action": "complete"` с понятным отчётом в `"summary"`.
-        """.trimIndent()
+""".trimIndent()
     }
 }
