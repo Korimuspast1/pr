@@ -18,7 +18,6 @@ import android.view.accessibility.AccessibilityNodeInfo
 import com.dot.agent.ai.Screenshot
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
-import java.nio.ByteBuffer
 import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 
@@ -321,18 +320,19 @@ class DotAccessibilityService : AccessibilityService() {
         }
     }
 
+    /**
+     * ScreenshotResult → Bitmap.
+     *
+     * `hardwareBuffer` is the only field that is guaranteed to be in the public
+     * SDK, and `HardwareBuffer.toBitmap` needs API 31+, so on Android 11 this
+     * simply returns null (screenshots are optional and off by default).
+     */
     @android.annotation.SuppressLint("WrongThread")
-    private fun AccessibilityService.ScreenshotResult.toBitmap(): Bitmap? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            hardwareBuffer?.toBitmap(width, height, PixelFormat.RGBA_8888)
-        } else {
-            val copy = pixelCopy
-            if (copy == null || copy.size < width * height * 4) null
-            else Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
-                it.copyPixelsFromBuffer(ByteBuffer.wrap(copy))
-            }
-        }
-    }.getOrNull()
+    private fun AccessibilityService.ScreenshotResult.toBitmap(): Bitmap? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val buffer = hardwareBuffer ?: return null
+        return runCatching { buffer.toBitmap(width, height, PixelFormat.RGBA_8888) }.getOrNull()
+    }
 
     private companion object {
         const val GESTURE_TIMEOUT_MS = 6_000L

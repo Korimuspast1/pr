@@ -14,10 +14,10 @@ class Speaker(private val context: Context) {
         if (tts != null) return
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val language = runCatching {
-                    tts?.language = Locale.forLanguageTag(locale)
-                }.getOrDefault(TextToSpeech.LANG_MISSING_DATA)
-                ready = language != TextToSpeech.LANG_MISSING_DATA && language != TextToSpeech.LANG_NOT_SUPPORTED
+                val language = runCatching { tts?.setLanguage(Locale.forLanguageTag(locale)) }.getOrNull()
+                ready = language != null &&
+                    language != TextToSpeech.LANG_MISSING_DATA &&
+                    language != TextToSpeech.LANG_NOT_SUPPORTED
             }
         }
     }

@@ -52,7 +52,6 @@ import com.dot.agent.R
 import com.dot.agent.agent.DotAccessibilityService
 import com.dot.agent.agent.DotRuntime
 import com.dot.agent.agent.DotService
-import com.dot.agent.data.AgentSettings
 import com.dot.agent.data.DotState
 import com.dot.agent.data.ProviderConfig
 import com.dot.agent.data.ProviderKind
@@ -256,7 +255,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                         title = "Удалить провайдеров и ключи",
                         subtitle = "Полностью очистить настройки приложения",
                         onClick = {
-                            SettingsRepository.update { it.copy(providers = emptyList(), models = emptyMap(), settings = AgentSettings()) }
+                            SettingsRepository.clearAll()
                             vm.say("Настройки очищены")
                         },
                     )

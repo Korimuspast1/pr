@@ -9,6 +9,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.dot.agent.ai.ToolSchema
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +49,7 @@ object SettingsRepository {
 
     private val KEY = stringPreferencesKey("state_v1")
     private val mutex = Mutex()
+    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _state = MutableStateFlow(DotState())
     val state: StateFlow<DotState> = _state.asStateFlow()
@@ -71,6 +73,21 @@ object SettingsRepository {
         }
     }
 
+    /**
+     * Applies [transform] to the in-memory state immediately (so the UI updates
+     * on the same frame) and persists it on a background scope.
+     */
+    private fun apply(transform: (DotState) -> DotState) {
+        val next = transform(_state.value)
+        _state.value = next
+        writeScope.launch { persist(next) }
+    }
+
+    private suspend fun persist(state: DotState) = mutex.withLock {
+        val context = appContext ?: return@withLock
+        context.dotDataStore.edit { prefs -> prefs[KEY] = encode(state) }
+    }
+
     suspend fun update(transform: (DotState) -> DotState) = mutex.withLock {
         val context = appContext
             ?: throw IllegalStateException("SettingsRepository не инициализирован")
@@ -79,18 +96,10 @@ object SettingsRepository {
         context.dotDataStore.edit { prefs -> prefs[KEY] = encode(next) }
     }
 
-    @Volatile
-    private var appContext: Context? = null
+    // ---------- providers (non-suspend: callable straight from the UI) ----------
 
-    fun attach(context: Context) {
-        appContext = context.applicationContext
-    }
-
-    // ---------- providers ----------
-
-    suspend fun upsertProvider(provider: ProviderConfig) = update { state ->
-        val others = state.providers.filterNot { it.id == provider.id }
-        val providers = others + provider
+    fun upsertProvider(provider: ProviderConfig) = apply { state ->
+        val providers = state.providers.filterNot { it.id == provider.id } + provider
         val settings = if (state.settings.activeProviderId == null) {
             state.settings.copy(activeProviderId = provider.id, activeModelId = null)
         } else {
@@ -99,32 +108,41 @@ object SettingsRepository {
         state.copy(providers = providers, settings = settings)
     }
 
-    suspend fun removeProvider(id: String) = update { state ->
+    fun removeProvider(id: String) = apply { state ->
         val providers = state.providers.filterNot { it.id == id }
-        val settings = state.settings.copy(
-            activeProviderId = if (state.settings.activeProviderId == id) providers.firstOrNull()?.id else state.settings.activeProviderId,
-            activeModelId = if (state.settings.activeProviderId == id) null else state.settings.activeModelId,
+        val losesActive = state.settings.activeProviderId == id
+        state.copy(
+            providers = providers,
+            models = state.models - id,
+            modelsFetchedAt = state.modelsFetchedAt - id,
+            settings = state.settings.copy(
+                activeProviderId = if (losesActive) providers.firstOrNull()?.id else state.settings.activeProviderId,
+                activeModelId = if (losesActive) null else state.settings.activeModelId,
+            ),
         )
-        state.copy(providers = providers, models = state.models - id, modelsFetchedAt = state.modelsFetchedAt - id, settings = settings)
     }
 
-    suspend fun setActiveProvider(id: String) = update { state ->
+    fun setActiveProvider(id: String) = apply { state ->
         state.copy(settings = state.settings.copy(activeProviderId = id, activeModelId = null))
     }
 
-    suspend fun setActiveModel(id: String) = update { state ->
+    fun setActiveModel(id: String) = apply { state ->
         state.copy(settings = state.settings.copy(activeModelId = id))
     }
 
-    suspend fun cacheModels(providerId: String, models: List<ModelInfo>) = update { state ->
+    fun cacheModels(providerId: String, models: List<ModelInfo>) = apply { state ->
         state.copy(
             models = state.models + (providerId to models),
             modelsFetchedAt = state.modelsFetchedAt + (providerId to System.currentTimeMillis()),
         )
     }
 
-    suspend fun updateSettings(transform: (AgentSettings) -> AgentSettings) = update { state ->
+    fun updateSettings(transform: (AgentSettings) -> AgentSettings) = apply { state ->
         state.copy(settings = transform(state.settings))
+    }
+
+    fun clearAll() = apply { state ->
+        state.copy(providers = emptyList(), models = emptyMap(), modelsFetchedAt = emptyMap(), settings = AgentSettings())
     }
 
     fun newProviderId(): String = "p_" + UUID.randomUUID().toString().take(8)
