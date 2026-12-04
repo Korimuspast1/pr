@@ -11,6 +11,7 @@ captures/
 .cxx/
 .externalNativeBuild/
 app/build/
+dotsagent/build/
 build/
 *.apk
 *.aab

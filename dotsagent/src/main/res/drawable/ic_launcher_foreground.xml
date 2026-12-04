@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 2026 Neural Expressive 4-point Sparkle + Orbit Dot -->
+    <path
+        android:pathData="M54,24 C56.5,41.5 66.5,51.5 84,54 C66.5,56.5 56.5,66.5 54,84 C51.5,66.5 41.5,56.5 24,54 C41.5,51.5 51.5,41.5 54,24 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="28"
+                android:startY="28"
+                android:endX="80"
+                android:endY="80">
+                <item android:offset="0.0" android:color="#4DA3FF" />
+                <item android:offset="0.38" android:color="#7C5CFF" />
+                <item android:offset="0.72" android:color="#F45B69" />
+                <item android:offset="1.0" android:color="#FFB84D" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#5CE1E6"
+        android:pathData="M75,33m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+</vector>

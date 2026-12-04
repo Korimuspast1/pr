@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MonoScan3D"
-include(":app")
+include(":app", ":dotsagent")

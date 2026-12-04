@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dots AI</string>
+    <string name="accessibility_service_label">Dots AI — Автономный ИИ-агент</string>
+    <string name="accessibility_service_description">Позволяет ИИ-агенту по вашему поручению считывать элементы экрана, нажимать на кнопки, прокручивать списки и вводить текст в фоновом режиме на Samsung One UI и OxygenOS. Данные отправляются только выбранному вами провайдеру ИИ во время активной задачи.</string>
+</resources>
