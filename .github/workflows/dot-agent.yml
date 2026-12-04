@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   assemble:
@@ -84,6 +84,7 @@ jobs:
         run: |
           apk=$(ls dot-agent/app/build/outputs/apk/debug/*.apk | head -1)
           echo "::notice::APK $(basename "$apk") — $(du -h "$apk" | cut -f1)"
+          unzip -l "$apk" | grep -E "AndroidManifest.xml|classes.*dex|resources.arsc|\.so$" | head -20
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -91,3 +92,22 @@ jobs:
           name: dot-agent-debug-apk
           path: dot-agent/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish APK as a release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls dot-agent/app/build/outputs/apk/debug/*.apk | head -1)
+          tag="dot-v0.1.0-build-${GITHUB_RUN_NUMBER}"
+          name="Dot ${GITHUB_RUN_NUMBER} (debug)"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$apk" --clobber
+          else
+            gh release create "$tag" "$apk" \
+              --title "$name" \
+              --target "$GITHUB_SHA" \
+              --notes "Debug APK приложения Dot (ИИ-агент, управляющий телефоном). Ставится как обычное APK: adb install -r Dot-debug.apk"
+          fi
+          echo "::notice::Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/$tag"
