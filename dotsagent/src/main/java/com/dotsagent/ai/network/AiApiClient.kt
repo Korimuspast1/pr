@@ -5,20 +5,44 @@ import com.dotsagent.ai.model.ModelInfo
 import com.dotsagent.ai.model.ProviderConfig
 import com.dotsagent.ai.model.ProviderProtocol
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.OutputStreamWriter
-import java.net.HttpURLConnection
-import java.net.URL
+import java.io.EOFException
+import java.io.IOException
+import java.net.ProtocolException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeUnit
 
 object AiApiClient {
+
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+    private val httpClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
+            .retryOnConnectionFailure(true)
+            .connectionPool(ConnectionPool(5, 25, TimeUnit.SECONDS))
+            .pingInterval(15, TimeUnit.SECONDS)
+            .connectTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(45, TimeUnit.SECONDS)
+            .readTimeout(110, TimeUnit.SECONDS)
+            .build()
+    }
 
     data class HttpResult(
         val code: Int,
         val body: String,
+        val contentType: String = "",
     )
 
     fun resolveEffectiveProtocol(
@@ -86,7 +110,7 @@ object AiApiClient {
         }
     }
 
-    private fun fetchGeminiModels(baseUrl: String, apiKey: String): List<ModelInfo> {
+    private suspend fun fetchGeminiModels(baseUrl: String, apiKey: String): List<ModelInfo> {
         require(apiKey.isNotBlank()) { "Введите API-ключ Google AI Studio" }
         val base = if (baseUrl.contains("/v1beta") || baseUrl.contains("/v1")) {
             baseUrl
@@ -94,17 +118,17 @@ object AiApiClient {
             "$baseUrl/v1beta"
         }
         val url = "$base/models?pageSize=100&key=$apiKey"
-        val res = executeHttp(url = url, method = "GET", headers = emptyMap(), body = null)
+        val res = executeWithRetry(url = url, method = "GET", headers = emptyMap(), body = null)
         if (res.code !in 200..299) {
-            throw IllegalStateException("Ошибка Gemini API (${res.code}): ${extractErrorMessage(res.body)}")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
         return parseGeminiModelsJson(res.body)
     }
 
-    private fun fetchAnthropicModels(baseUrl: String, apiKey: String): List<ModelInfo> {
+    private suspend fun fetchAnthropicModels(baseUrl: String, apiKey: String): List<ModelInfo> {
         require(apiKey.isNotBlank()) { "Введите API-ключ Anthropic" }
         val base = if (baseUrl.endsWith("/v1")) baseUrl else "$baseUrl/v1"
-        val res = executeHttp(
+        val res = executeWithRetry(
             url = "$base/models?limit=100",
             method = "GET",
             headers = mapOf(
@@ -114,12 +138,12 @@ object AiApiClient {
             body = null,
         )
         if (res.code !in 200..299) {
-            throw IllegalStateException("Ошибка Anthropic API (${res.code}): ${extractErrorMessage(res.body)}")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
         return parseOpenAiOrAnthropicModelsJson(res.body, forceVisionForClaude = true)
     }
 
-    private fun fetchOpenAiCompatibleModels(baseUrl: String, apiKey: String): List<ModelInfo> {
+    private suspend fun fetchOpenAiCompatibleModels(baseUrl: String, apiKey: String): List<ModelInfo> {
         val headers = buildMap {
             if (apiKey.isNotBlank()) {
                 put("Authorization", "Bearer $apiKey")
@@ -129,10 +153,10 @@ object AiApiClient {
         }
 
         val primaryUrl = "$baseUrl/models"
-        var res = executeHttp(url = primaryUrl, method = "GET", headers = headers, body = null)
+        var res = executeWithRetry(url = primaryUrl, method = "GET", headers = headers, body = null)
 
         if (res.code !in 200..299 && !baseUrl.endsWith("/v1") && !baseUrl.contains("/v1/")) {
-            val fallbackRes = executeHttp(
+            val fallbackRes = executeWithRetry(
                 url = "$baseUrl/v1/models",
                 method = "GET",
                 headers = headers,
@@ -144,7 +168,7 @@ object AiApiClient {
         }
 
         if (res.code !in 200..299) {
-            throw IllegalStateException("Ошибка сервера (${res.code}): ${extractErrorMessage(res.body)}")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
         return parseOpenAiOrAnthropicModelsJson(res.body, forceVisionForClaude = false)
     }
@@ -282,6 +306,8 @@ object AiApiClient {
         }
         val lower = modelId.lowercase()
         val visionPatterns = listOf(
+            "router",
+            "openrouter/auto",
             "gemini-1.5",
             "gemini-2",
             "gemini-3",
@@ -297,9 +323,9 @@ object AiApiClient {
             "o3",
             "o4-mini",
             "claude-3",
-            "claude-sonnet-4",
-            "claude-opus-4",
-            "claude-haiku-4",
+            "claude-sonnet",
+            "claude-opus",
+            "claude-haiku",
             "claude-4",
             "pixtral",
             "mistral-small-3",
@@ -312,6 +338,7 @@ object AiApiClient {
             "vl-",
             "-vl",
             "vision",
+            "omni",
             "llama-3.2-11b",
             "llama-3.2-90b",
             "llama-4",
@@ -332,6 +359,13 @@ object AiApiClient {
 
     fun pickRecommendedModel(models: List<ModelInfo>): String {
         if (models.isEmpty()) return ""
+        // Prefer router models first when present (e.g. Arena Router promotional keys!)
+        val routerHit = models.firstOrNull {
+            val l = it.id.lowercase()
+            l == "arena-router" || l == "auto-router" || l == "coding-router" || l.endsWith("-router")
+        }
+        if (routerHit != null) return routerHit.id
+
         val preferredSubstrings = listOf(
             "gemini-2.5-flash",
             "gemini-2.0-flash",
@@ -362,7 +396,8 @@ object AiApiClient {
     private fun scoreModelPriority(m: ModelInfo): Int {
         val l = m.id.lowercase()
         var score = if (m.supportsVision) 20 else 0
-        if (l.contains("gemini-2.5") || l.contains("gemini-3")) score += 50
+        if (l.contains("router")) score += 65
+        else if (l.contains("gemini-2.5") || l.contains("gemini-3")) score += 50
         else if (l.contains("gpt-5") || l.contains("gpt-4.1") || l.contains("gpt-4o")) score += 48
         else if (l.contains("claude-sonnet-4") || l.contains("claude-opus-4") || l.contains("claude-3-7")) score += 46
         else if (l.contains("deepseek-chat") || l.contains("deepseek-v3")) score += 42
@@ -401,7 +436,6 @@ object AiApiClient {
                     screenshotBase64Jpeg = screenshotBase64Jpeg,
                 )
             } catch (e: VisionUnsupportedException) {
-                // Graceful fallback: retry without screenshot if provider rejects image input
                 callChatCompletion(
                     protocol = effectiveProto,
                     baseUrl = cleanBase,
@@ -419,7 +453,7 @@ object AiApiClient {
 
     private class VisionUnsupportedException(message: String) : RuntimeException(message)
 
-    private fun callChatCompletion(
+    private suspend fun callChatCompletion(
         protocol: ProviderProtocol,
         baseUrl: String,
         apiKey: String,
@@ -456,7 +490,7 @@ object AiApiClient {
         }
     }
 
-    private fun callOpenAiChat(
+    private suspend fun callOpenAiChat(
         baseUrl: String,
         apiKey: String,
         modelId: String,
@@ -507,39 +541,96 @@ object AiApiClient {
             )
         }
 
-        val payload = JSONObject().apply {
-            put("model", modelId)
-            put("messages", messages)
-            put("temperature", 0.15)
-            put("max_tokens", 900)
-        }
-
         val headers = buildMap {
             if (apiKey.isNotBlank()) put("Authorization", "Bearer $apiKey")
+            put("Accept", "text/event-stream, application/json")
             put("HTTP-Referer", "https://dotsagent.ai")
             put("X-Title", "Dots AI Android Agent")
         }
 
+        // First try SSE streaming ("stream": true) so Cloudflare / router gateways never drop idle sockets!
+        val streamPayload = JSONObject().apply {
+            put("model", modelId)
+            put("messages", messages)
+            put("temperature", 0.15)
+            put("max_tokens", 900)
+            put("stream", true)
+        }
+
         val endpoint = "$baseUrl/chat/completions"
-        var res = executeHttp(endpoint, "POST", headers, payload.toString())
+        var res = try {
+            executeWithRetry(endpoint, "POST", headers, streamPayload.toString())
+        } catch (streamIoErr: Throwable) {
+            // Fallback to non-streamed request on fresh connection if a custom proxy mishandles SSE
+            val nonStreamPayload = JSONObject(streamPayload.toString()).apply {
+                put("stream", false)
+            }
+            executeWithRetry(
+                endpoint,
+                "POST",
+                headers - "Accept",
+                nonStreamPayload.toString(),
+                maxAttempts = 2
+            )
+        }
+
         if (res.code == 404 && !baseUrl.endsWith("/v1") && !baseUrl.contains("/v1/")) {
-            res = executeHttp("$baseUrl/v1/chat/completions", "POST", headers, payload.toString())
+            res = executeWithRetry("$baseUrl/v1/chat/completions", "POST", headers, streamPayload.toString())
         }
 
         if (res.code !in 200..299) {
-            val errText = extractErrorMessage(res.body)
-            if (screenshotBase64Jpeg != null && res.code in listOf(400, 415, 422) &&
-                (errText.lowercase().contains("image") || errText.lowercase().contains("vision") ||
-                    errText.lowercase().contains("multimodal") || errText.lowercase().contains("content"))
+            val rawErr = extractErrorMessage(res.body)
+            if (screenshotBase64Jpeg != null && res.code in listOf(400, 413, 415, 422) &&
+                (rawErr.lowercase().contains("image") || rawErr.lowercase().contains("vision") ||
+                    rawErr.lowercase().contains("multimodal") || rawErr.lowercase().contains("media"))
             ) {
-                throw VisionUnsupportedException(errText)
+                throw VisionUnsupportedException(rawErr)
             }
-            throw IllegalStateException("Ошибка ИИ (${res.code}): $errText")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
 
-        val root = JSONObject(res.body)
+        return parseOpenAiBodyOrSse(res.body)
+    }
+
+    fun parseOpenAiBodyOrSse(rawBody: String): String {
+        val trimmed = rawBody.trim()
+        if (trimmed.startsWith("data:") || trimmed.startsWith(":") || trimmed.contains("\ndata:")) {
+            val sb = StringBuilder()
+            for (line in trimmed.lineSequence()) {
+                val clean = line.trim()
+                if (!clean.startsWith("data:")) continue
+                val payload = clean.removePrefix("data:").trim()
+                if (payload.isEmpty() || payload == "[DONE]") continue
+                runCatching {
+                    val chunk = JSONObject(payload)
+                    val choice = chunk.optJSONArray("choices")?.optJSONObject(0)
+                    val delta = choice?.optJSONObject("delta")
+                    if (delta != null) {
+                        val content = delta.opt("content")
+                        when (content) {
+                            is String -> sb.append(content)
+                            is JSONArray -> {
+                                for (i in 0 until content.length()) {
+                                    val p = content.optJSONObject(i)
+                                    if (p?.optString("type") == "text") {
+                                        sb.append(p.optString("text"))
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val fullMsg = choice?.optJSONObject("message")?.optString("content")
+                        if (!fullMsg.isNullOrEmpty()) sb.append(fullMsg)
+                    }
+                }
+            }
+            val joined = sb.toString().trim()
+            if (joined.isNotBlank()) return joined
+        }
+
+        val root = JSONObject(trimmed)
         val choice = root.optJSONArray("choices")?.optJSONObject(0)
-            ?: throw IllegalStateException("Пустой ответ choices от провайдера")
+            ?: throw IllegalStateException("Сервер ИИ вернул пустой ответ. Попробуйте повторить.")
         val msg = choice.optJSONObject("message")
         val content = msg?.opt("content")
         return when (content) {
@@ -556,7 +647,7 @@ object AiApiClient {
         }
     }
 
-    private fun callGeminiGenerate(
+    private suspend fun callGeminiGenerate(
         baseUrl: String,
         apiKey: String,
         modelId: String,
@@ -608,13 +699,13 @@ object AiApiClient {
             )
         }
 
-        val res = executeHttp(url, "POST", emptyMap(), payload.toString())
+        val res = executeWithRetry(url, "POST", emptyMap(), payload.toString())
         if (res.code !in 200..299) {
             val errText = extractErrorMessage(res.body)
             if (screenshotBase64Jpeg != null && res.code == 400 && errText.lowercase().contains("image")) {
                 throw VisionUnsupportedException(errText)
             }
-            throw IllegalStateException("Ошибка Gemini (${res.code}): $errText")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
 
         val root = JSONObject(res.body)
@@ -622,7 +713,7 @@ object AiApiClient {
             ?.optJSONObject(0)
             ?.optJSONObject("content")
             ?.optJSONArray("parts")
-            ?: throw IllegalStateException("Gemini не вернул ответ")
+            ?: throw IllegalStateException("Gemini не вернул ответ. Попробуйте повторить.")
 
         return buildString {
             for (i in 0 until candParts.length()) {
@@ -634,7 +725,7 @@ object AiApiClient {
         }
     }
 
-    private fun callAnthropicMessages(
+    private suspend fun callAnthropicMessages(
         baseUrl: String,
         apiKey: String,
         modelId: String,
@@ -680,7 +771,7 @@ object AiApiClient {
             )
         }
 
-        val res = executeHttp(
+        val res = executeWithRetry(
             url = "$base/messages",
             method = "POST",
             headers = mapOf(
@@ -694,7 +785,7 @@ object AiApiClient {
             if (screenshotBase64Jpeg != null && res.code == 400 && errText.lowercase().contains("image")) {
                 throw VisionUnsupportedException(errText)
             }
-            throw IllegalStateException("Ошибка Anthropic (${res.code}): $errText")
+            throw IllegalStateException(humanizeHttpError(res.code, res.body))
         }
 
         val root = JSONObject(res.body)
@@ -714,7 +805,7 @@ object AiApiClient {
             .trim()
 
         val jsonCandidate = extractFirstJsonObject(withoutThink)
-            ?: throw IllegalStateException("Модель вернула некорректный формат ответа: ${withoutThink.take(140)}")
+            ?: throw IllegalStateException("Модель ответила в нестандартном формате. Нажмите «Повторить».")
 
         val obj = JSONObject(jsonCandidate)
         val action = obj.optString("action", "wait").trim().lowercase()
@@ -775,6 +866,41 @@ object AiApiClient {
         return null
     }
 
+    fun humanizeThrowable(t: Throwable): String {
+        val msg = t.message.orEmpty()
+        val lower = msg.lowercase()
+        return when {
+            t is UnknownHostException || lower.contains("unable to resolve host") ->
+                "Нет подключения к интернету или неверно указан адрес Base URL сервера."
+            t is SocketTimeoutException || lower.contains("timed out") || lower.contains("timeout") ->
+                "Сервер ИИ слишком долго думал и превысил время ожидания. Нажмите «Повторить»."
+            t is EOFException || t is ProtocolException || t is SocketException ||
+                lower.contains("unexpected end of stream") ||
+                lower.contains("connection reset") ||
+                lower.contains("stream was reset") ||
+                lower.contains("broken pipe") ->
+                "Соединение с сервером ИИ прервалось во время ответа. Нажмите «Повторить» или выберите более быструю модель."
+            msg.isNotBlank() && !msg.contains("okhttp.Address@") -> msg
+            else -> "Сетевая ошибка при обращении к провайдеру ИИ. Нажмите «Повторить»."
+        }
+    }
+
+    private fun humanizeHttpError(code: Int, rawBody: String): String {
+        val serverMsg = extractErrorMessage(rawBody)
+        return when (code) {
+            401, 403 ->
+                "Доступ отклонён (код $code): проверьте API-ключ в Настройках → Провайдеры ИИ. ($serverMsg)"
+            402 ->
+                "Тариф ключа не покрывает эту прямую модель (код 402). Выберите вверху роутер-модель (например, coding-router / arena-router / free) или пополните баланс у провайдера."
+            429 ->
+                "Слишком много запросов подряд (код 429 — лимит провайдера). Подождите 3–5 секунд и нажмите «Повторить»."
+            in 500..599 ->
+                "Сервер провайдера ИИ временно перегружен (код $code). Нажмите «Повторить»."
+            else ->
+                "Ошибка ИИ ($code): $serverMsg"
+        }
+    }
+
     private fun extractErrorMessage(body: String): String {
         if (body.isBlank()) return "Пустой ответ сервера"
         return runCatching {
@@ -788,41 +914,63 @@ object AiApiClient {
         }.getOrDefault(body.take(180))
     }
 
-    private fun executeHttp(
+    private suspend fun executeWithRetry(
+        url: String,
+        method: String,
+        headers: Map<String, String>,
+        body: String?,
+        maxAttempts: Int = 3,
+    ): HttpResult {
+        var lastException: Throwable? = null
+        for (attempt in 1..maxAttempts) {
+            try {
+                val res = executeOkHttpOnce(url, method, headers, body)
+                // Retry automatically on transient gateway / rate-limit errors (502, 503, 504, 429)
+                if (res.code in listOf(429, 502, 503, 504) && attempt < maxAttempts) {
+                    delay(700L * attempt)
+                    continue
+                }
+                return res
+            } catch (e: IOException) {
+                lastException = e
+                runCatching { httpClient.connectionPool.evictAll() }
+                if (attempt < maxAttempts) {
+                    delay(650L * attempt)
+                    continue
+                }
+            }
+        }
+        val err = lastException ?: IOException("Network failure")
+        throw IllegalStateException(humanizeThrowable(err))
+    }
+
+    private fun executeOkHttpOnce(
         url: String,
         method: String,
         headers: Map<String, String>,
         body: String?,
     ): HttpResult {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 20_000
-            readTimeout = 65_000
-            doInput = true
-            setRequestProperty("Accept", "application/json")
-            if (body != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            }
-            headers.forEach { (k, v) -> setRequestProperty(k, v) }
+        val reqBuilder = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+
+        if (method.equals("POST", ignoreCase = true)) {
+            val reqBody = (body ?: "{}").toRequestBody(JSON_MEDIA_TYPE)
+            reqBuilder.post(reqBody)
+        } else {
+            reqBuilder.get()
         }
-        return try {
-            if (body != null) {
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { writer ->
-                    writer.write(body)
-                    writer.flush()
-                }
-            }
-            val status = conn.responseCode
-            val stream = if (status in 200..299) conn.inputStream else conn.errorStream
-            val text = if (stream != null) {
-                BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
-            } else {
-                ""
-            }
-            HttpResult(status, text)
-        } finally {
-            conn.disconnect()
+
+        httpClient.newCall(reqBuilder.build()).execute().use { response ->
+            val respBody = response.body?.string().orEmpty()
+            val ct = response.header("Content-Type").orEmpty()
+            return HttpResult(
+                code = response.code,
+                body = respBody,
+                contentType = ct,
+            )
         }
     }
 }

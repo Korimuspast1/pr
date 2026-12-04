@@ -460,6 +460,8 @@ fun HomeScreen(
                             color = Gemini2026Colors.TextPrimary,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
 
@@ -796,6 +798,35 @@ fun HomeScreen(
                                             fontSize = 14.sp,
                                             lineHeight = 20.sp,
                                         )
+                                        if (isLastTurn &&
+                                            (effectiveTurnState == AgentRunState.ERROR ||
+                                                effectiveTurnState == AgentRunState.STOPPED) &&
+                                            !agentUi.runState.isBusy
+                                        ) {
+                                            Spacer(modifier = Modifier.height(12.dp))
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(16.dp))
+                                                        .background(Gemini2026Colors.LiveButtonActive)
+                                                        .clickable { agentController.retryLastTurn() }
+                                                        .padding(horizontal = 14.dp, vertical = 8.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "↻ Повторить шаг",
+                                                        color = Color.White,
+                                                        fontSize = 13.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

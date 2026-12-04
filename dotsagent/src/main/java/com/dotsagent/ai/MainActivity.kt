@@ -37,6 +37,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val app = application as DotsApplication
+        app.agentController.onMinimizeMainAppForExecution = {
+            runOnUiThread {
+                runCatching { moveTaskToBack(true) }
+            }
+        }
 
         setContent {
             Gemini2026Theme {
@@ -150,15 +155,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        val app = application as DotsApplication
+        app.overlayController.setMainAppForeground(true)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val app = application as DotsApplication
+        app.overlayController.setMainAppForeground(true)
+    }
+
     override fun onStop() {
         super.onStop()
-        // When user exits to One UI / OxygenOS desktop while a task is running or bubble is enabled,
-        // ensure floating circle is shown on screen if overlay permission is granted.
+        // When user exits to One UI / OxygenOS desktop or game while a task is running or bubble is enabled,
+        // ensure floating circle / working pill is shown on screen if overlay permission is granted.
         val app = application as DotsApplication
+        app.overlayController.setMainAppForeground(false)
         val shouldFloat = app.settingsRepository.settings.value.floatingBubbleEnabled ||
             app.agentController.uiState.value.runState.isBusy
         if (shouldFloat && Settings.canDrawOverlays(this)) {
             app.overlayController.showBubble(expandImmediately = false)
         }
+    }
+
+    override fun onDestroy() {
+        val app = application as DotsApplication
+        app.agentController.onMinimizeMainAppForExecution = null
+        super.onDestroy()
     }
 }

@@ -77,49 +77,26 @@ jobs:
           fi
           exit "$status"
 
-      - name: Sign Release APK (v1 + v2 + v3 for One UI & OxygenOS)
+      - name: Verify Permanent Signature & Prepare Artifacts
         shell: bash
         run: |
           set -euo pipefail
-          unsigned=$(ls dotsagent/build/outputs/apk/release/*-unsigned.apk 2>/dev/null | head -1 || true)
-          if [ -z "$unsigned" ]; then
-            unsigned=$(ls dotsagent/build/outputs/apk/release/*.apk | head -1)
-          fi
-
-          keytool -genkeypair \
-            -keystore "$RUNNER_TEMP/dots-release.jks" \
-            -storepass dots2026ai \
-            -alias dotsagent \
-            -keypass dots2026ai \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -dname "CN=Dots AI,O=DotsAgent,C=FI" >/dev/null 2>&1
-
           mkdir -p "$RUNNER_TEMP/out-apk"
           out="$RUNNER_TEMP/out-apk/DotsAgent.apk"
+
+          rel_apk=$(ls dotsagent/build/outputs/apk/release/*.apk | head -1)
+          cp "$rel_apk" "$out"
 
           bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           SIGNER="${bt}apksigner"
           AAPT2="${bt}aapt2"
 
-          "$SIGNER" sign \
-            --ks "$RUNNER_TEMP/dots-release.jks" \
-            --ks-pass "pass:dots2026ai" \
-            --ks-key-alias dotsagent \
-            --key-pass "pass:dots2026ai" \
-            --v1-signing-enabled true \
-            --v2-signing-enabled true \
-            --v3-signing-enabled true \
-            --out "$out" \
-            "$unsigned"
-
-          "$SIGNER" verify --verbose "$out" | grep -E "Verified|v1|v2|v3" | head -n 4 | while IFS= read -r line; do
+          "$SIGNER" verify --verbose --print-certs "$out" | grep -E "Verified|SHA-256 digest" | head -n 5 | while IFS= read -r line; do
             echo "::notice::$line"
           done
           badge=$("$AAPT2" dump badging "$out" | head -n 2 | tr '\n' ' ')
           echo "::notice::APK Badging: $badge"
-          echo "::notice::Signed DotsAgent.apk — $(du -h "$out" | cut -f1) — SHA256: $(sha256sum "$out" | cut -d' ' -f1)"
+          echo "::notice::Signed DotsAgent.apk — $(du -h "$out" | cut -f1)"
 
           cp dotsagent/build/outputs/apk/debug/*.apk "$RUNNER_TEMP/out-apk/DotsAgent-debug.apk"
 

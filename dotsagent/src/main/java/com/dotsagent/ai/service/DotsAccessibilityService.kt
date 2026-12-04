@@ -329,7 +329,7 @@ class DotsAccessibilityService : AccessibilityService() {
             isFakeBoldText = true
         }
 
-        elements.filter { it.clickable || it.editable }.take(55).forEach { el ->
+            elements.filter { it.clickable || it.editable }.take(55).forEach { el ->
             val l = el.left * sx
             val t = el.top * sy
             val r = el.right * sx
@@ -346,6 +346,40 @@ class DotsAccessibilityService : AccessibilityService() {
             canvas.drawRoundRect(badgeRect, 6f, 6f, bgPaint)
             canvas.drawRoundRect(badgeRect, 6f, 6f, borderPaint)
             canvas.drawText(label, bx + 5f, by + badgeH - 6f, textPaint)
+        }
+
+        // Game / Canvas mode (0..4 Accessibility nodes, e.g. Unity/3D games like Drone Flames):
+        // Draw subtle 0..1000 coordinate ruler markers along top & left borders so Vision models
+        // hit exact button/world coordinates via tap_xy / swipe!
+        if (elements.size < 5) {
+            val gridLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1f
+                color = Color.argb(65, 138, 180, 248)
+            }
+            val rulerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(235, 255, 224, 130)
+                textSize = 17f
+                isFakeBoldText = true
+            }
+            val rulerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.argb(175, 10, 12, 18)
+            }
+            for (norm in 100..900 step 100) {
+                val gx = (norm / 1000f) * bitmap.width
+                val gy = (norm / 1000f) * bitmap.height
+                canvas.drawLine(gx, 0f, gx, bitmap.height.toFloat(), gridLinePaint)
+                canvas.drawLine(0f, gy, bitmap.width.toFloat(), gy, gridLinePaint)
+
+                val lbl = norm.toString()
+                val tw = rulerTextPaint.measureText(lbl)
+                canvas.drawRoundRect(RectF(gx - tw / 2 - 3f, 2f, gx + tw / 2 + 3f, 22f), 4f, 4f, rulerBgPaint)
+                canvas.drawText(lbl, gx - tw / 2, 18f, rulerTextPaint)
+
+                canvas.drawRoundRect(RectF(2f, gy - 11f, tw + 8f, gy + 9f), 4f, 4f, rulerBgPaint)
+                canvas.drawText(lbl, 5f, gy + 5f, rulerTextPaint)
+            }
         }
     }
 

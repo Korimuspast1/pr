@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -456,9 +457,11 @@ fun Gemini2026ComposerPill(
         ) {
             if (value.isEmpty()) {
                 Text(
-                    text = if (isListening) "Говорите команду…" else placeholder,
+                    text = if (isListening) "Говорите…" else placeholder,
                     color = if (isListening) Gemini2026Colors.MicIconBlue else Gemini2026Colors.TextSecondary,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             BasicTextField(

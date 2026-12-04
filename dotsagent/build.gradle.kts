@@ -1,7 +1,18 @@
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+val permanentKeystoreFile: File = layout.buildDirectory.file("signing/dotsagent-permanent.p12").get().asFile.also { target ->
+    val b64Source = file("signing/dotsagent-permanent.p12.b64")
+    if (b64Source.exists() && (!target.exists() || target.length() == 0L)) {
+        target.parentFile.mkdirs()
+        val cleanB64 = b64Source.readText().replace("\\s".toRegex(), "")
+        target.writeBytes(Base64.getDecoder().decode(cleanB64))
+    }
 }
 
 android {
@@ -12,20 +23,35 @@ android {
         applicationId = "com.dotsagent.ai"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "2026.1.1"
+        versionCode = 3
+        versionName = "2026.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }
 
+    signingConfigs {
+        create("permanent") {
+            storeFile = permanentKeystoreFile
+            storeType = "PKCS12"
+            storePassword = "dotsagent2026"
+            keyAlias = "dotsagent"
+            keyPassword = "dotsagent2026"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("permanent")
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("permanent")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -82,6 +108,7 @@ dependencies {
 
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     testImplementation(libs.junit)
     testImplementation("org.json:json:20240303")

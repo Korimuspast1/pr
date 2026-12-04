@@ -154,4 +154,30 @@ class AiApiClientTest {
         assertEquals(2, restored.turns.size)
         assertEquals("Напиши ему ещё привет как дела", restored.activeTurn.userMessage)
     }
+
+    @Test
+    fun parseOpenAiBodyOrSse_handlesStreamChunksAndHumanizesStreamErrors() {
+        val sseStream = """
+            : keep-alive
+            data: {"choices":[{"delta":{"content":"```json\n{\"thought\":\"Вижу меню игры Drone Flames\","}}]}
+            data: {"choices":[{"delta":{"content":"\"status_text\":\"Нажимаю Новый мир\",\"action\":\"tap_xy\",\"x\":500,\"y\":640}\n```"}}]}
+            data: [DONE]
+        """.trimIndent()
+
+        val joined = AiApiClient.parseOpenAiBodyOrSse(sseStream)
+        val decision = AiApiClient.parseDecisionFromLlmOutput(joined)
+        assertEquals("tap_xy", decision.action)
+        assertEquals(500, decision.x)
+        assertEquals(640, decision.y)
+
+        // Never leak raw com.android.okhttp.Address@... strings to UI
+        val friendly = AiApiClient.humanizeThrowable(
+            java.io.IOException("unexpected end of stream on com.android.okhttp.Address@93f23fc9")
+        )
+        assertFalse(friendly.contains("okhttp.Address"))
+        assertTrue(friendly.contains("Повторить"))
+
+        // Router models (coding-router, arena-router) support Vision and win default model selection
+        assertTrue(AiApiClient.inferVisionSupport("coding-router", null))
+    }
 }

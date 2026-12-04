@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -88,6 +90,7 @@ class OverlayController(
     private var orbX: Int = 24
     private var orbY: Int = 360
     private var isCloaked: Boolean = false
+    private var isMainAppInForeground: Boolean = false
 
     private val _isShowing = MutableStateFlow(false)
     val isShowing: StateFlow<Boolean> = _isShowing.asStateFlow()
@@ -137,6 +140,7 @@ class OverlayController(
 
             val view = ComposeView(appContext).apply {
                 host.attachToView(this)
+                visibility = if (isMainAppInForeground) View.GONE else View.VISIBLE
                 setContent {
                     Gemini2026Theme {
                         FloatingOverlayRoot()
@@ -163,6 +167,14 @@ class OverlayController(
             composeView = null
             layoutParams = null
             _isShowing.value = false
+        }
+    }
+
+    fun setMainAppForeground(inForeground: Boolean) {
+        mainHandler.post {
+            isMainAppInForeground = inForeground
+            val view = composeView ?: return@post
+            view.visibility = if (inForeground) View.GONE else View.VISIBLE
         }
     }
 
@@ -664,8 +676,9 @@ private fun FloatingWorkingPill(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .padding(horizontal = 12.dp)
+            .widthIn(max = 340.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(Color(0xFF13151D).copy(alpha = 0.94f))
+            .background(Color(0xFF13151D).copy(alpha = 0.95f))
             .border(
                 width = 1.dp,
                 brush = Brush.horizontalGradient(
@@ -684,7 +697,7 @@ private fun FloatingWorkingPill(
             fontSize = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.width(185.dp)
+            modifier = Modifier.weight(1f, fill = false)
         )
         Spacer(modifier = Modifier.width(8.dp))
         if (isBusy) {
@@ -701,6 +714,8 @@ private fun FloatingWorkingPill(
                     color = Color.White,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         } else {
@@ -710,12 +725,15 @@ private fun FloatingWorkingPill(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Gemini2026Colors.PillSurface)
                     .clickable(onClick = onMinimizeToOrb)
-                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
                     text = "Кружок",
                     color = Gemini2026Colors.MicIconBlue,
                     fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

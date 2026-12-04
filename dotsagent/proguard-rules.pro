@@ -1,2 +1,6 @@
 -keep class com.dotsagent.ai.** { *; }
 -dontwarn sun.misc.Unsafe
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
