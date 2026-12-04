@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DrawerValue
@@ -262,11 +263,16 @@ fun HomeScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         items(history, key = { it.id }) { item ->
+                            val isCurrentChat = agentUi.currentSession?.id == item.id
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isCurrentChat) Gemini2026Colors.DrawerActivePill
+                                        else Color.Transparent
+                                    )
                                     .clickable {
                                         agentController.loadHistoricalSession(item)
                                         scope.launch { drawerState.close() }
@@ -281,6 +287,15 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
+                                if (item.turns.size > 1) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "×${item.turns.size}",
+                                        color = Gemini2026Colors.MicIconBlue,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                }
                             }
                         }
                     }
@@ -566,192 +581,222 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    // ACTIVE / HISTORICAL TASK TIMELINE
+                    // ACTIVE / HISTORICAL MULTI-TURN CHAT TIMELINE (all messages stay in this same chat!)
+                    val chatListState = rememberLazyListState()
+                    val turns = currentSession.turns
+                    val totalScrollTrigger = remember(
+                        turns.size,
+                        currentSession.activeTurn.steps.size,
+                        currentSession.activeTurn.assistantSummary,
+                        agentUi.runState,
+                    ) {
+                        turns.sumOf { 2 + it.steps.size } + (if (agentUi.runState.isBusy) 1 else 0)
+                    }
+
+                    LaunchedEffect(currentSession.id, totalScrollTrigger) {
+                        val count = chatListState.layoutInfo.totalItemsCount
+                        if (count > 0) {
+                            chatListState.animateScrollToItem(count - 1)
+                        }
+                    }
+
                     LazyColumn(
+                        state = chatListState,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
                     ) {
-                        // User Prompt Bubble
-                        item {
-                            Row(
-                                horizontalArrangement = Arrangement.End,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(
-                                            RoundedCornerShape(
-                                                topStart = 22.dp,
-                                                topEnd = 6.dp,
-                                                bottomStart = 22.dp,
-                                                bottomEnd = 22.dp
-                                            )
-                                        )
-                                        .background(Color(0xFF232631))
-                                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                                ) {
-                                    Text(
-                                        text = currentSession.userGoal,
-                                        color = Gemini2026Colors.TextPrimary,
-                                        fontSize = 15.sp,
-                                    )
-                                }
-                            }
-                        }
+                        turns.forEachIndexed { turnIdx, turn ->
+                            val isLastTurn = turnIdx == turns.lastIndex
 
-                        // Background Float Banner while running
-                        if (agentUi.runState.isBusy) {
-                            item {
-                                Column(
+                            // User Message Bubble in this chat
+                            item(key = "user_${turn.id}") {
+                                Row(
+                                    horizontalArrangement = Arrangement.End,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(Gemini2026Colors.LiveButtonContainer.copy(alpha = 0.65f))
-                                        .border(1.dp, Gemini2026Colors.MicIconBlue, RoundedCornerShape(22.dp))
-                                        .padding(14.dp)
+                                        .padding(top = if (turnIdx > 0) 6.dp else 0.dp)
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        GeminiSparkleLogo(size = 22.dp, animateSpin = true)
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = agentUi.liveStatusLine,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(Color.White.copy(alpha = 0.14f))
-                                                .clickable {
-                                                    if (perms.overlayEnabled) {
-                                                        onToggleFloatingBubble(true, true)
-                                                    } else {
-                                                        goToHomeDesktop()
-                                                    }
-                                                }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                        ) {
-                                            Text(
-                                                text = "↗ Свернуть на рабочий стол",
-                                                color = Color.White,
-                                                fontSize = 12.sp,
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(
+                                                RoundedCornerShape(
+                                                    topStart = 22.dp,
+                                                    topEnd = 6.dp,
+                                                    bottomStart = 22.dp,
+                                                    bottomEnd = 22.dp
+                                                )
                                             )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(Gemini2026Colors.DangerStop)
-                                                .clickable { agentController.stopTask() }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp)
-                                        ) {
-                                            Text(
-                                                text = "■ Стоп",
-                                                color = Color.White,
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        // Step-by-step cards
-                        items(currentSession.steps) { step ->
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(Gemini2026Colors.CardSurface.copy(alpha = 0.88f))
-                                    .border(
-                                        1.dp,
-                                        if (step.isError) Gemini2026Colors.DangerStop.copy(alpha = 0.5f)
-                                        else Gemini2026Colors.CardBorder,
-                                        RoundedCornerShape(18.dp)
-                                    )
-                                    .padding(13.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "ШАГ ${step.stepNumber}",
-                                        color = Gemini2026Colors.MicIconBlue,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = step.actionLabel,
-                                        color = Gemini2026Colors.TextPrimary,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    )
-                                }
-                                if (step.thought.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = step.thought,
-                                        color = Gemini2026Colors.TextSecondary,
-                                        fontSize = 13.sp,
-                                    )
-                                }
-                            }
-                        }
-
-                        // Final summary or question card
-                        if (currentSession.finalSummary.isNotBlank() ||
-                            agentUi.runState == AgentRunState.PAUSED_FOR_USER
-                        ) {
-                            item {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .background(Gemini2026Colors.PillSurface)
-                                        .border(
-                                            1.dp,
-                                            when (agentUi.runState) {
-                                                AgentRunState.ERROR -> Gemini2026Colors.SparkleCoral
-                                                AgentRunState.PAUSED_FOR_USER -> Gemini2026Colors.SparkleGold
-                                                else -> Gemini2026Colors.SuccessMint.copy(alpha = 0.6f)
-                                            },
-                                            RoundedCornerShape(22.dp)
-                                        )
-                                        .padding(16.dp)
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        GeminiSparkleLogo(size = 20.dp)
-                                        Spacer(modifier = Modifier.width(8.dp))
+                                            .background(Color(0xFF232631))
+                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    ) {
                                         Text(
-                                            text = when (agentUi.runState) {
-                                                AgentRunState.PAUSED_FOR_USER -> "Вопрос от агента"
-                                                AgentRunState.ERROR -> "Не удалось завершить"
-                                                AgentRunState.STOPPED -> "Остановлено"
-                                                else -> "Готово"
-                                            },
+                                            text = turn.userMessage,
                                             color = Gemini2026Colors.TextPrimary,
-                                            fontWeight = FontWeight.SemiBold,
                                             fontSize = 15.sp,
                                         )
                                     }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = if (agentUi.runState == AgentRunState.PAUSED_FOR_USER) {
-                                            currentSession.pendingQuestion
-                                        } else {
-                                            currentSession.finalSummary
-                                        },
-                                        color = Gemini2026Colors.TextPrimary,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                    )
+                                }
+                            }
+
+                            // Step-by-step cards for this turn
+                            items(
+                                items = turn.steps,
+                                key = { s -> "step_${turn.id}_${s.stepNumber}_${s.timestampMs}" }
+                            ) { step ->
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(Gemini2026Colors.CardSurface.copy(alpha = 0.88f))
+                                        .border(
+                                            1.dp,
+                                            if (step.isError) Gemini2026Colors.DangerStop.copy(alpha = 0.5f)
+                                            else Gemini2026Colors.CardBorder,
+                                            RoundedCornerShape(18.dp)
+                                        )
+                                        .padding(13.dp)
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "ШАГ ${step.stepNumber}",
+                                            color = Gemini2026Colors.MicIconBlue,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = step.actionLabel,
+                                            color = Gemini2026Colors.TextPrimary,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    }
+                                    if (step.thought.isNotBlank()) {
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = step.thought,
+                                            color = Gemini2026Colors.TextSecondary,
+                                            fontSize = 13.sp,
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Live Progress Banner while the latest turn is actively running
+                            if (isLastTurn && agentUi.runState.isBusy) {
+                                item(key = "busy_${turn.id}") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(Gemini2026Colors.LiveButtonContainer.copy(alpha = 0.65f))
+                                            .border(1.dp, Gemini2026Colors.MicIconBlue, RoundedCornerShape(22.dp))
+                                            .padding(14.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            GeminiSparkleLogo(size = 22.dp, animateSpin = true)
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Text(
+                                                text = agentUi.liveStatusLine,
+                                                color = Color.White,
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Color.White.copy(alpha = 0.14f))
+                                                    .clickable {
+                                                        if (perms.overlayEnabled) {
+                                                            onToggleFloatingBubble(true, true)
+                                                        } else {
+                                                            goToHomeDesktop()
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                                            ) {
+                                                Text(
+                                                    text = "↗ Свернуть на рабочий стол",
+                                                    color = Color.White,
+                                                    fontSize = 12.sp,
+                                                )
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(Gemini2026Colors.DangerStop)
+                                                    .clickable { agentController.stopTask() }
+                                                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                                            ) {
+                                                Text(
+                                                    text = "■ Стоп",
+                                                    color = Color.White,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Turn Summary / Question Card
+                            val effectiveTurnState = if (isLastTurn) agentUi.runState else turn.state
+                            if (turn.assistantSummary.isNotBlank() ||
+                                (isLastTurn && effectiveTurnState == AgentRunState.PAUSED_FOR_USER) ||
+                                turn.pendingQuestion.isNotBlank()
+                            ) {
+                                item(key = "summary_${turn.id}") {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(22.dp))
+                                            .background(Gemini2026Colors.PillSurface)
+                                            .border(
+                                                1.dp,
+                                                when (effectiveTurnState) {
+                                                    AgentRunState.ERROR -> Gemini2026Colors.SparkleCoral
+                                                    AgentRunState.PAUSED_FOR_USER -> Gemini2026Colors.SparkleGold
+                                                    else -> Gemini2026Colors.SuccessMint.copy(alpha = 0.6f)
+                                                },
+                                                RoundedCornerShape(22.dp)
+                                            )
+                                            .padding(16.dp)
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            GeminiSparkleLogo(size = 20.dp)
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Text(
+                                                text = when (effectiveTurnState) {
+                                                    AgentRunState.PAUSED_FOR_USER -> "Вопрос от агента"
+                                                    AgentRunState.ERROR -> "Не удалось завершить"
+                                                    AgentRunState.STOPPED -> "Остановлено"
+                                                    else -> "Готово"
+                                                },
+                                                color = Gemini2026Colors.TextPrimary,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 15.sp,
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = if (effectiveTurnState == AgentRunState.PAUSED_FOR_USER) {
+                                                turn.pendingQuestion.ifBlank { currentSession.pendingQuestion }
+                                            } else {
+                                                turn.assistantSummary
+                                            },
+                                            color = Gemini2026Colors.TextPrimary,
+                                            fontSize = 14.sp,
+                                            lineHeight = 20.sp,
+                                        )
+                                    }
                                 }
                             }
                         }

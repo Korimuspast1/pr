@@ -399,6 +399,13 @@ class OverlayController(
                                     )
                                 }
                             )
+                            if (agentUi.currentSession != null && !agentUi.runState.isBusy) {
+                                OverlayActionChip(
+                                    icon = "✎",
+                                    label = "Новый чат",
+                                    onClick = { agentController.startNewSessionView() }
+                                )
+                            }
                         }
 
                         // Status / Question / Completion card if relevant

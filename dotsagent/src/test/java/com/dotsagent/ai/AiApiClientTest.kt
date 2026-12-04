@@ -1,6 +1,9 @@
 package com.dotsagent.ai
 
+import com.dotsagent.ai.model.AgentRunState
+import com.dotsagent.ai.model.ChatTurn
 import com.dotsagent.ai.model.ProviderProtocol
+import com.dotsagent.ai.model.TaskSession
 import com.dotsagent.ai.network.AiApiClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -108,5 +111,47 @@ class AiApiClientTest {
         assertEquals("open_app", decision.action)
         assertEquals("Telegram", decision.appName)
         assertEquals("Запускаю Telegram", decision.statusText)
+    }
+
+    @Test
+    fun taskSession_secondMessageStaysInSameChatAndPreservesAllTurns() {
+        val turn1 = ChatTurn(
+            userMessage = "Открой Телеграм и зайди в чат Друг",
+            assistantSummary = "Чат Друг открыт",
+            state = AgentRunState.COMPLETED,
+        )
+        val initialChat = TaskSession(
+            userGoal = turn1.userMessage,
+            providerModelLabel = "Gemini • gemini-2.5-flash",
+            state = AgentRunState.COMPLETED,
+            finalSummary = turn1.assistantSummary,
+            turns = listOf(turn1),
+        )
+
+        val turn2 = ChatTurn(
+            userMessage = "Напиши ему ещё привет как дела",
+            state = AgentRunState.THINKING,
+        )
+        val afterSecondMsg = initialChat.appendTurn(turn2).updateLastTurn {
+            it.copy(
+                state = AgentRunState.COMPLETED,
+                assistantSummary = "Второе сообщение отправлено в этот же чат",
+            )
+        }
+
+        // Same chat ID and title — NOT a new 2nd chat!
+        assertEquals(initialChat.id, afterSecondMsg.id)
+        assertEquals("Открой Телеграм и зайди в чат Друг", afterSecondMsg.userGoal)
+        assertEquals(2, afterSecondMsg.turns.size)
+        assertEquals("Открой Телеграм и зайди в чат Друг", afterSecondMsg.turns[0].userMessage)
+        assertEquals("Чат Друг открыт", afterSecondMsg.turns[0].assistantSummary)
+        assertEquals("Напиши ему ещё привет как дела", afterSecondMsg.turns[1].userMessage)
+        assertEquals("Второе сообщение отправлено в этот же чат", afterSecondMsg.turns[1].assistantSummary)
+
+        // JSON persistence round-trip preserves all turns in the same chat
+        val restored = TaskSession.fromJson(afterSecondMsg.toJson())
+        assertEquals(initialChat.id, restored.id)
+        assertEquals(2, restored.turns.size)
+        assertEquals("Напиши ему ещё привет как дела", restored.activeTurn.userMessage)
     }
 }

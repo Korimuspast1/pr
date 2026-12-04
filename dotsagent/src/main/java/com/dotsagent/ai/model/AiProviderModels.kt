@@ -289,27 +289,128 @@ data class AgentStepLog(
     }
 }
 
+data class ChatTurn(
+    val id: String = UUID.randomUUID().toString(),
+    val userMessage: String,
+    val steps: List<AgentStepLog> = emptyList(),
+    val assistantSummary: String = "",
+    val pendingQuestion: String = "",
+    val state: AgentRunState = AgentRunState.IDLE,
+    val createdAtMs: Long = System.currentTimeMillis(),
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("userMessage", userMessage)
+        put("assistantSummary", assistantSummary)
+        put("pendingQuestion", pendingQuestion)
+        put("state", state.name)
+        put("createdAtMs", createdAtMs)
+        val arr = JSONArray()
+        steps.takeLast(35).forEach { arr.put(it.toJson()) }
+        put("steps", arr)
+    }
+
+    companion object {
+        fun fromJson(obj: JSONObject): ChatTurn {
+            val stepsArr = obj.optJSONArray("steps") ?: JSONArray()
+            val parsedSteps = buildList {
+                for (i in 0 until stepsArr.length()) {
+                    stepsArr.optJSONObject(i)?.let { add(AgentStepLog.fromJson(it)) }
+                }
+            }
+            val rawState = runCatching {
+                AgentRunState.valueOf(obj.optString("state", AgentRunState.COMPLETED.name))
+            }.getOrDefault(AgentRunState.COMPLETED)
+
+            return ChatTurn(
+                id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
+                userMessage = obj.optString("userMessage"),
+                steps = parsedSteps,
+                assistantSummary = obj.optString("assistantSummary"),
+                pendingQuestion = obj.optString("pendingQuestion"),
+                state = if (rawState.isBusy) AgentRunState.STOPPED else rawState,
+                createdAtMs = obj.optLong("createdAtMs", 0L),
+            )
+        }
+    }
+}
+
 data class TaskSession(
     val id: String = UUID.randomUUID().toString(),
     val userGoal: String,
     val providerModelLabel: String,
     val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis(),
     val state: AgentRunState = AgentRunState.IDLE,
     val finalSummary: String = "",
     val pendingQuestion: String = "",
     val steps: List<AgentStepLog> = emptyList(),
+    val turns: List<ChatTurn> = listOf(
+        ChatTurn(
+            userMessage = userGoal,
+            steps = steps,
+            assistantSummary = finalSummary,
+            pendingQuestion = pendingQuestion,
+            state = state,
+            createdAtMs = createdAtMs,
+        )
+    ),
 ) {
+    val activeTurn: ChatTurn
+        get() = turns.lastOrNull() ?: ChatTurn(
+            userMessage = userGoal,
+            steps = steps,
+            assistantSummary = finalSummary,
+            pendingQuestion = pendingQuestion,
+            state = state,
+        )
+
+    fun appendTurn(
+        newTurn: ChatTurn,
+        newProviderModelLabel: String = providerModelLabel,
+    ): TaskSession {
+        val updatedTurns = turns + newTurn
+        return copy(
+            providerModelLabel = newProviderModelLabel,
+            updatedAtMs = System.currentTimeMillis(),
+            state = newTurn.state,
+            finalSummary = newTurn.assistantSummary,
+            pendingQuestion = newTurn.pendingQuestion,
+            steps = newTurn.steps,
+            turns = updatedTurns,
+        )
+    }
+
+    fun updateLastTurn(transform: (ChatTurn) -> ChatTurn): TaskSession {
+        val baseTurns = if (turns.isEmpty()) listOf(activeTurn) else turns
+        val updatedLast = transform(baseTurns.last())
+        val updatedTurns = baseTurns.dropLast(1) + updatedLast
+        return copy(
+            updatedAtMs = System.currentTimeMillis(),
+            state = updatedLast.state,
+            finalSummary = updatedLast.assistantSummary,
+            pendingQuestion = updatedLast.pendingQuestion,
+            steps = updatedLast.steps,
+            turns = updatedTurns,
+        )
+    }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("userGoal", userGoal)
         put("providerModelLabel", providerModelLabel)
         put("createdAtMs", createdAtMs)
+        put("updatedAtMs", updatedAtMs)
         put("state", state.name)
         put("finalSummary", finalSummary)
         put("pendingQuestion", pendingQuestion)
-        val arr = JSONArray()
-        steps.takeLast(40).forEach { arr.put(it.toJson()) }
-        put("steps", arr)
+        val stepsArr = JSONArray()
+        steps.takeLast(35).forEach { stepsArr.put(it.toJson()) }
+        put("steps", stepsArr)
+
+        val turnsArr = JSONArray()
+        turns.takeLast(30).forEach { turnsArr.put(it.toJson()) }
+        put("turns", turnsArr)
     }
 
     companion object {
@@ -323,16 +424,45 @@ data class TaskSession(
             val st = runCatching {
                 AgentRunState.valueOf(obj.optString("state", AgentRunState.COMPLETED.name))
             }.getOrDefault(AgentRunState.COMPLETED)
+            val safeState = if (st.isBusy) AgentRunState.STOPPED else st
+            val goal = obj.optString("userGoal")
+            val summary = obj.optString("finalSummary")
+            val pending = obj.optString("pendingQuestion")
+            val created = obj.optLong("createdAtMs", 0L)
+            val updated = obj.optLong("updatedAtMs", created)
 
+            val turnsArr = obj.optJSONArray("turns")
+            val parsedTurns = if (turnsArr != null && turnsArr.length() > 0) {
+                buildList {
+                    for (i in 0 until turnsArr.length()) {
+                        turnsArr.optJSONObject(i)?.let { add(ChatTurn.fromJson(it)) }
+                    }
+                }
+            } else {
+                listOf(
+                    ChatTurn(
+                        userMessage = goal,
+                        steps = parsedSteps,
+                        assistantSummary = summary,
+                        pendingQuestion = pending,
+                        state = safeState,
+                        createdAtMs = created,
+                    )
+                )
+            }
+
+            val last = parsedTurns.last()
             return TaskSession(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
-                userGoal = obj.optString("userGoal"),
+                userGoal = goal.ifBlank { parsedTurns.first().userMessage },
                 providerModelLabel = obj.optString("providerModelLabel"),
-                createdAtMs = obj.optLong("createdAtMs", 0L),
-                state = if (st.isBusy) AgentRunState.STOPPED else st,
-                finalSummary = obj.optString("finalSummary"),
-                pendingQuestion = obj.optString("pendingQuestion"),
-                steps = parsedSteps,
+                createdAtMs = created,
+                updatedAtMs = updated,
+                state = last.state,
+                finalSummary = last.assistantSummary,
+                pendingQuestion = last.pendingQuestion,
+                steps = last.steps,
+                turns = parsedTurns,
             )
         }
     }

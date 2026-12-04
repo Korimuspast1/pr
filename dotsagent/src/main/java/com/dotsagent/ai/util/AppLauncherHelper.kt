@@ -62,7 +62,11 @@ object AppLauncherHelper {
             .sortedBy { it.label.lowercase() }
     }
 
-    fun launchAppByNameOrPackage(context: Context, query: String): Result<InstalledAppEntry> {
+    fun launchAppByNameOrPackage(
+        context: Context,
+        query: String,
+        currentForegroundPackage: String = "",
+    ): Result<InstalledAppEntry> {
         val q = query.trim().lowercase()
         if (q.isBlank()) return Result.failure(IllegalArgumentException("Пустое имя приложения"))
 
@@ -91,9 +95,16 @@ object AppLauncherHelper {
             )
         }
 
+        // If target app is ALREADY open on screen, do NOT reset its backstack or exit current chat!
+        if (currentForegroundPackage.isNotBlank() &&
+            matched.packageName.equals(currentForegroundPackage, ignoreCase = true)
+        ) {
+            return Result.success(matched)
+        }
+
         val launchIntent = context.packageManager.getLaunchIntentForPackage(matched.packageName)
             ?.apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             ?: return Result.failure(IllegalStateException("Не удалось запустить ${matched.label}"))
 

@@ -6,6 +6,7 @@ import com.dotsagent.ai.data.SettingsRepository
 import com.dotsagent.ai.model.AgentActionDecision
 import com.dotsagent.ai.model.AgentRunState
 import com.dotsagent.ai.model.AgentStepLog
+import com.dotsagent.ai.model.ChatTurn
 import com.dotsagent.ai.model.TaskSession
 import com.dotsagent.ai.model.VisionMode
 import com.dotsagent.ai.network.AiApiClient
@@ -78,66 +79,98 @@ class AgentController(
         val cleanGoal = goalText.trim()
         if (cleanGoal.isBlank()) return
 
-        // If waiting for user answer in ask_user state, treat input as answer!
+        // If waiting for user answer in ask_user state, treat input as answer inside the SAME turn!
         val waiting = userReplyDeferred
         if (_uiState.value.runState == AgentRunState.PAUSED_FOR_USER && waiting != null && !waiting.isCompleted) {
             waiting.complete(cleanGoal)
             return
         }
 
+        // Capture any currently open chat BEFORE stopping previous job so 2nd+ messages stay in the SAME chat!
+        val existingChat = _uiState.value.currentSession
         stopTaskInternal(updateUi = false)
 
         val provider = repository.getActiveProvider()
         if (provider == null || provider.selectedModel.isBlank()) {
-            val errSession = TaskSession(
+            val errMsg = "Сначала добавьте ИИ-провайдера и выберите модель в Настройках."
+            val errTurn = ChatTurn(
+                userMessage = cleanGoal,
+                assistantSummary = errMsg,
+                state = AgentRunState.ERROR,
+            )
+            val errSession = existingChat?.appendTurn(errTurn) ?: TaskSession(
                 userGoal = cleanGoal,
                 providerModelLabel = "Не настроен провайдер",
                 state = AgentRunState.ERROR,
-                finalSummary = "Сначала добавьте ИИ-провайдера и выберите модель в Настройках.",
+                finalSummary = errMsg,
+                turns = listOf(errTurn),
             )
             _uiState.update {
                 it.copy(
                     runState = AgentRunState.ERROR,
                     currentSession = errSession,
-                    liveStatusLine = errSession.finalSummary,
+                    liveStatusLine = errMsg,
                 )
             }
             return
         }
 
+        val providerLabel = "${provider.name} • ${provider.displayModelShort}"
         val accService = DotsAccessibilityService.instance
         if (accService == null) {
-            val errSession = TaskSession(
-                userGoal = cleanGoal,
-                providerModelLabel = "${provider.name} • ${provider.displayModelShort}",
+            val errMsg = "Включите службу «Dots AI» в Специальных возможностях, чтобы агент мог нажимать на экран."
+            val errTurn = ChatTurn(
+                userMessage = cleanGoal,
+                assistantSummary = errMsg,
                 state = AgentRunState.ERROR,
-                finalSummary = "Включите службу «Dots AI» в Специальных возможностях, чтобы агент мог нажимать на экран.",
+            )
+            val errSession = existingChat?.appendTurn(errTurn, providerLabel) ?: TaskSession(
+                userGoal = cleanGoal,
+                providerModelLabel = providerLabel,
+                state = AgentRunState.ERROR,
+                finalSummary = errMsg,
+                turns = listOf(errTurn),
             )
             _uiState.update {
                 it.copy(
                     runState = AgentRunState.ERROR,
                     currentSession = errSession,
-                    liveStatusLine = errSession.finalSummary,
+                    liveStatusLine = errMsg,
                 )
             }
             return
         }
 
         val settings = repository.settings.value
-        val initialSession = TaskSession(
-            userGoal = cleanGoal,
-            providerModelLabel = "${provider.name} • ${provider.displayModelShort}",
+        val newTurn = ChatTurn(
+            userMessage = cleanGoal,
             state = AgentRunState.THINKING,
         )
+
+        // Stay in the SAME chat if one is already open; only start a new chat when existingChat == null!
+        val targetSession = if (existingChat != null) {
+            existingChat.appendTurn(newTurn, providerLabel)
+        } else {
+            TaskSession(
+                userGoal = cleanGoal,
+                providerModelLabel = providerLabel,
+                state = AgentRunState.THINKING,
+                turns = listOf(newTurn),
+            )
+        }
 
         _uiState.update {
             it.copy(
                 runState = AgentRunState.THINKING,
-                currentSession = initialSession,
+                currentSession = targetSession,
                 liveStatusLine = "Анализирую задачу…",
                 currentStep = 0,
                 maxSteps = settings.maxSteps,
             )
+        }
+
+        scope.launch {
+            repository.saveSession(targetSession)
         }
 
         if (fromOverlay || settings.autoCollapseToBubbleOnStart) {
@@ -150,7 +183,7 @@ class AgentController(
         )
 
         activeJob = scope.launch {
-            runAutonomousLoop(initialSession)
+            runAutonomousLoop(targetSession)
         }
     }
 
@@ -167,10 +200,12 @@ class AgentController(
 
         if (updateUi) {
             val cur = _uiState.value.currentSession
-            val updatedSession = cur?.copy(
-                state = AgentRunState.STOPPED,
-                finalSummary = reason,
-            )
+            val updatedSession = cur?.updateLastTurn { last ->
+                last.copy(
+                    state = AgentRunState.STOPPED,
+                    assistantSummary = reason,
+                )
+            }
             _uiState.update {
                 it.copy(
                     runState = AgentRunState.STOPPED,
@@ -244,15 +279,19 @@ class AgentController(
                     ""
                 }
 
+                val currentTurn = session.activeTurn
+                val earlierTurns = session.turns.dropLast(1)
+
                 val userPrompt = buildStepUserPrompt(
-                    goal = session.userGoal,
+                    goal = currentTurn.userMessage,
+                    earlierTurns = earlierTurns,
                     step = step,
                     maxSteps = maxSteps,
                     foregroundPkg = snapshot.packageName,
                     elementsText = snapshot.elements.joinToString("\n") {
                         it.toPromptLine(snapshot.screenWidth, snapshot.screenHeight)
                     }.ifBlank { "(Интерактивных узлов не найдено — используй скриншот и tap_xy или open_app / home)" },
-                    previousSteps = session.steps.takeLast(8),
+                    previousSteps = currentTurn.steps.takeLast(8),
                     installedAppsHint = if (step <= 2) installedAppsSample else "",
                     extraUserContext = extraUserContext,
                     loopWarning = loopWarning,
@@ -282,11 +321,13 @@ class AgentController(
                         thought = decision.thought,
                         actionLabel = "Завершено: $doneText",
                     )
-                    session = session.copy(
-                        state = AgentRunState.COMPLETED,
-                        finalSummary = doneText,
-                        steps = session.steps + finalStep,
-                    )
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.COMPLETED,
+                            assistantSummary = doneText,
+                            steps = turn.steps + finalStep,
+                        )
+                    }
                     repository.saveSession(session)
                     _uiState.update {
                         it.copy(
@@ -312,11 +353,14 @@ class AgentController(
                         thought = decision.thought,
                         actionLabel = "Вопрос: $question",
                     )
-                    session = session.copy(
-                        state = AgentRunState.PAUSED_FOR_USER,
-                        pendingQuestion = question,
-                        steps = session.steps + askLog,
-                    )
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.PAUSED_FOR_USER,
+                            pendingQuestion = question,
+                            steps = turn.steps + askLog,
+                        )
+                    }
+                    repository.saveSession(session)
                     _uiState.update {
                         it.copy(
                             runState = AgentRunState.PAUSED_FOR_USER,
@@ -332,7 +376,20 @@ class AgentController(
                     val reply = deferred.await()
                     userReplyDeferred = null
                     extraUserContext += "\nОтвет пользователя на шаг $step: $reply"
-                    session = session.copy(state = AgentRunState.THINKING, pendingQuestion = "")
+                    val replyStep = AgentStepLog(
+                        stepNumber = step,
+                        statusText = "Ответ получен",
+                        thought = "Пользователь ответил: $reply",
+                        actionLabel = "Вы ответили: $reply",
+                    )
+                    session = session.updateLastTurn { turn ->
+                        turn.copy(
+                            state = AgentRunState.THINKING,
+                            pendingQuestion = "",
+                            steps = turn.steps + replyStep,
+                        )
+                    }
+                    _uiState.update { it.copy(currentSession = session, runState = AgentRunState.THINKING) }
                     continue
                 }
 
@@ -348,7 +405,12 @@ class AgentController(
                     "Шаг $step • ${decision.statusText}"
                 )
 
-                val actionDescription = executeDecision(acc, decision, settings.showTouchRipple)
+                val actionDescription = executeDecision(
+                    acc = acc,
+                    d = decision,
+                    foregroundPkg = snapshot.packageName,
+                    showRipple = settings.showTouchRipple,
+                )
                 val fingerprint = "${decision.action}:${decision.elementId}:${decision.x},${decision.y}:${decision.text}:${decision.appName}"
                 recentActionFingerprints.add(fingerprint)
 
@@ -358,7 +420,9 @@ class AgentController(
                     thought = decision.thought,
                     actionLabel = actionDescription,
                 )
-                session = session.copy(steps = session.steps + stepLog)
+                session = session.updateLastTurn { turn ->
+                    turn.copy(steps = turn.steps + stepLog)
+                }
                 _uiState.update { it.copy(currentSession = session) }
 
                 val settleWait = if (decision.action == "wait") {
@@ -371,11 +435,13 @@ class AgentController(
             }
 
             // Reached maxSteps
-            val limitMsg = "Достигнут лимит в $maxSteps шагов. Проверьте результат или продолжите задачу."
-            session = session.copy(
-                state = AgentRunState.COMPLETED,
-                finalSummary = limitMsg,
-            )
+            val limitMsg = "Достигнут лимит в $maxSteps шагов. Проверьте результат или продолжите задачу в этом же чате."
+            session = session.updateLastTurn { turn ->
+                turn.copy(
+                    state = AgentRunState.COMPLETED,
+                    assistantSummary = limitMsg,
+                )
+            }
             repository.saveSession(session)
             _uiState.update {
                 it.copy(
@@ -390,17 +456,19 @@ class AgentController(
         } catch (e: Throwable) {
             val msg = e.message ?: "Неизвестная ошибка выполнения"
             val errStep = AgentStepLog(
-                stepNumber = session.steps.size + 1,
+                stepNumber = session.activeTurn.steps.size + 1,
                 statusText = "Ошибка",
                 thought = msg,
                 actionLabel = msg,
                 isError = true,
             )
-            session = session.copy(
-                state = AgentRunState.ERROR,
-                finalSummary = msg,
-                steps = session.steps + errStep,
-            )
+            session = session.updateLastTurn { turn ->
+                turn.copy(
+                    state = AgentRunState.ERROR,
+                    assistantSummary = msg,
+                    steps = turn.steps + errStep,
+                )
+            }
             repository.saveSession(session)
             _uiState.update {
                 it.copy(
@@ -417,16 +485,22 @@ class AgentController(
     private suspend fun executeDecision(
         acc: DotsAccessibilityService,
         d: AgentActionDecision,
+        foregroundPkg: String,
         showRipple: Boolean,
     ): String {
         return when (d.action) {
             "open_app" -> {
-                val res = AppLauncherHelper.launchAppByNameOrPackage(appContext, d.appName)
+                val res = AppLauncherHelper.launchAppByNameOrPackage(
+                    context = appContext,
+                    query = d.appName,
+                    currentForegroundPackage = foregroundPkg,
+                )
                 res.fold(
                     onSuccess = { "Открыто приложение «${it.label}»" },
-                    onFailure = { "Не найдено «${d.appName}», перехожу на главный экран".also {
+                    onFailure = {
                         acc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-                    } }
+                        "Не найдено «${d.appName}», перехожу на главный экран"
+                    }
                 )
             }
 
@@ -556,6 +630,7 @@ class AgentController(
 
     private fun buildStepUserPrompt(
         goal: String,
+        earlierTurns: List<ChatTurn>,
         step: Int,
         maxSteps: Int,
         foregroundPkg: String,
@@ -565,7 +640,18 @@ class AgentController(
         extraUserContext: String,
         loopWarning: String,
     ): String = buildString {
-        appendLine("ПОРУЧЕНИЕ ПОЛЬЗОВАТЕЛЯ: $goal")
+        if (earlierTurns.isNotEmpty()) {
+            appendLine("ПРЕДЫДУЩИЕ СООБЩЕНИЯ В ЭТОМ ЖЕ ЧАТЕ:")
+            earlierTurns.takeLast(6).forEachIndexed { idx, t ->
+                appendLine("${idx + 1}) Пользователь: ${t.userMessage}")
+                if (t.assistantSummary.isNotBlank()) {
+                    appendLine("   Итог агента: ${t.assistantSummary}")
+                }
+            }
+            appendLine()
+        }
+
+        appendLine("ТЕКУЩЕЕ НОВОЕ СООБЩЕНИЕ ПОЛЬЗОВАТЕЛЯ (продолжение этого же диалога): $goal")
         if (extraUserContext.isNotBlank()) {
             appendLine(extraUserContext.trim())
         }
@@ -573,11 +659,11 @@ class AgentController(
         appendLine("ТЕКУЩЕЕ ПРИЛОЖЕНИЕ (package): ${foregroundPkg.ifBlank { "неизвестно / рабочий стол" }}")
 
         if (installedAppsHint.isNotBlank()) {
-            appendLine("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ (можно открыть сразу через open_app): $installedAppsHint")
+            appendLine("УСТАНОВЛЕННЫЕ ПРИЛОЖЕНИЯ (можно открыть через open_app, если приложение ещё НЕ открыто): $installedAppsHint")
         }
 
         if (previousSteps.isNotEmpty()) {
-            appendLine("\nИСТОРИЯ ПОСЛЕДНИХ ШАГОВ:")
+            appendLine("\nШАГИ ВЫПОЛНЕНИЯ ТЕКУЩЕГО СООБЩЕНИЯ:")
             previousSteps.forEach { s ->
                 appendLine("- Шаг ${s.stepNumber}: ${s.actionLabel} | мысль: ${s.thought.take(100)}")
             }
@@ -599,18 +685,19 @@ class AgentController(
 
 ПРАВИЛА РАБОТЫ:
 1. На каждом шаге анализируй текущее открытое приложение, список элементов экрана [1..N] и (если приложен) скриншот с пронумерованными метками.
-2. Если нужно запустить приложение (например, Telegram, YouTube, Настройки, Браузер, Часы, Калькулятор, WhatsApp), ВСЕГДА используй действие "open_app" с полем "app_name" — это намного быстрее и надёжнее поиска иконки на рабочем столе!
-3. Чтобы нажать на элемент из списка [N], используй "tap_element" с "element_id": N.
-4. Если нужная кнопка видна на скриншоте, но отсутствует в списке элементов, используй "tap_xy" с координатами "x" и "y" от 0 до 1000 (0,0 — левый верхний угол, 1000,1000 — правый нижний).
-5. Чтобы ввести текст в поле ввода, используй "type_text" с "element_id" поля ввода, "text" (что напечатать) и "press_enter": true (если это поиск или отправка с клавиатуры). Если кнопка отправки отдельная — сначала введи текст, а на следующем шаге нажми кнопку отправки.
-6. Чтобы пролистать список ниже (увидеть контент внизу), используй "scroll" с "direction": "down" (или "up", "left", "right").
-7. БЕЗОПАСНОСТЬ: перед оплатой денег, переводом средств, удалением аккаунта или вводом пароля/кода 2FA ОБЯЗАТЕЛЬНО используй "ask_user" и спроси подтверждение у пользователя в поле "summary".
-8. Как только цель пользователя полностью достигнута, сразу вызови "done" и кратко опиши итог на русском языке в поле "summary".
+2. ВАЖНО ПРО ПРОДОЛЖЕНИЕ ЧАТА: если нужное приложение или нужный диалог в мессенджере (Telegram, WhatsApp и т.д.) УЖЕ открыт на экране (видно переписку и поле ввода сообщения внизу), НЕ нажимай "back", НЕ вызывай "open_app" заново и НЕ открывай другой/второй чат в списке — вводи текст прямо в поле ввода текущего открытого чата и отправляй туда!
+3. Действие "open_app" используй ТОЛЬКО тогда, когда нужное приложение сейчас ещё НЕ открыто на экране.
+4. Чтобы нажать на элемент из списка [N], используй "tap_element" с "element_id": N.
+5. Если нужная кнопка видна на скриншоте, но отсутствует в списке элементов, используй "tap_xy" с координатами "x" и "y" от 0 до 1000 (0,0 — левый верхний угол, 1000,1000 — правый нижний).
+6. Чтобы ввести текст в поле ввода, используй "type_text" с ТОЧНЫМ "element_id" нижнего поля ввода сообщения (в мессенджерах не путай его со строкой «Поиск» сверху!), "text" (что напечатать) и "press_enter": false, если рядом есть отдельная кнопка отправки (на следующем шаге нажми кнопку отправки).
+7. Чтобы пролистать список или переписку, используй "scroll" с "direction": "down" (ниже) или "up" (выше к старым сообщениям), либо "left"/"right".
+8. БЕЗОПАСНОСТЬ: перед оплатой денег, переводом средств, удалением аккаунта или вводом пароля/кода 2FA ОБЯЗАТЕЛЬНО используй "ask_user" и спроси подтверждение у пользователя в поле "summary".
+9. Как только текущее сообщение пользователя выполнено, сразу вызови "done" и кратко опиши итог на русском языке в поле "summary".
 
 ФОРМАТ ОТВЕТА — СТРОГО ОДИН JSON-ОБЪЕКТ (без текста вокруг):
 {
   "thought": "Краткое рассуждение на русском, что сейчас на экране и почему выбран этот шаг",
-  "status_text": "Короткий статус 2-5 слов (например: Открываю Telegram / Ввожу запрос)",
+  "status_text": "Короткий статус 2-5 слов (например: Пишу в открытый чат / Ввожу сообщение)",
   "action": "open_app | tap_element | tap_xy | long_press | type_text | scroll | swipe | back | home | recents | notifications | wait | ask_user | done",
   "element_id": -1,
   "x": -1,

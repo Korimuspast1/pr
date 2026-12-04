@@ -420,10 +420,15 @@ class DotsAccessibilityService : AccessibilityService() {
             delay(340L)
         }
 
-        val targetNode: AccessibilityNodeInfo? =
-            findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-                ?: (if (elementId > 0) lastNodeMap[elementId] else null)
-                ?: findFirstEditableNode(rootInActiveWindow)
+        val explicitNode = if (elementId > 0) lastNodeMap[elementId] else null
+        val focusedNode = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        val targetNode: AccessibilityNodeInfo? = when {
+            explicitNode != null && explicitNode.isEditable -> explicitNode
+            focusedNode != null && focusedNode.isEditable -> focusedNode
+            explicitNode != null -> explicitNode
+            focusedNode != null -> focusedNode
+            else -> findPreferredEditableNode(rootInActiveWindow)
+        }
 
         var typedOk = false
         if (targetNode != null) {
@@ -455,14 +460,23 @@ class DotsAccessibilityService : AccessibilityService() {
         return typedOk
     }
 
-    private fun findFirstEditableNode(node: AccessibilityNodeInfo?, depth: Int = 0): AccessibilityNodeInfo? {
-        if (node == null || depth > 25) return null
-        if (node.isEditable && node.isVisibleToUser) return node
-        for (i in 0 until node.childCount) {
-            val hit = findFirstEditableNode(node.getChild(i), depth + 1)
-            if (hit != null) return hit
+    private fun findPreferredEditableNode(root: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val candidates = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        fun collect(node: AccessibilityNodeInfo?, depth: Int) {
+            if (node == null || depth > 25) return
+            if (node.isEditable && node.isVisibleToUser) {
+                val r = Rect()
+                node.getBoundsInScreen(r)
+                candidates.add(r.centerY() to node)
+            }
+            for (i in 0 until node.childCount) {
+                collect(node.getChild(i), depth + 1)
+            }
         }
-        return null
+        collect(root, 0)
+        // Prefer the bottom-most editable field (chat composer bar rather than top search field)
+        return candidates.maxByOrNull { it.first }?.second
     }
 
     suspend fun scrollDirection(direction: String): Boolean {

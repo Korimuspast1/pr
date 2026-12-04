@@ -154,14 +154,27 @@ class SettingsRepository(private val context: Context) {
     suspend fun saveSession(session: TaskSession) {
         if (_settings.value.incognitoMode) return
         context.dotsDataStore.edit { prefs ->
-            val current = _history.value.toMutableList()
+            val raw = prefs[keyHistory]
+            val current = if (!raw.isNullOrBlank()) {
+                runCatching {
+                    val existingArr = JSONArray(raw)
+                    buildList {
+                        for (i in 0 until existingArr.length()) {
+                            existingArr.optJSONObject(i)?.let { add(TaskSession.fromJson(it)) }
+                        }
+                    }.toMutableList()
+                }.getOrDefault(mutableListOf())
+            } else {
+                mutableListOf()
+            }
+
             val idx = current.indexOfFirst { it.id == session.id }
             if (idx >= 0) {
                 current[idx] = session
             } else {
                 current.add(0, session)
             }
-            val trimmed = current.sortedByDescending { it.createdAtMs }.take(35)
+            val trimmed = current.sortedByDescending { it.updatedAtMs }.take(35)
             val arr = JSONArray()
             trimmed.forEach { arr.put(it.toJson()) }
             prefs[keyHistory] = arr.toString()
