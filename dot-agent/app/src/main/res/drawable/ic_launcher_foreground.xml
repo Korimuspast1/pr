@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "spark": a 4-point star with the Gemini blue→purple→pink gradient. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M54,18 C56.5,40 68,51.5 90,54 C68,56.5 56.5,68 54,90 C51.5,68 40,56.5 18,54 C40,51.5 51.5,40 54,18 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="90"
+                android:endY="90"
+                android:startX="18"
+                android:startY="18"
+                android:type="linear">
+                <item android:color="#FF4285F4" android:offset="0" />
+                <item android:color="#FF9B72CB" android:offset="0.5" />
+                <item android:color="#FFD96570" android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#33FFFFFF"
+        android:pathData="M54,34 C55.4,45 61,50.6 72,52 C61,53.4 55.4,59 54,70 C52.6,59 47,53.4 36,52 C47,50.6 52.6,45 54,34 Z" />
+</vector>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dot</string>
+
+    <string name="accessibility_label">Dot — управление телефоном</string>
+    <string name="accessibility_summary">Нужно, чтобы Dot мог нажимать кнопки и вводить текст в других приложениях по твоей команде.</string>
+    <string name="accessibility_description">Dot использует этот сервис только когда ты сам запустил задачу: он читает текст и кнопки на экране, чтобы понять где нужно нажать, и выполняет нажатия, свайпы и ввод текста. Всё обрабатывается на устройстве, кроме запросов к выбранному тобой ИИ-провайдеру.</string>
+
+    <string name="notif_channel_agent">Агент</string>
+    <string name="notif_channel_agent_desc">Статус задачи и кружок на экране</string>
+    <string name="notif_running">Dot работает</string>
+    <string name="notif_task_done">Задача выполнена</string>
+    <string name="notif_open">Открыть Dot</string>
+    <string name="notif_stop">Стоп</string>
+    <string name="notif_show_bubble">Показать кружок</string>
+
+    <string name="bubble_idle">Что сделать?</string>
+    <string name="bubble_hint">Скажи или напиши задачу…</string>
+    <string name="bubble_send">Отправить</string>
+    <string name="bubble_mic">Голосом</string>
+    <string name="bubble_close">Скрыть</string>
+    <string name="bubble_settings">Настройки</string>
+    <string name="bubble_listening">Слушаю…</string>
+    <string name="bubble_no_provider">Сначала добавь провайдера и модель в настройках</string>
+</resources>
