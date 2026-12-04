@@ -35,6 +35,8 @@ class DotAccessibilityService : AccessibilityService() {
 
         /** The live service, or null when the user has not enabled it yet. */
         fun current(): DotAccessibilityService? = live
+
+        private const val GESTURE_TIMEOUT_MS = 6_000L
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -279,10 +281,5 @@ class DotAccessibilityService : AccessibilityService() {
             else -> return false
         }
         return performGlobalAction(action)
-    }
-
-    private companion object {
-        const val GESTURE_TIMEOUT_MS = 6_000L
-        const val SCREENSHOT_TIMEOUT_MS = 8_000L
     }
 }

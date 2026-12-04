@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dot.agent.ui.theme.BubbleGradient
@@ -27,7 +28,7 @@ fun Spark(
     brush: Brush = BubbleGradient,
     alpha: Float = 1f,
 ) {
-    val diameter = size.toPx()
+    val diameter = with(LocalDensity.current) { size.toPx() }
     Canvas(modifier = modifier.size(size)) {
         drawPath(path = sparkPath(diameter), brush = brush, alpha = alpha)
     }
