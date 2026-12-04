@@ -6,7 +6,6 @@ import com.dot.agent.ai.ChatRequest
 import com.dot.agent.ai.Msg
 import com.dot.agent.ai.MsgRole
 import com.dot.agent.ai.Providers
-import com.dot.agent.ai.Screenshot
 import com.dot.agent.ai.ToolCall
 import com.dot.agent.ai.ToolSchema
 import com.dot.agent.ai.ToolSpec
@@ -26,8 +25,8 @@ import org.json.JSONObject
  *
  * The model never touches the phone itself; it only picks a tool from a small,
  * fixed vocabulary, and this class performs it through the accessibility
- * service. Everything the model sees is a text digest of the UI tree (plus an
- * optional screenshot), which keeps token usage sane and behaviour debuggable.
+ * service. Everything the model sees is a text digest of the UI tree, which
+ * keeps token usage sane and behaviour debuggable.
  */
 class AgentEngine(
     private val context: Context,
@@ -87,7 +86,6 @@ class AgentEngine(
                 emit(publish)
 
                 var terminal: Terminal? = null
-                var screenshot: Screenshot? = null
                 for (call in completion.toolCalls) {
                     if (state.phase == AgentPhase.CANCELLED) break
                     val outcome = execute(call)
@@ -98,7 +96,6 @@ class AgentEngine(
                     }
                     recentActions.addLast(outcome.signature)
                     while (recentActions.size > 4) recentActions.removeFirst()
-                    screenshot = outcome.screenshot ?: screenshot
                     log(publish, titleOf(call), outcome.observation, ok = outcome.ok)
                     messages += Msg(
                         role = MsgRole.TOOL,
@@ -129,8 +126,7 @@ class AgentEngine(
 
                 state = state.copy(phase = AgentPhase.OBSERVING)
                 emit(publish)
-                val observation = observe(screenshot)
-                screenshot = null
+                val observation = observe()
                 if (observation != null) messages += observation
                 delay(SETTLE_MS)
             }
@@ -167,14 +163,10 @@ class AgentEngine(
         val ok: Boolean,
         val observation: String,
         val signature: String,
-        val screenshot: Screenshot? = null,
         val terminal: Terminal? = null,
     )
 
-    private fun activeTools(): List<ToolSpec> {
-        val tools = ToolSchema.AGENT_TOOLS.filterNot { it.name == "screenshot" }
-        return if (settings.sendScreenshots) ToolSchema.AGENT_TOOLS else tools
-    }
+    private fun activeTools(): List<ToolSpec> = ToolSchema.AGENT_TOOLS
 
     private suspend fun execute(call: ToolCall): Outcome {
         val args = call.args
@@ -343,29 +335,14 @@ class AgentEngine(
                 )
             }
 
-            "screenshot" -> {
-                if (service == null) return missing()
-                val shot = service.captureScreenshot()
-                if (shot == null) {
-                    Outcome(ok = false, observation = "Скриншот не получился", signature = signature)
-                } else {
-                    Outcome(ok = true, observation = "Скриншот отправлен модели (${shot.width}x${shot.height})", signature = signature, screenshot = shot)
-                }
-            }
-
             else -> Outcome(ok = false, observation = "Неизвестный инструмент ${call.name}", signature = signature)
         }
     }
 
-    private suspend fun observe(screenshot: Screenshot?): Msg? {
+    private suspend fun observe(): Msg? {
         val service = DotAccessibilityService.current() ?: return null
         val digest = withContext(Dispatchers.Main) { service.screenDigest() }
-        val shot = screenshot ?: if (settings.sendScreenshots) service.captureScreenshot() else null
-        return if (shot != null) {
-            Msg(MsgRole.USER, "Экран после действий:\n$digest", images = listOf(shot))
-        } else {
-            Msg(MsgRole.USER, "Экран после действий:\n$digest")
-        }
+        return Msg(MsgRole.USER, "Экран после действий:\n$digest")
     }
 
     private fun isAllowed(packageName: String): Boolean {
@@ -385,7 +362,6 @@ class AgentEngine(
         "open_app" -> "Открыть ${call.args.optString("package").ifBlank { call.args.optString("name") }}"
         "list_apps" -> "Список приложений"
         "press_key" -> "Кнопка ${call.args.optString("key")}"
-        "screenshot" -> "Скриншот"
         "wait" -> "Пауза"
         "notify_user" -> "Сообщение"
         "done" -> "Готово"

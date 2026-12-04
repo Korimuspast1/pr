@@ -229,7 +229,6 @@ object SettingsRepository {
         put("activeProviderId", settings.activeProviderId ?: JSONObject.NULL)
         put("activeModelId", settings.activeModelId ?: JSONObject.NULL)
         put("maxSteps", settings.maxSteps)
-        put("sendScreenshots", settings.sendScreenshots)
         put("voiceInput", settings.voiceInput)
         put("speechLocale", settings.speechLocale)
         put("speakReplies", settings.speakReplies)
@@ -243,7 +242,6 @@ object SettingsRepository {
         activeProviderId = json.optString("activeProviderId").ifBlank { null },
         activeModelId = json.optString("activeModelId").ifBlank { null },
         maxSteps = json.optInt("maxSteps", 14).coerceIn(3, 60),
-        sendScreenshots = json.optBoolean("sendScreenshots", false),
         voiceInput = json.optBoolean("voiceInput", true),
         speechLocale = json.optString("speechLocale", "ru-RU").ifBlank { "ru-RU" },
         speakReplies = json.optBoolean("speakReplies", false),

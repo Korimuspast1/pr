@@ -156,11 +156,6 @@ object ToolSchema {
             },
         ),
         ToolSpec(
-            name = "screenshot",
-            description = "Сделать скриншот текущего экрана и увидеть его. Используй, когда по тексту непонятно, что на экране.",
-            parameters = params { },
-        ),
-        ToolSpec(
             name = "wait",
             description = "Подождать, пока экран прогрузится (например после открытия приложения).",
             parameters = params { integer("ms", "Сколько ждать, по умолчанию 1200", required = false) },

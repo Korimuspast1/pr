@@ -60,7 +60,6 @@ data class AgentSettings(
     val activeProviderId: String? = null,
     val activeModelId: String? = null,
     val maxSteps: Int = 14,
-    val sendScreenshots: Boolean = false,
     val voiceInput: Boolean = true,
     val speechLocale: String = "ru-RU",
     val speakReplies: Boolean = false,

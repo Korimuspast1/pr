@@ -5,17 +5,13 @@ import android.accessibilityservice.GestureDescription
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Path
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import com.dot.agent.ai.Screenshot
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
@@ -53,8 +49,6 @@ class DotAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         live = this
     }
-
-    override fun onBind(intent: android.content.Intent?): android.os.IBinder? = null
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) = Unit
 
@@ -133,7 +127,7 @@ class DotAccessibilityService : AccessibilityService() {
         val text = node.text?.toString()?.trim().orEmpty()
         val description = node.contentDescription?.toString()?.trim().orEmpty()
         val label = (text.ifBlank { description }).replace('\n', ' ').take(80)
-        val className = node.className?.toString().substringAfterLast('.').orEmpty()
+        val className = node.className?.toString()?.substringAfterLast('.').orEmpty()
         val flags = buildList {
             if (node.isClickable) add("нажать")
             if (node.isLongClickable) add("удерживать")
@@ -285,51 +279,6 @@ class DotAccessibilityService : AccessibilityService() {
             else -> return false
         }
         return performGlobalAction(action)
-    }
-
-    /**
-     * Screenshot of the current display, as base64 PNG.
-     * Requires the `canTakeScreenshot` capability declared in the service config.
-     */
-    suspend fun captureScreenshot(): Screenshot? = withTimeoutOrNull(SCREENSHOT_TIMEOUT_MS) {
-        suspendCancellableCoroutine { continuation ->
-            val callback = object : TakeScreenshotCallback {
-                override fun onSuccess(result: ScreenshotResult) {
-                    if (!continuation.isActive) return
-                    val bitmap = runCatching { result.toBitmap() }.getOrNull()
-                    if (bitmap == null) {
-                        continuation.resume(null)
-                        return
-                    }
-                    val data = java.io.ByteArrayOutputStream().also { out ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-                    }.toByteArray()
-                    val encoded = java.util.Base64.getEncoder().encodeToString(data)
-                    continuation.resume(Screenshot(encoded, bitmap.width, bitmap.height))
-                }
-
-                override fun onFailure(errorCode: Int) {
-                    if (continuation.isActive) continuation.resume(null)
-                }
-            }
-            runCatching {
-                takeScreenshot(Display.DEFAULT_DISPLAY, gestureExecutor, callback)
-            }
-        }
-    }
-
-    /**
-     * ScreenshotResult → Bitmap.
-     *
-     * `hardwareBuffer` is the only field that is guaranteed to be in the public
-     * SDK, and `HardwareBuffer.toBitmap` needs API 31+, so on Android 11 this
-     * simply returns null (screenshots are optional and off by default).
-     */
-    @android.annotation.SuppressLint("WrongThread")
-    private fun AccessibilityService.ScreenshotResult.toBitmap(): Bitmap? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-        val buffer = hardwareBuffer ?: return null
-        return runCatching { buffer.toBitmap(width, height, PixelFormat.RGBA_8888) }.getOrNull()
     }
 
     private companion object {

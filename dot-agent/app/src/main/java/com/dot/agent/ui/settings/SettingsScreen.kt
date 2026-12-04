@@ -187,14 +187,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
                 item {
                     ToggleRow(
-                        title = "Присылать модели скриншоты",
-                        subtitle = "Точнее на сложных экранах, но дороже по токенам. Нужна vision-модель.",
-                        checked = state.settings.sendScreenshots,
-                        onChange = { value -> SettingsRepository.updateSettings { it.copy(sendScreenshots = value) } },
-                    )
-                }
-                item {
-                    ToggleRow(
                         title = "Голосовой ввод",
                         subtitle = "Микрофон в кружке и на главном экране",
                         checked = state.settings.voiceInput,
