@@ -10,6 +10,8 @@ const { ok, done } = checker();
 const sig = (g) => JSON.stringify(g.critters.filter((c) => !c.dead).map((c) => [c.kind, Math.round(c.x * 1000), Math.round(c.y * 1000)]));
 const first = await loadGame(undefined, { query: '?test&seed=12345' });
 const second = await loadGame(undefined, { query: '?test&seed=12345' });
+const startCount = (g) => { const n = {}; for (const c of g.critters) if (!c.dead) n[c.kind] = (n[c.kind] || 0) + 1; return n; };
+const n0 = startCount(first.game);      // the animals a new world starts with, before anything has happened to them
 first.game.step(1800); second.game.step(1800);
 ok(sig(first.game) === sig(second.game), 'the animals are part of the seeded simulation (same seed, same animals)');
 
@@ -22,7 +24,6 @@ const e = C.entrance % TW;
 
 // ---- a new world is already inhabited ---------------------------------------------------------
 ok(KINDS.length === 14, `fourteen kinds of animal share the tank: ${KINDS.join(', ')}`);
-const n0 = count();
 ok(alive().length >= 20 && Object.keys(n0).length >= 6, `a new world already has animals in it (${alive().length}: ${JSON.stringify(n0)})`);
 ok(n0.aphid >= 8 && n0.worm >= 3, 'aphids sit on the bushes and earthworms are in the soil');
 ok(alive('aphid').every((c) => c.plant >= 0), 'every aphid belongs to a bush');
@@ -98,9 +99,9 @@ ok(sentry && tried > 0, `a sentry that spots a caterpillar five tiles away drops
 
 // ---- a ladybug eats aphids ---------------------------------------------------------------------------------
 const ap2 = alive('aphid')[0], aphids0 = alive('aphid').length;
-game.spawnCritterAt('ladybug', ap2.x + 1, game.surf[ap2.x | 0] - 1);
-for (let k = 0; k < 120 && alive('aphid').length >= aphids0; k++) game.step(30);
-ok(alive('aphid').length < aphids0, `a ladybug eats aphids (${aphids0} -> ${alive('aphid').length})`);
+const lb = game.spawnCritterAt('ladybug', ap2.x + 1, game.surf[ap2.x | 0] - 1);
+for (let k = 0; k < 120 && !lb.eat; k++) game.step(30);      // the herd as a whole comes and goes, so the check is what this ladybug has eaten
+ok(lb.eat > 0, `a ladybug eats aphids (${lb.eat} eaten, herd ${aphids0} -> ${alive('aphid').length})`);
 
 // ---- a caterpillar turns into a butterfly ---------------------------------------------------------------------
 const leaves = (b) => { let n = 0; for (let x = Math.max(1, b.x - 5); x <= Math.min(TW - 2, b.x + 5); x++) for (let y = game.surf[x] - 8; y < game.surf[x]; y++) { const d = game.decor[x + y * TW]; if (d === 3 || d === 4) n++; } return n; };      // D_BUSH, D_BBERRY

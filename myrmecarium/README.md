@@ -74,6 +74,65 @@ the help card. On a keyboard: `1`–`8` pick tools, `Space` pauses, `P` toggles 
 `?seed=12345` in the URL makes the world, the weather, the events and every ant decision
 reproducible.
 
+## How the colony really lives
+
+Underneath the digging and the foraging, the colony runs on two dozen behaviours taken
+from real ants. Each one is a rule of the simulation, not a script.
+
+**Work and food**
+
+- *Jobs by age* — young workers stay in as nurses, middle-aged ones dig and build, old
+  ones forage; the inspector names the job by age.
+- *Trophallaxis* — a fed worker shares its crop with a hungry nestmate, mouth to mouth.
+- *Trophic eggs* — when the storeroom is empty, a worker lays an egg and feeds it to the
+  queen.
+- *Fungus garden* — foragers carry leaves into the garden, the leaf fragments turn into
+  fungus, and hungry workers eat from the garden.
+- *Honeypots* — a well-fed worker hangs from the ceiling of the honey chamber with its
+  crop swollen with nectar; others drink from it when the storeroom is empty.
+- *Seed planting* — the elaiosome is eaten in the granary, the seed is carried out to the
+  midden, and it sprouts there: the colony plants its own plants.
+- *Tandem running* — a forager that knows where the food is leads a nestmate there, and
+  the follower learns the place for next time.
+- *Negative pheromone* — a forager that finds nothing where it fed last time marks the
+  trail as empty and forgets the place.
+- *Leaf litter and nectar* — bushes drop leaves (food for the fungus garden) and
+  extrafloral nectar (carried to the honeypots).
+
+**The nest**
+
+- *Ventilation* — stale air makes the colony dig a chimney; when the air is fresh again a
+  worker plugs the shaft.
+- *Cooling* — in a hot nest workers carry water in and let it evaporate.
+- *Brood sorting* — eggs, larvae and pupae are kept in separate piles in the nursery.
+- *Basking* — on a mild sunny day pupae are carried out into the sun, where they develop
+  faster.
+- *Seasons* — in winter the colony gathers in a cluster, the queen stops laying and the
+  entrance is plugged with soil; spring and the heat lamp wake it up again.
+- *Flood rescue* — flooded brood is carried up to dry ground, and so is the queen.
+- *Mould* — a crowded, damp midden grows mould.
+- *The heat lamp* — **WORLD › LAMP** warms the tank and keeps the colony awake after dark.
+
+**Defence and neighbours**
+
+- *Territory* — soldiers walk the border of the territory and mark it with the colony's
+  odour; the territory grows with the colony.
+- *Formic acid* — a soldier sprays its target and whatever stands beside it.
+- *Raids and slaves* — a strong colony raids the rival nest, carries off its pupae, and
+  they hatch in the raiders' nest as slave workers.
+- *Rival housekeeping* — the rival colony keeps house like any other: it forages, feeds
+  its queen and raises its brood.
+
+**The colony's life**
+
+- *A queenless colony* — workers lay eggs, and other workers find those eggs and eat them.
+- *The nuptial flight* — winged princes and princesses wait for a warm, humid day and
+  leave when the lid vent is open; a mated princess digs a chamber and starts a colony of
+  her own, a princess that lands in a queenless nest takes the throne, and the males
+  leave the tank for good.
+- *Death outside* — an ant at the end of its life walks out of the nest and dies outside;
+  the body is left where it fell.
+
 ## Building the APK
 
 ```bash
@@ -89,7 +148,7 @@ debug key so it can be installed directly.
 ```bash
 cd tools
 npm install
-npm test        # all ten suites, about half a minute
+npm test        # all eleven suites, about a minute
 ```
 
 | Suite | What it covers |
@@ -103,6 +162,7 @@ npm test        # all ten suites, about half a minute
 | `events` | all ten random events, the EVENTS switch, replay |
 | `fauna` | the fourteen animals: movement, food chain, herding, hunting, metamorphosis, balance over a day |
 | `life` | hunger, sleep, spare-time activities, what the colony is focused on |
+| `mechanics` | the two dozen real-life behaviours above, each one triggered and measured |
 | `soak` | 36,000 ticks: no errors, the colony feeds itself and grows, the nest expands, identical replay |
 
 `node soak.mjs <seed>` runs the soak on another world (`?seed=<n>` in the game does the
