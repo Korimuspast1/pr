@@ -996,7 +996,7 @@ function stepLava() {
 
 /* ---------- meteors, lightning bolts, screen shake ---------- */
 const meteors = [], bolts = [];
-let shake = 0, flash = 0;
+let shake = 0, flash = 0, boltN = 0;      // boltN: lightning strikes since the world was made
 function explode(wx, wy, r, burn) {
   const cx = wx | 0, cy = wy | 0, R = Math.ceil(r);
   for (let y = cy - R; y <= cy + R; y++) for (let x = cx - R; x <= cx + R; x++) {

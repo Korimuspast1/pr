@@ -153,7 +153,7 @@ npm test        # all eleven suites, about a minute
 
 | Suite | What it covers |
 |---|---|
-| `check` | the file is self-contained: one inline script, no remote references, no network calls |
+| `check` | the file is self-contained: one inline script, no remote references, no network calls; every name the script uses is declared |
 | `smoke` | boots, renders, runs 600 ticks, every ant on walkable ground |
 | `touch` | toolbar, options, pan / pinch, dig brush, inspector |
 | `god-tools` | dig / fill brushes, spawning, beacons, weather, speed, clear / regenerate |
@@ -167,6 +167,11 @@ npm test        # all eleven suites, about a minute
 
 `node soak.mjs <seed>` runs the soak on another world (`?seed=<n>` in the game does the
 same for a player).
+
+The game script is strict, so a browser refuses to run an assignment to a variable that
+was never declared, and the game would then stay on `GENERATING WORLD...`. jsdom lets
+that slip through, so two guards catch it: `check` reads the script and lists every name
+that is not declared, and every suite fails when the script has added a global variable.
 
 ## Credits
 
