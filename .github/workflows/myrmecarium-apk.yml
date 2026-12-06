@@ -3,7 +3,7 @@ name: Myrmecarium APK
 # Builds the Android wrapper around the single-file game in myrmecarium/.
 # Pushes that touch the game (or this file) run the headless game tests and build the APK;
 # a push whose commit message contains "[release]" additionally publishes a GitHub Release
-# with the installable APK and the playable HTML file.
+# with the installable APK and the playable HTML file, tagged from myrmecarium/VERSION.
 on:
   push:
     branches: [main, "arena/**"]
@@ -127,19 +127,27 @@ jobs:
             myrmecarium/release/myrmecarium.html
           if-no-files-found: error
 
+      - name: Read the version
+        id: ver
+        shell: bash
+        run: |
+          v=$(tr -d '[:space:]' < myrmecarium/VERSION)
+          echo "tag=myrmecarium-v$v" >> "$GITHUB_OUTPUT"
+          echo "name=Myrmecarium $v" >> "$GITHUB_OUTPUT"
+
       - name: Publish GitHub release
         if: >-
           (github.event_name == 'workflow_dispatch' && inputs.publish) ||
           (github.event_name == 'push' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || 'myrmecarium-v1.0.0' }}
-          name: ${{ inputs.name || 'Myrmecarium 1.0.0' }}
+          tag_name: ${{ inputs.tag || steps.ver.outputs.tag }}
+          name: ${{ inputs.name || steps.ver.outputs.name }}
           draft: false
           prerelease: false
           generate_release_notes: false
           body: |
-            ## ${{ inputs.name || 'Myrmecarium 1.0.0' }}
+            ## ${{ inputs.name || steps.ver.outputs.name }}
 
             Пиксельная песочница бога про колонию муравьёв в стеклянном террариуме. Один
             самодостаточный файл HTML5 Canvas (встроенные CSS, чистый JavaScript, встроенный
@@ -155,8 +163,8 @@ jobs:
 
             ### Скачать
 
-            - Android: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/Myrmecarium.apk
-            - Любой браузер: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/myrmecarium.html
+            - Android: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || steps.ver.outputs.tag }}/Myrmecarium.apk
+            - Любой браузер: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || steps.ver.outputs.tag }}/myrmecarium.html
 
             ### Установка
 
