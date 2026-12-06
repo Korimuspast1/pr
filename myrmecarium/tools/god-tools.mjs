@@ -80,7 +80,7 @@ game.showPhero = true; game.render(); game.showPhero = false; game.render();
 // inspect again: a rival ant this time
 game.pickTool('inspect');
 const rival = game.ants.find((a) => a.col === 1 && !a.dead);
-if (rival) { game.tapAt(...client(rival.x, rival.y)); ok(game.selected === rival && doc.getElementById('in-role').textContent.startsWith('RIVAL'), 'inspect tracks a rival ant (' + doc.getElementById('in-role').textContent + ')'); }
+if (rival) { game.tapAt(...client(rival.x, rival.y)); ok(game.selected === rival && doc.getElementById('in-role').textContent.startsWith('ЧУЖОЙ'), 'inspect tracks a rival ant (' + doc.getElementById('in-role').textContent + ')'); }
 game.centerOnNest();
 await shot(path.join(OUT_DIR, '04-god-tools.png'));
 
@@ -98,5 +98,5 @@ ok(left === 0 && game.ants.length === 0 && game.spiders.length === 0, 'clear wor
 const e = game.newWorld(777, true);
 game.centerOnNest(e); game.step(600); game.updateHud();
 ok(game.ants.length >= 15 && errors.length === 0, 'regenerate world starts a fresh colony (' + game.ants.length + ' ants)');
-ok(/^\d+$/.test(doc.getElementById('s-pop').textContent) && doc.getElementById('s-pop2').textContent.includes('WORKERS'), 'HUD shows the population counter (' + doc.getElementById('s-pop2').textContent + ')');
+ok(/^\d+$/.test(doc.getElementById('s-pop').textContent) && doc.getElementById('s-pop2').textContent.includes('РАБОЧИЕ'), 'HUD shows the population counter (' + doc.getElementById('s-pop2').textContent + ')');
 done();

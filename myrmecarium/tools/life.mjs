@@ -44,7 +44,7 @@ for (let k = 0; k < 80; k++) {
   if (!sleeper) { const a = game.ants.find((x) => !x.dead && x.task === T.REST && x.arrived && x.rest > 0.3); if (a) { sleeper = a; r0 = a.rest; } }
 }
 ok(maxRest >= C.pop * 0.3, `at night a good part of the colony sleeps (${maxRest} of ${C.pop} ants)`);
-ok(focus === 'SLEEPING', `the colony reports what it is doing ("${focus}")`);
+ok(focus === 'СПИТ', `the colony reports what it is doing ("${focus}")`);
 if (sleeper) game.step(180);
 ok(!!sleeper && sleeper.rest < r0, `sleep restores a tired ant (${r0.toFixed(2)} -> ${sleeper ? sleeper.rest.toFixed(2) : '?'})`);
 await shot(path.join(OUT_DIR, '11-life-night.png'));
@@ -70,7 +70,7 @@ ok(!!corpse, 'it leaves a corpse');
 ok(cleaned, 'workers carry the dead away');
 
 // ---- spare time is spent on something useful ------------------------------------------------------------
-const NAMES = ['GROOMING', 'SCOUTING', 'ATTENDING THE QUEEN', 'TENDING THE BROOD', 'TALKING'];
+const NAMES = ['ЧИСТИТСЯ', 'РАЗВЕДЫВАЕТ ПОВЕРХНОСТЬ', 'УХАЖИВАЕТ ЗА КОРОЛЕВОЙ', 'УХАЖИВАЕТ ЗА РАСПЛОДОМ', 'БОЛТАЕТ С СОСЕДОМ'];
 const seen = new Set();
 for (let k = 0; k < 300; k++) { game.step(30); for (const a of game.ants) if (!a.dead && a.task === T.ACT) seen.add(a.act); }
 ok(seen.size >= 3, `ants with time to spare do different things (${[...seen].sort().map((n) => NAMES[n]).join(', ')})`);

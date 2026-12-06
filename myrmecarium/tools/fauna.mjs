@@ -48,7 +48,7 @@ for (let i = 0; i < KINDS.length; i++) {
 ok(placed === KINDS.length, `the SPAWN tool places all ${KINDS.length} kinds (${placed})`);
 game.pickTool('spawn');
 const menu = doc.getElementById('sub').textContent;
-ok(menu.includes('CENTIPEDE') && menu.includes('WOODLOUSE') && !menu.includes('EARTHWORM') && !menu.includes('WORM'), 'the SPAWN menu lists the animals and no longer offers an earthworm');
+ok(menu.includes('МНОГОНОЖКА') && menu.includes('МОКРИЦА') && !menu.includes('ЧЕРВ'), 'the SPAWN menu lists the animals and no longer offers an earthworm');
 ok(errors.length === 0, 'drawing every kind works: ' + errors.join(' | '));
 
 // ---- they move -------------------------------------------------------------------------------------
@@ -170,7 +170,7 @@ game.killCritter(frog, true);
   ok(shown > 0 && kindsShown.size >= 5, `the inspector shows what an animal needs and how it feels (${kindsShown.size} kinds checked: ${[...kindsShown].join(', ')})`);
   const sp = game.spawnSpider(e + 40, game.surf[clamp(e + 40)] - 1);
   game.tapAt(...client(sp.x, sp.y));
-  ok(game.selected === sp && doc.getElementById('in-role').textContent === 'SPIDER' && doc.getElementById('in-need').textContent.length > 0 && doc.getElementById('in-mood').textContent.length > 0,
+  ok(game.selected === sp && doc.getElementById('in-role').textContent === 'ПАУК' && doc.getElementById('in-need').textContent.length > 0 && doc.getElementById('in-mood').textContent.length > 0,
     `a spider can be inspected too (${doc.getElementById('in-task').textContent} / ${doc.getElementById('in-need').textContent} / ${doc.getElementById('in-mood').textContent})`);
   sp.hp = 1; sp.age = sp.life - 0.5;      // (it dies of old age a moment later, below)
 }
@@ -295,7 +295,7 @@ game.killCritter(frog, true);
   sp.age = sp.life - 0.5;
   game.step(60);
   const toast = doc.getElementById('toast').textContent;
-  ok(sp.dead && sp.cause === 'OLD AGE' && (obits['OLD AGE'] || 0) > o1 && game.items.filter((it) => !it.dead && it.kind === 7).length > items0 && toast !== 'SPIDER SLAIN', `a spider grows old and dies quietly, leaving its body (toast "${toast}")`);
+  ok(sp.dead && sp.cause === 'OLD AGE' && (obits['OLD AGE'] || 0) > o1 && game.items.filter((it) => !it.dead && it.kind === 7).length > items0 && toast !== 'ПАУК УБИТ', `a spider grows old and dies quietly, leaving its body (toast "${toast}")`);
   const spans = alive().map((c) => c.life - c.age);
   ok(spans.length > 0 && spans.every((v) => v > 0), `no animal outlives its lifespan (${spans.length} alive, the oldest has ${Math.max(...spans).toFixed(0)} s left)`);
 }

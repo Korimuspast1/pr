@@ -17,31 +17,37 @@ const client = (wx, wy) => [((wx * 4 - game.cam.x) * game.cam.S) / dpr, ((wy * 4
 
 // toolbar
 const bar = [...doc.getElementById('bar').querySelectorAll('button')];
-ok(bar.length === 8 && bar.map((b) => b.dataset.tool).join(',') === 'pan,dig,fill,spawn,beacon,power,weather,inspect' && bar[0].classList.contains('on'), 'bottom toolbar shows the 8 tools, PAN active');
+ok(bar.length === 8 && bar.map((b) => b.dataset.tool).join(',') === 'pan,dig,fill,spawn,beacon,power,weather,inspect' && bar[0].classList.contains('on') && bar.map((b) => b.textContent.trim()).join(' ') === 'ОБЗОР РЫТЬ ЗАСЫП ЗАСЕЛ ПРИКАЗ СИЛА МИР ИНФО', 'bottom toolbar shows the 8 tools in Russian, ОБЗОР active');
 ok(doc.getElementById('sub').classList.contains('hide'), 'no sub-toolbar for PAN');
 bar[1].click();
 ok(bar[1].classList.contains('on') && !bar[0].classList.contains('on') && !doc.getElementById('sub').classList.contains('hide'), 'tapping DIG activates it and opens its options');
 const subs = [...doc.getElementById('sub').querySelectorAll('button')];
-ok(subs.length === 3 && subs.map((b) => b.textContent.trim()).join('/') === 'SMALL/MEDIUM/LARGE' && subs[1].classList.contains('on'), 'dig options: SMALL / MEDIUM / LARGE, MEDIUM preselected');
+ok(subs.length === 3 && subs.map((b) => b.textContent.trim()).join('/') === 'МАЛО/СРЕДНЕ/КРУПНО' && subs[1].classList.contains('on'), 'dig options: МАЛО / СРЕДНЕ / КРУПНО, СРЕДНЕ preselected');
 subs[2].click();
 const subs2 = [...doc.getElementById('sub').querySelectorAll('button')];
 ok(subs2[2].classList.contains('on') && !subs2[1].classList.contains('on'), 'tapping an option selects it');
 bar[5].click();
 const power = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
-ok(['LIGHTNING', 'METEOR', 'QUAKE', 'TORNADO', 'STORM', 'WIND', 'FIRE', 'LAVA', 'VOLCANO', 'FREEZE', 'SHOWER', 'FEAST', 'TREE', 'BUSH', 'FLOWER', 'CLONE', 'GIANT', 'HEAL', 'ERASE', 'DAY/NIGHT'].every((l) => power.includes(l)) && power.length === 20 && power[0] === 'LIGHTNING' && doc.getElementById('sub').querySelector('button').classList.contains('on'),
+ok(['МОЛНИЯ', 'МЕТЕОР', 'ТОЛЧОК', 'ТОРНАДО', 'ГРОЗА', 'ВЕТЕР', 'ОГОНЬ', 'ЛАВА', 'ВУЛКАН', 'МОРОЗ', 'ДОЖДЬ', 'ПИР', 'ДЕРЕВО', 'КУСТ', 'ЦВЕТОК', 'КЛОН', 'ГИГАНТ', 'ИСЦЕЛЕНИЕ', 'СТЕРЕТЬ', 'ДЕНЬ/НОЧЬ'].every((l) => power.includes(l)) && power.length === 20 && power[0] === 'МОЛНИЯ' && doc.getElementById('sub').querySelector('button').classList.contains('on'),
   `POWER options: ${power.length} powers with icons`);
 ok([...doc.getElementById('sub').querySelectorAll('button')].every((b) => b.querySelector('img') && /^data:image\/png;base64,/.test(b.querySelector('img').src)), 'every power button has its own icon');
 bar[6].click();
 const world = [...doc.getElementById('sub').querySelectorAll('button')].map((b) => b.textContent.trim());
-ok(world.includes('RAIN') && world.includes('SUNNY') && world.includes('5X') && world.includes('CLEAR') && world.includes('REGEN') && world.includes('EVENTS'), 'WORLD options: weather, speed, events, clear, regenerate');
-ok(['DAWN', 'NOON', 'DUSK', 'NIGHT'].every((l) => world.includes(l)), 'WORLD options: time of day');
+ok(world.includes('ДОЖДЬ') && world.includes('СОЛНЕЧНО') && world.includes('5X') && world.includes('ОЧИСТИТЬ') && world.includes('НОВЫЙ МИР') && world.includes('СОБЫТИЯ'), 'WORLD options: weather, speed, events, clear, regenerate');
+ok(['РАССВЕТ', 'ПОЛДЕНЬ', 'ЗАКАТ', 'НОЧЬ'].every((l) => world.includes(l)), 'WORLD options: time of day');
 bar[7].click();
 ok(doc.getElementById('sub').classList.contains('hide'), 'INSPECT has no sub-toolbar');
-const dusk = world.indexOf('DUSK');
+const dusk = world.indexOf('ЗАКАТ');
 bar[6].click();
 [...doc.getElementById('sub').querySelectorAll('button')][dusk].click();
-ok(Math.abs(game.dayT - 0.73) < 1e-9, 'DUSK sets the time of day');
+ok(Math.abs(game.dayT - 0.73) < 1e-9, 'ЗАКАТ sets the time of day');
 bar[0].click();
+const snd = doc.getElementById('b-snd'), store = (k) => { try { return window.localStorage.getItem(k); } catch (err) { return null; } };
+ok(!!snd && /^data:image\/png;base64,/.test(snd.querySelector('img').src) && !snd.classList.contains('off'), 'speaker button sits in the corner with its own icon, sound on');
+snd.click();
+ok(snd.classList.contains('off') && game.muted === true && store('myrmecarium.mute') === '1' && snd.getAttribute('aria-label') === 'Звук выключен', 'tapping the speaker mutes the game and remembers it');
+snd.click();
+ok(!snd.classList.contains('off') && game.muted === false && store('myrmecarium.mute') === '0', 'tapping it again turns the sound back on');
 doc.getElementById('b-eye').click();
 ok(game.showPhero === true && doc.getElementById('b-eye').classList.contains('on'), 'eye button toggles the pheromone overlay');
 doc.getElementById('b-eye').click();

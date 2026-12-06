@@ -55,10 +55,10 @@ const n0 = game.events.log.length;
 game.step(7000);
 ok(game.events.log.length === n0, 'no event fires while they are switched off');
 game.pickTool('weather');
-const evBtn = [...doc.getElementById('sub').querySelectorAll('button')].find((x) => x.textContent.trim() === 'EVENTS');
-ok(!!evBtn && !evBtn.classList.contains('on'), 'WORLD has an EVENTS switch that shows the current state');
+const evBtn = [...doc.getElementById('sub').querySelectorAll('button')].find((x) => x.textContent.trim() === 'СОБЫТИЯ');
+ok(!!evBtn && !evBtn.classList.contains('on'), 'WORLD has a СОБЫТИЯ switch that shows the current state');
 evBtn.click();
-ok(game.events.on === true && [...doc.getElementById('sub').querySelectorAll('button')].find((x) => x.textContent.trim() === 'EVENTS').classList.contains('on'), 'tapping it turns events on');
+ok(game.events.on === true && [...doc.getElementById('sub').querySelectorAll('button')].find((x) => x.textContent.trim() === 'СОБЫТИЯ').classList.contains('on'), 'tapping it turns events on');
 game.step(1500);
 ok(game.events.log.length === n0 + 1, `an event fires soon after switching them on (${game.events.log[game.events.log.length - 1]})`);
 

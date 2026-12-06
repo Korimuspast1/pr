@@ -106,7 +106,7 @@ game.step(600);
   ok(sh('old', 'forage') / tot('old') > sh('young', 'forage') / tot('young'), 'the old workers do most of the foraging, the young ones stay in');
   const w = workers();
   const y = w.find((a) => a.age < 80 && !a.alate && !a.slave), o = w.find((a) => a.age > 240 && !a.hang && !a.slave);
-  ok(!!y && !!o && game.antJob(y) === 'YOUNG NURSE' && game.antJob(o) === 'OLD FORAGER', 'the inspector names the job by age');
+  ok(!!y && !!o && game.antJob(y) === 'МОЛОДАЯ НЯНЯ' && game.antJob(o) === 'СТАРЫЙ ФУРАЖИР', 'the inspector names the job by age');
 }
 
 // ---- 2. trophallaxis: a fed worker shares its crop with a hungry nestmate, mouth to mouth ----------------
@@ -466,11 +466,11 @@ game.step(600);
   const q = qc ? game.spawnAnt(R.QUEEN, 0, qc.x0 + 5, qc.y0 + 2) : null;
   const seen = [];
   for (let d = 1; d <= game.year; d++) { game.day = d; seen.push(game.seasons[game.seasonOf()]); }
-  ok(!!q && !q.dead && seen.join(' ') === 'SPRING SPRING SUMMER SUMMER AUTUMN AUTUMN WINTER WINTER', `the year turns through four seasons (${seen.join(' ')})`);
+  ok(!!q && !q.dead && seen.join(' ') === 'ВЕСНА ВЕСНА ЛЕТО ЛЕТО ОСЕНЬ ОСЕНЬ ЗИМА ЗИМА', `the year turns through four seasons (${seen.join(' ')})`);
   game.day = game.year - 1; game.setWeather('cloudy', true);      // the first day of winter, under a grey sky
   const slept = until(5400, () => C.diapause);
   game.step(1500);
-  ok(slept && game.seasons[C.season] === 'WINTER', `when the tank gets cold the colony gathers for the winter (tank ${game.tempC.toFixed(0)}C, nest ${game.nestT.toFixed(0)}C)`);
+  ok(slept && game.seasons[C.season] === 'ЗИМА', `when the tank gets cold the colony gathers for the winter (tank ${game.tempC.toFixed(0)}C, nest ${game.nestT.toFixed(0)}C)`);
   ok(C.plug && C.resting > C.pop * 0.4, `the entrance is plugged with soil and most of the colony sleeps (${C.resting} of ${C.pop})`);
   game.day = 1; game.lampOn = true; game.dayT = 0.5;
   const woke = until(5400, () => !C.diapause);
