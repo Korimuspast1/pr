@@ -20,6 +20,10 @@ on:
         description: "Publish a GitHub Release"
         type: boolean
         default: true
+      name:
+        description: "Release title"
+        required: false
+        default: "Myrmecarium 1.0.0"
 
 concurrency:
   group: myrmecarium-${{ github.ref }}
@@ -130,54 +134,65 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag || 'myrmecarium-v1.0.0' }}
-          name: Myrmecarium 1.0.0
+          name: ${{ inputs.name || 'Myrmecarium 1.0.0' }}
           draft: false
           prerelease: false
           generate_release_notes: false
           body: |
-            ## Myrmecarium 1.0.0
+            ## ${{ inputs.name || 'Myrmecarium 1.0.0' }}
 
-            A pixel-art ant colony god sandbox. One self-contained HTML5 Canvas file
-            (embedded CSS, vanilla JavaScript, embedded pixel font, no network access)
-            wrapped in a thin Android WebView.
+            Пиксельная песочница бога про колонию муравьёв в стеклянном террариуме. Один
+            самодостаточный файл HTML5 Canvas (встроенные CSS, чистый JavaScript, встроенный
+            пиксельный шрифт, синтезированный звук, без сети), обёрнутый в тонкий Android
+            WebView. Весь интерфейс на русском.
 
             | | |
             |---|---|
             | APK | `Myrmecarium.apk` (${{ steps.meta.outputs.size }}) |
             | SHA-256 | `${{ steps.meta.outputs.sha256 }}` |
-            | Browser version | `myrmecarium.html` (${{ steps.meta.outputs.html }}) |
-            | Signing | Android debug key (no project keystore) |
+            | Версия для браузера | `myrmecarium.html` (${{ steps.meta.outputs.html }}) |
+            | Подпись | отладочный ключ Android (без ключа проекта) |
 
-            ### Download
+            ### Скачать
 
             - Android: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/Myrmecarium.apk
-            - Any browser: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/myrmecarium.html
+            - Любой браузер: https://github.com/${{ github.repository }}/releases/download/${{ inputs.tag || 'myrmecarium-v1.0.0' }}/myrmecarium.html
 
-            ### Installation
+            ### Установка
 
             ```bash
             adb install -r Myrmecarium.apk
             ```
 
-            Requires Android 8.0 (API 26) or newer. The APK is signed with a debug key, so
-            allow "install unknown apps" for the browser or file manager that opens it.
+            Нужен Android 8.0 (API 26) или новее. APK подписан отладочным ключом, поэтому
+            разрешите «установку неизвестных приложений» для браузера или файлового
+            менеджера, который его открывает.
 
-            ### What is in the build
+            ### Что в сборке
 
-            - God tools: dig / fill, spawn (workers, soldiers, queen, berries, sugar,
-              dead beetles, leaves, spiders, a rival colony, flood, toxin), pheromone
-              beacons (dig / gather / attack), weather, 1x / 2x / 5x speed, clear and
-              regenerate world, ant inspector.
-            - Procedural world: layered strata, minerals, seeds, water pockets, roots,
-              buried treasure, trees, bushes, flowers, day / night cycle and rain.
-            - Emergent colony: queen, workers, soldiers, brood, storage, nursery and
-              trash chambers, pheromone trails, digging plans, ant mounds.
+            - Интерфейс на русском: инструменты, подсказки, инспектор, справка.
+            - Звук: всё синтезируется на лету (щелчки, рытьё, укусы, гром, ветер, дождь,
+              сверчки); кнопка-динамик и клавиша M выключают его.
+            - Инструменты бога: рыть / засып, заселение (рабочие, солдаты, королева, еда,
+              пауки, чужая колония, наводнение, токсин, тринадцать видов животных), маяки
+              (рыть / собирать / атаковать), погода, скорость 1x / 2x / 5x, очистка и
+              новый мир, инспектор.
+            - Двадцать сил бога: молния, метеор, землетрясение, торнадо, гроза, ветер,
+              огонь, лава, вулкан, мороз, дождевое облако, дождь из еды, посадка,
+              клонирование, гигантский муравей, исцеление, стирание, день / ночь.
+            - Процедурный мир: слои породы, минералы, семена, карманы воды, корни, клады,
+              деревья, кусты, цветы, смена дня и ночи, физический дождь.
+            - Живая колония: королева, рабочие, солдаты, расплод, кладовая, детская и
+              свалка, тропы феромонов, планы рытья, муравейники; два десятка поведений
+              настоящих муравьёв.
+            - У каждого существа свои нужды (еда, вода, сон, стресс, депрессия, компания),
+              и все умирают от старости.
 
-            The release is only published after the headless checks pass: the file is
-            verified to be self-contained, the game boots and renders in jsdom with a real
-            2D canvas, every god tool is exercised, and a 36,000-tick (10 simulated
-            minutes) soak run confirms the colony feeds itself, digs and stays
-            deterministic for a given seed.
+            Релиз публикуется только после того, как пройдут проверки без экрана: файл
+            самодостаточен, игра запускается и рисуется в jsdom с настоящим 2D-холстом,
+            каждый инструмент проверен, а длительный прогон в 36 000 тактов (10 игровых
+            минут) подтверждает, что колония кормит себя, роет и ведёт себя одинаково при
+            одном зерне.
           files: |
             myrmecarium/release/Myrmecarium.apk
             myrmecarium/release/myrmecarium.html
