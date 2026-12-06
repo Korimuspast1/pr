@@ -63,7 +63,7 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
 #inspect .v{color:var(--ink);font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #inspect .side{display:flex;flex-direction:column;gap:4px;flex:0 0 auto}
 #inspect .side .btn{width:34px;height:28px}
-.hp{height:8px;background:#120b07;border:2px solid var(--line);width:100%;min-width:60px}
+.hp{display:block;height:8px;background:#120b07;border:2px solid var(--line);width:100%;min-width:60px}
 .hp i{display:block;height:100%;background:var(--leaf)}
 #help{position:fixed;inset:0;background:rgba(8,5,3,.78);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
 #help .card{width:min(360px,100%);max-height:100%;overflow:auto;background:var(--panel);border:2px solid var(--sand);box-shadow:4px 4px 0 rgba(0,0,0,.6);padding:14px 14px 12px}
@@ -98,8 +98,9 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
   <div class="tx">
     <span class="k">ROLE</span><span class="v big" id="in-role">-</span>
     <span class="k">TASK</span><span class="v" id="in-task">-</span>
-    <span class="k">CARRY</span><span class="v" id="in-carry">-</span>
+    <span class="k" id="in-carry-k">CARRY</span><span class="v" id="in-carry">-</span>
     <span class="k">NEEDS</span><span class="v" id="in-need">-</span>
+    <span class="k">MOOD</span><span class="v" id="in-mood">-</span>
     <span class="k">AGE</span><span class="v" id="in-age">-</span>
     <span class="k">HP</span><span class="v"><span class="hp"><i id="in-hp"></i></span></span>
   </div>
@@ -116,9 +117,10 @@ body.sub #inspect{bottom:calc(114px + var(--sab))}
     <h2>GOD SANDBOX</h2>
     <p><b>PAN</b> - DRAG TO MOVE, PINCH TO ZOOM. TWO FINGERS ALWAYS ZOOM AND PAN.</p>
     <p><b>DIG / FILL</b> - TAP OR DRAG TO TUNNEL THROUGH EARTH OR BUILD IT BACK UP.</p>
-    <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS, AND THE OTHER ANIMALS: APHIDS, LADYBUGS, CATERPILLARS, BUTTERFLIES, BEES, FLIES, FIREFLIES, SNAILS, GRASSHOPPERS, STAG BEETLES, WOODLICE, EARTHWORMS, CENTIPEDES AND FROGS.</p>
+    <p><b>SPAWN</b> - WORKERS, SOLDIERS, A QUEEN, FOOD, SPIDERS, A RIVAL COLONY, FLOODS AND TOXINS, AND THE OTHER ANIMALS: APHIDS, LADYBUGS, CATERPILLARS, BUTTERFLIES, BEES, FLIES, FIREFLIES, SNAILS, GRASSHOPPERS, STAG BEETLES, WOODLICE, CENTIPEDES AND FROGS.</p>
     <p>ANTS LIVE A FULL LIFE: THEY GET HUNGRY AND EAT FROM THE STOREROOM, KEEP APHIDS LIKE CATTLE AND MILK THEIR HONEYDEW, HUNT SMALL PREY, SCOUT THE SURFACE, TEND THE QUEEN AND THE BROOD, SLEEP AT NIGHT, GROW OLD AND BURY THEIR DEAD. TAP ANY ANIMAL TO SEE WHAT IT IS UP TO.</p>
     <p><b>REAL LIFE</b> - THE COLONY RUNS ITSELF AS A REAL ONE DOES: WORKERS CHANGE JOBS AS THEY AGE, SHARE FOOD MOUTH TO MOUTH, GROW FUNGUS ON LEAVES, PLANT SEEDS, LEAD NESTMATES TO FOOD, MARK TRAILS THAT LEAD NOWHERE, DIG VENTILATION SHAFTS, CARRY WATER TO COOL THE NEST, PATROL THEIR BORDER, RAID FOR PUPAE, SPRAY FORMIC ACID, RESCUE FLOODED BROOD, SLEEP THROUGH THE WINTER AND SEND OUT WINGED PRINCES AND PRINCESSES.</p>
+    <p><b>NEEDS</b> - EVERY CREATURE HAS ITS OWN: FOOD, WATER, SLEEP, STRESS, DEPRESSION AND COMPANY. TAP ONE TO SEE HOW IT FEELS. ANIMALS DIE OF OLD AGE, HUNGER, THIRST, EXHAUSTION OR A BROKEN SPIRIT.</p>
     <p><b>ORDER</b> - DROP A <b>DIG HERE</b>, <b>GATHER HERE</b> OR <b>ATTACK HERE</b> BEACON AND WATCH THE COLONY ANSWER.</p>
     <p><b>POWER</b> - LIGHTNING, METEOR, EARTHQUAKE, TORNADO, STORM, WIND, FIRE, LAVA, VOLCANO, FREEZE, A RAIN CLOUD, A FOOD RAIN, PLANTING, CLONING, A GIANT ANT, HEALING, ERASING AND DAY / NIGHT.</p>
     <p><b>WORLD</b> - WEATHER, TIME OF DAY, TIME SPEED, CLEAR OR REGENERATE THE WORLD.</p>
@@ -1328,7 +1330,7 @@ function spawnAnt(role, col, x, y) {
     hp: HP[role], maxHp: HP[role], age: 0, cd: 0, hurt: 0, wait: rand() * 2, think: 0, dir: rand() < 0.5 ? 0 : 1, anim: rand() * 10,
     tSince: 0, dead: false, ref: null, plan: null, prog: 0, wdir: 1, last: -1, post: 0, resume: 0, hunger: 0, lay: 5, blk: 0, blocked: false,
     rest: 0, act: 0, eaten: 0, avoid: null, avoidT: 0, life: role === R_QUEEN ? 3000 : role === R_SOLDIER ? 300 + rand() * 180 : 420 + rand() * 240,
-    crop: 0, tend: rand(), site: -1, useSite: false, acid: role === R_SOLDIER ? 3 : 0, wings: false, alate: false, female: false, flying: false, sick: 0, donor: null,
+    crop: 0, tend: rand(), site: -1, useSite: false, acid: role === R_SOLDIER ? 3 : 0, wings: false, alate: false, female: false, flying: false, sick: 0, stress: 0, depr: 0, lone: 0, donor: null,
     hang: false, slave: false, eggs: 0, out: false, fleeing: false, patrol: false, carryRef: null, male: false, tandem: 0, lead: null, gx: 0, gy: 0, noMark: 0 };
   ants.push(a);
   if (role === R_QUEEN) colonies[col].queen = a;
@@ -1908,6 +1910,31 @@ function tickAnt(a, dt) {
   a.cell = ci;
   if (!a.flying && !walk[ci] && !escapeSolid(a)) { killAnt(a); return; }
   let sp = SPEED[a.role] * (a.big ? 0.8 : 1);
+  // mood: stress is the moment (a fight, a flood, a fire), depression is what is left when it lasts
+  let fear = 0;
+  if (a.hurt > 0) fear += 3;
+  if (a.task === TK_FIGHT) fear += 0.25;
+  if (phAlarm.v[ci] > 0.3) fear += 0.3;
+  if (water[ci] > 4 && cy >= surf[cx]) fear += 2;
+  if (toxic[ci] > 40 || fire[ci] || lava[ci]) fear += 3;
+  if (stormT > 0 && cy < surf[cx]) fear += 0.1;
+  if (a.hunger > 1.4) fear += 0.05;
+  if (a.rest > 1.4 || a.sick > 3) fear += 0.05;
+  a.stress = clamp(a.stress + (fear - 0.05) * dt, 0, 1);
+  if ((tick + a.id) % 30 === 0) {      // company: now and then an ant looks round for a sister
+    let near = (a.y | 0) >= ground[a.x | 0];      // underground there is always somebody about
+    if (!near) for (const o of ants) { if (o === a || o.dead || o.col !== a.col) continue; const dx = o.x - a.x, dy = o.y - a.y; if (dx * dx + dy * dy < 64) { near = true; break; } }
+    a.lone = near ? Math.max(0, a.lone - 0.05) : Math.min(1, a.lone + 0.02);
+  }
+  let gloom = 0;
+  if (a.stress > 0.6) gloom += (a.stress - 0.6) / 60;
+  if (a.lone > 0.7) gloom += (a.lone - 0.7) / 60;
+  if (a.hunger > 1.8) gloom += (a.hunger - 1.8) / 0.6 / 80;
+  if (a.sick > 3) gloom += 1 / 90;
+  if (a.rest > 1.5) gloom += 1 / 90;
+  if (gloom > 0) a.depr = Math.min(1.2, a.depr + gloom * dt);
+  else if (a.stress < 0.3 && a.hunger < 0.8 && a.sick < 1 && a.rest < 1.2 && a.lone < 0.5) a.depr = Math.max(0, a.depr - dt / 50);
+  if (a.depr > 0.5) sp *= 0.85;      // a depressed ant is a little sluggish, but the colony must keep working
   if (a.fleeing) sp = 4;      // a queen led out of a flood is hurried along
   if (a.task === TK_TANDEM && a.tandem === 1) sp *= 0.55;      // the leader of a tandem run sets a pace its follower can keep
   if (mould[ci] > 60) { a.sick += dt; if (a.sick > 3) { a.hp -= 0.35 * dt; sp *= 0.7; } } else if (a.sick > 0) a.sick = Math.max(0, a.sick - dt / 30);      // mould in the midden makes ants sick
@@ -1925,6 +1952,7 @@ function tickAnt(a, dt) {
     case TK_IDLE: {
       if (!a.arrived) break;
       if (a.wait > 0) { a.wait -= dt; break; }
+      if (a.depr >= 1) { a.wait = 1.2 + rand() * 0.8; break; }      // listless: it takes its time before doing anything
       decide(a);
       if (a.task === TK_IDLE && !a.alate && !startAct(a)) { wanderNear(a, 3); a.wait = 0.25 + rand() * 0.7; }
       break;
@@ -2452,7 +2480,7 @@ function tickAnt(a, dt) {
             f.ref = null; f.tandem = 0; f.site = a.gx | 0; setTask(f, TK_IDLE);
             a.lead = null; a.tandem = 0; it.taken = a.id; a.ref = it; setTask(a, TK_TOITEM); break;
           }
-          if (++a.goal > 260) { f.ref = null; f.tandem = 0; setTask(f, TK_IDLE); a.lead = null; a.tandem = 0; setTask(a, TK_IDLE); break; }      // the food is gone
+          if (++a.goal > 600) { f.ref = null; f.tandem = 0; setTask(f, TK_IDLE); a.lead = null; a.tandem = 0; setTask(a, TK_IDLE); break; }      // the food is gone
           if (!isSurface(a)) { if (!followField(a, C.home)) { a.tx = a.x; a.ty = a.y; } }
           else if (d2(a, f) > 5) { a.dir = f.x > a.x ? 0 : 1; a.tx = a.x; a.ty = a.y; }      // lost contact: stand still and wait
           else {
@@ -2483,11 +2511,12 @@ function tickAnt(a, dt) {
         else if (!followField(a, C.home)) setTask(a, TK_IDLE);
       } else if (a.st === 1) {
         if (!a.arrived) break;
-        const c = a.cell;
-        if (water[c] + water[c - 1] + water[c + 1] + water[c - TW] + water[c + TW] >= 3) { a.carry = I_WATER; a.carryVal = 0; a.st = 2; a.think = 0; burst(a.x * TP, a.y * TP, 3, 0x8fd0f4, 30); break; }
-        if (a.goal < 0 || (a.think += dt) > 40) { setTask(a, TK_IDLE); break; }
-        const tx = (a.x | 0) + (a.goal > a.x ? 1 : -1);
-        if (tx < 2 || tx > TW - 3 || !walkSurface(a, tx)) { a.think += 10; a.tx = a.x; a.ty = a.y; }
+        const c = a.cell, tx = (a.x | 0) + (a.goal > a.x ? 1 : -1), sc = tx >= 2 && tx <= TW - 3 ? surfaceCell(tx) : -1;
+        let w = water[c] + water[c - 1] + water[c + 1] + water[c - TW] + water[c + TW];
+        if (sc >= 0) w += water[sc];      // the pool lies below the next column: an ant on the bank reaches it without wading in
+        if (w >= 3) { a.carry = I_WATER; a.carryVal = 0; a.st = 2; a.think = 0; burst(a.x * TP, a.y * TP, 3, 0x8fd0f4, 30); break; }
+        if (a.goal < 0 || (a.think += dt) > 40 || (Math.abs(a.x - a.goal) < 1.5 && a.think > 3)) { setTask(a, TK_IDLE); break; }      // the puddle has drained away: no point in waiting there
+        if (sc < 0) { a.think += 10; a.tx = a.x; a.ty = a.y; } else { nodePos(sc); a.tx = _nx; a.ty = _ny; }
       } else if (a.st === 2) {
         if (!a.arrived) break;
         if (!isSurface(a) && C.home[a.cell] < 60) { a.st = 3; a.path = null; a.think = 0; break; }
@@ -2657,8 +2686,10 @@ function tickAnt(a, dt) {
 function spawnSpider(x, y) {
   const c = nearestWalkable(x | 0, y | 0, 8, false);
   if (c < 0) return null;
-  const s = { isSpider: true, id: nextId++, x: (c % TW) + 0.5, y: ((c / TW) | 0) + 0.5, cell: c, tx: (c % TW) + 0.5, ty: ((c / TW) | 0) + 0.5, arrived: true,
-    hp: 140, cd: 0, think: 0, rest: 0, path: null, pi: 0, dir: 1, anim: 0, ref: null, dead: false, hurt: 0, home: c, age: 0 };
+  const s = { isSpider: true, kind: 'spider', id: nextId++, x: (c % TW) + 0.5, y: ((c / TW) | 0) + 0.5, cell: c, tx: (c % TW) + 0.5, ty: ((c / TW) | 0) + 0.5, arrived: true,
+    hp: 140, maxHp: 140, cd: 0, think: 0, rest: 0, path: null, pi: 0, dir: 1, anim: 0, ref: null, dead: false, hurt: 0, home: c, age: 0, life: 520 * (0.75 + rand() * 0.5), eat: 0,
+    hunger: 0.2 + rand() * 0.2, thirst: 0.1 + rand() * 0.2, sleep: rand() * 0.3, stress: 0, depr: 0, lone: 0,      // what it needs and how it feels
+    asleep: false, fear: 0, company: true, crowd: false, comfort: 0, pace: 1, scan: rand() * 0.3, old: false, cause: '', zt: 0 };
   spiders.push(s);
   return s;
 }
@@ -2669,6 +2700,15 @@ function killSpider(s) {
   if (walk[s.cell]) spawnItem(I_SPIDER, s.x, s.y);
   toast('SPIDER SLAIN');
 }
+function dieSpider(s) {      // a spider that dies of old age, or of something it needed and never got
+  if (s.dead) return;
+  const why = s.cause || 'UNKNOWN';
+  floats.push({ x: s.x * TP + 2, y: s.y * TP - 3, txt: why, t: 1.6, col: '#b8a080' });
+  obits[why] = (obits[why] || 0) + 1;
+  s.dead = true;
+  burst(s.x * TP, s.y * TP, 8, 0x6a5a70, 50);
+  if (walk[s.cell]) spawnItem(I_SPIDER, s.x, s.y);
+}
 function spiderPos(i) {
   const x = i % TW, y = (i / TW) | 0;
   if (y < surf[x] && y >= surf[x] - SURF_BAND) { _nx = x + 0.5; _ny = surf[x] - 1.5; }
@@ -2678,6 +2718,8 @@ function tickSpider(s, dt) {
   s.age += dt; if (s.cd > 0) s.cd -= dt; if (s.hurt > 0) s.hurt -= dt;
   const ci = (s.x | 0) + (s.y | 0) * TW;
   s.cell = ci;
+  tickNeeds(s, dt);
+  if (s.age > s.life) { s.cause = 'OLD AGE'; dieSpider(s); return; }
   if (!walk[ci]) {
     const c = nearestWalkable(s.x | 0, s.y | 0, 4, false);
     if (c < 0) { s.hp = 0; } else { s.x = (c % TW) + 0.5; s.y = ((c / TW) | 0) + 0.5; s.tx = s.x; s.ty = s.y; s.path = null; s.arrived = true; }
@@ -2686,16 +2728,21 @@ function tickSpider(s, dt) {
   if (toxic[ci] > 40) s.hp -= 10 * dt;
   if (fire[ci]) s.hp -= 14 * dt;
   if (lava[ci]) s.hp -= 45 * dt;
-  if (s.hp <= 0) { killSpider(s); return; }
+  if (s.hp <= 0) { if (s.cause) dieSpider(s); else killSpider(s); return; }
+  sip(s, dt);
+  if (s.asleep) {      // asleep in its lair
+    if ((s.zt -= dt) <= 0) { s.zt = 2.4; floats.push({ x: s.x * TP + 2, y: s.y * TP - 4, txt: 'Z', t: 1.2, col: '#cfe3ff' }); }
+    return;
+  }
   if (s.rest > 0) { s.rest -= dt; return; }
   if ((s.think -= dt) <= 0) {
     s.think = 0.45 + rand() * 0.3;
-    let best = null, bd = 20 * 20;
-    for (const a of ants) { if (a.dead || a.flying) continue; const d = d2(s, a); if (d < bd) { bd = d; best = a; } }
+    let best = null, bd = (s.hunger > 0.8 ? 36 : 20) ** 2;      // a starving spider ranges further for prey
+    if (s.hunger > 0.35 && s.depr < 1) for (const a of ants) { if (a.dead || a.flying) continue; const d = d2(s, a); if (d < bd) { bd = d; best = a; } }      // only a hungry spider goes hunting
     if (best) {
       s.ref = best;
       if (bd < 3.2) {
-        if (s.cd <= 0) { s.cd = 0.7; best.hp -= 9; best.hurt = 0.2; burst(best.x * TP, best.y * TP, 4, 0xe0503c, 60); raiseAlarm(best.x, best.y, best.col); if (best.hp <= 0) { killAnt(best); s.rest = 2.5; } }
+        if (s.cd <= 0) { s.cd = 0.7; best.hp -= 9; best.hurt = 0.2; burst(best.x * TP, best.y * TP, 4, 0xe0503c, 60); raiseAlarm(best.x, best.y, best.col); if (best.hp <= 0) { killAnt(best); s.eat++; feed(s, 0.34); s.rest = 2.5; } }
         s.path = null;
       } else if (bd < 49 && lineWalkable(s.x, s.y, best.x, best.y)) { s.tx = best.x; s.ty = best.y; s.path = null; }
       else if (aBudget > 0) {
@@ -2716,7 +2763,7 @@ function tickSpider(s, dt) {
     else s.path = null;
   }
   const sp = (s.y | 0) < ground[s.x | 0] ? 3.6 : 2.2;
-  stepToward(s, sp * dt);
+  stepToward(s, sp * dt * s.pace);
   if (windT > 0 && (s.y | 0) < ground[s.x | 0]) { const nx = s.x + windDir * 0.02; if (walk[(nx | 0) + (s.y | 0) * TW]) s.x = nx; }
   if (!s.arrived) s.anim += dt * 9;
 }
@@ -2729,7 +2776,6 @@ const CRIT = {
   caterpillar: { name: 'CATERPILLAR', hp: 8,  life: 140, meat: 1, cap: 5,  prey: 1, sp: 1.3, scale: 1 },
   butterfly:   { name: 'BUTTERFLY',   hp: 3,  life: 100, meat: 0, cap: 4,  prey: 0, sp: 3,   scale: 1, fly: 1 },
   snail:       { name: 'SNAIL',       hp: 40, life: 320, meat: 0, cap: 3,  prey: 0, sp: 0.5, scale: 2 },
-  worm:        { name: 'EARTHWORM',   hp: 12, life: 260, meat: 1, cap: 6,  prey: 1, sp: 0,   scale: 1 },
   hopper:      { name: 'GRASSHOPPER', hp: 10, life: 160, meat: 1, cap: 3,  prey: 1, sp: 0,   scale: 1 },
   beetle:      { name: 'STAG BEETLE', hp: 60, life: 280, meat: 0, cap: 2,  prey: 0, sp: 0.9, scale: 2 },
   centipede:   { name: 'CENTIPEDE',   hp: 55, life: 220, meat: 1, cap: 1,  prey: 0, sp: 0,   scale: 1 },
@@ -2739,12 +2785,40 @@ const CRIT = {
   woodlouse:   { name: 'WOODLOUSE',   hp: 6,  life: 220, meat: 1, cap: 5,  prey: 1, sp: 1.5, scale: 1 },
   bee:         { name: 'BEE',         hp: 4,  life: 80,  meat: 0, cap: 3,  prey: 0, sp: 4.5, scale: 1, fly: 1 },
 };
+
+/* ---------- what every creature needs ---------- */
+// Six needs, each from 0 (all is well) to 1 (it cannot go on like this): hunger, thirst, sleep, stress,
+// depression and company. What differs from animal to animal is how fast each one builds up and how
+// the animal meets it: its food, its drink, when it sleeps, whether it wants its own kind near.
+const NEED = {
+  //            eat: seconds from fed to starving   drink: seconds from quenched to parched   rest: seconds awake before it must sleep
+  //            greg: 0 = wants to be alone .. 1 = cannot do without company   night: -1 sleeps at night, 1 sleeps by day, 0 naps when tired
+  //            fear: how much ants frighten it   wet / warm: the humidity and the temperature it is comfortable in
+  aphid:       { eat: 150, drink: 300, rest: 100, greg: 1,   night: -1, fear: 0,   wet: [0.2, 1],    warm: [0, 36] },
+  ladybug:     { eat: 80,  drink: 300, rest: 80,  greg: 0.3, night: -1, fear: 0.4, wet: [0.2, 0.85], warm: [4, 36] },
+  caterpillar: { eat: 60,  drink: 200, rest: 70,  greg: 0.4, night: -1, fear: 0.3, wet: [0.25, 0.95], warm: [2, 34] },
+  butterfly:   { eat: 90,  drink: 200, rest: 70,  greg: 0.5, night: -1, fear: 0.1, wet: [0.2, 0.85], warm: [4, 36] },
+  bee:         { eat: 70,  drink: 200, rest: 60,  greg: 0.9, night: -1, fear: 0.1, wet: [0.2, 0.8],  warm: [4, 37] },
+  fly:         { eat: 60,  drink: 300, rest: 50,  greg: 0.6, night: -1, fear: 0.1, wet: [0.1, 1],    warm: [0, 38] },
+  firefly:     { eat: 120, drink: 300, rest: 120, greg: 0.5, night: 1,  fear: 0.1, wet: [0.35, 1],   warm: [4, 34] },
+  snail:       { eat: 100, drink: 240, rest: 90,  greg: 0.2, night: 1,  fear: 0.2, wet: [0.55, 1],   warm: [0, 30] },
+  hopper:      { eat: 70,  drink: 240, rest: 60,  greg: 0.2, night: -1, fear: 0.8, wet: [0.1, 0.7],  warm: [6, 40] },
+  beetle:      { eat: 200, drink: 400, rest: 80,  greg: 0.1, night: 1,  fear: 0.1, wet: [0.3, 0.95], warm: [2, 34] },
+  centipede:   { eat: 120, drink: 300, rest: 200, greg: 0,   night: 0,  fear: 0,   wet: [0.35, 1],   warm: [2, 34] },
+  frog:        { eat: 160, drink: 300, rest: 240, greg: 0.1, night: 0,  fear: 0,   wet: [0.6, 1],    warm: [4, 36] },
+  woodlouse:   { eat: 80,  drink: 240, rest: 70,  greg: 0.7, night: 1,  fear: 0.8, wet: [0.5, 1],    warm: [0, 30] },
+  spider:      { eat: 180, drink: 300, rest: 200, greg: 0,   night: 0,  fear: 0,   wet: [0.2, 0.9],  warm: [2, 36] },
+};
+const PLANT = [D_LEAF, D_BERRY, D_BUSH, D_BBERRY, D_STEM];      // what a herbivore may nibble
+const obits = {};      // what the creatures of the tank have died of, by cause
 function spawnCritter(kind, x, y) {
   const def = CRIT[kind];
   const c = { isCritter: true, id: nextId++, kind, x, y, tx: x, ty: y, cell: (x | 0) + (y | 0) * TW, arrived: true, blocked: false,
     hp: def.hp, maxHp: def.hp, cd: 0, hurt: 0, age: 0, life: def.life * (0.75 + rand() * 0.5), st: 0, t: rand() * 3, wait: 0, sp: def.sp,
     face: rand() < 0.5 ? 1 : -1, anim: 0, dead: false, ref: null, foe: false, danger: false, air: !!def.fly, vx: 0, vy: 0, eat: 0, honey: 0, tender: 0,
-    shell: false, tongue: 0, leaving: false, meals: 0, hist: [], plant: -1, gx: x, gy: y, lost: 0 };
+    shell: false, tongue: 0, leaving: false, meals: 0, hist: [], plant: -1, gx: x, gy: y, lost: 0,
+    hunger: 0.1 + rand() * 0.25, thirst: 0.1 + rand() * 0.2, sleep: rand() * 0.3, stress: 0, depr: 0, lone: 0,      // what it needs and how it feels
+    asleep: false, fear: 0, company: true, crowd: false, comfort: 0, pace: 1, scan: rand() * 0.3, old: false, cause: '', zt: 0 };
   critters.push(c);
   return c;
 }
@@ -2755,6 +2829,142 @@ function killCritter(c, quiet) {
   if (!quiet) burst(c.x * TP, c.y * TP, 5, 0x8a847c, 50);
   if ((def.meat || c.kind === 'beetle') && walk[c.cell] && c.y < TH - DRAIN) spawnItem(c.kind === 'beetle' ? I_BEETLE : I_MEAT, c.x, c.y);
   if (c.kind === 'frog' && walk[c.cell]) spawnItem(I_MEAT, c.x + 0.7, c.y);
+}
+function dieOf(c) {      // a quiet end: it lies down where it is, and the tank says why
+  const why = c.cause || 'UNKNOWN';
+  floats.push({ x: c.x * TP + 2, y: c.y * TP - 3, txt: why, t: 1.6, col: '#b8a080' });
+  obits[why] = (obits[why] || 0) + 1;
+  killCritter(c, true);
+}
+function feed(c, amt) { if (c.depr < 1) { c.hunger = Math.max(0, c.hunger - amt); c.depr = Math.max(0, c.depr - amt * 0.08); } }      // a meal lifts the spirits a little too
+function drink(c, amt) { if (c.depr < 1) c.thirst = Math.max(0, c.thirst - amt); }
+function sip(c, dt) {      // dew, rain or a puddle: true while it is drinking
+  const w = water[c.cell];
+  if ((w > 0 && w <= 3) || rain > 0.3 || humid > 0.7) { drink(c, dt / 2.5); return true; }
+  return false;
+}
+function drinkSpot(c, R) {      // the nearest shallow puddle on the surface within R columns
+  const x0 = c.x | 0;
+  let best = -1, bd = R * R;
+  for (let x = Math.max(3, x0 - R); x <= Math.min(TW - 4, x0 + R); x++) {
+    const s = surfaceCell(x);
+    if (s < 0) continue;
+    const w = water[s];
+    if (w > 0 && w <= 3) { const dy = ((s / TW) | 0) - c.y, d = (x - c.x) * (x - c.x) + dy * dy; if (d < bd) { bd = d; best = s; } }
+  }
+  return best;
+}
+function goDrink(c) {      // a walker that is thirsty heads for the nearest puddle
+  const s = drinkSpot(c, 40);
+  if (s < 0) return false;
+  const x = s % TW;
+  if (Math.abs(x - c.x) < 1.2 || !c.arrived) return false;
+  c.face = x > c.x ? 1 : -1;
+  return critStep(c, c.face);
+}
+function graze(c, reach) {      // bite off a plant cell within reach: true when it ate
+  const cx = c.x | 0, cy = c.y | 0;
+  for (let y = Math.max(1, cy - reach); y <= Math.min(TH - 2, cy + 1); y++) for (let x = Math.max(1, cx - 1); x <= Math.min(TW - 2, cx + 1); x++) {
+    const i = x + y * TW;
+    if (y < surf[x] && PLANT.includes(decor[i])) { decor[i] = 0; markDirty(x, y); burst(x * TP, y * TP, 2, 0x57a845, 30); return true; }
+  }
+  return false;
+}
+function eatItem(c, kinds, amt) {      // finish off a piece of food that lies on the ground
+  for (const it of items) if (!it.dead && !it.stored && !it.taken && kinds.includes(it.kind) && Math.abs(it.x - c.x) < 0.9 && Math.abs(it.y - c.y) < 2) {
+    it.dead = true; burst(it.x * TP, it.y * TP, 2, 0x57a845, 30); c.eat++; feed(c, amt); return true;
+  }
+  return false;
+}
+function scanFear(c, nd) {      // 0..1: how frightening its neighbours are
+  let f = 0;
+  if (nd.fear > 0) {
+    let n = 0;
+    for (const a of ants) { if (a.dead || a.flying) continue; const dx = a.x - c.x; if (dx > 4.5 || dx < -4.5) continue; const dy = a.y - c.y; if (dx * dx + dy * dy < 20.25) n++; }
+    f += Math.min(1, n * 0.3) * nd.fear;
+  }
+  if (c.kind === 'aphid') { for (const o of critters) if (o.kind === 'ladybug' && !o.dead && d2(c, o) < 64) { f += 0.8; break; } }
+  else if (c.isCritter && CRIT[c.kind].fly && c.kind !== 'firefly') { for (const o of critters) if (o.kind === 'frog' && !o.dead && !o.leaving && d2(c, o) < 100) { f += 0.6; break; } }
+  return Math.min(1, f);
+}
+function scanCompany(c, nd) {      // its own kind: gregarious animals want it near, solitary ones want elbow room
+  let near = false, crowd = false;
+  for (const o of critters) {
+    if (o === c || o.dead || o.kind !== c.kind) continue;
+    const dx = o.x - c.x, dy = o.y - c.y, d = dx * dx + dy * dy;
+    if (d < 400) { near = true; if (d < 9) crowd = true; }
+  }
+  c.crowd = nd.greg < 0.3 && crowd;
+  return nd.greg < 0.3 || near;
+}
+function sleepTime(c, nd) {      // is this the hour when it usually sleeps?
+  if (nd.night === 1) return light > 0.5 && !lampOn;
+  if (nd.night === -1) return light < 0.2 && !lampOn;
+  return false;
+}
+function canSleep(c) {
+  if (c.depr >= 1) return false;
+  if (c.air && !(c.isCritter && CRIT[c.kind].fly)) return false;      // a hopper or a frog in mid-leap stays awake
+  if (c.kind === 'ladybug' && c.st === 2) return false;      // already flying off
+  if (c.kind === 'caterpillar' && c.st === 2) return false;      // in a cocoon
+  if (c.kind === 'centipede' && c.st === 1) return false;      // slinking away
+  if (c.kind === 'frog' && c.leaving) return false;
+  return true;
+}
+function tickNeeds(c, dt) {
+  const nd = NEED[c.kind];
+  if (c.kind === 'caterpillar' && c.st === 2) { c.asleep = false; return; }      // inside a cocoon nothing is felt
+  const hurt = c.hurt > 0, ci = c.cell, open = (c.y | 0) < surf[c.x | 0];
+  const bad = fire[ci] || lava[ci] || toxic[ci] > 40 || (water[ci] > 4 && (!open || c.isSpider));      // a puddle on the surface is no disaster; a flooded tunnel is
+  c.old = c.age > c.life * 0.85;
+  // the body
+  c.hunger = Math.min(1.5, c.hunger + (dt / nd.eat) * (c.asleep || c.shell ? 0.35 : 1));      // asleep, or sealed in its shell, it burns less
+  c.thirst = Math.min(1.5, c.thirst + (dt / nd.drink) * (c.asleep || c.shell ? 0.35 : 1));
+  if (c.asleep) c.sleep = Math.max(0, c.sleep - dt / (nd.rest * 0.3));
+  else c.sleep = Math.min(1.6, c.sleep + (dt / nd.rest) * (c.depr > 0.5 ? 1.6 : 1) * (c.old ? 1.4 : 1));
+  // the surroundings, looked at a few times a second
+  if ((c.scan -= dt) <= 0) {
+    c.scan = 0.3;
+    c.fear = scanFear(c, nd);
+    if (c.isCritter) c.company = scanCompany(c, nd);
+    const hw = humid < nd.wet[0] ? (nd.wet[0] - humid) / nd.wet[0] : humid > nd.wet[1] ? (humid - nd.wet[1]) / (1 - nd.wet[1]) : 0;
+    const tw = tempC < nd.warm[0] ? (nd.warm[0] - tempC) / 12 : tempC > nd.warm[1] ? (tempC - nd.warm[1]) / 12 : 0;
+    c.comfort = Math.min(1, hw + tw);
+  }
+  // stress rises quickly and fades slowly
+  let s = c.fear * 0.5 + c.comfort * 0.04;
+  if (hurt) s += 6;
+  if (bad) s += 8;
+  if (c.crowd) s += 0.12;
+  if (c.hunger > 0.7) s += 0.03;
+  if (c.thirst > 0.7) s += 0.03;
+  if (c.sleep > 1.2) s += 0.04;
+  if (c.depr > 0.6) s += 0.02;
+  if (open && (stormT > 0 || windT > 0)) s += 0.05;
+  c.stress = clamp(c.stress + (s - (c.asleep ? 0.12 : 0.07)) * dt, 0, 1);
+  // company
+  if (nd.greg > 0) { if (c.company) c.lone = Math.max(0, c.lone - dt / 6); else c.lone = Math.min(1.2, c.lone + (dt / 240) * nd.greg); }
+  // depression: what is left when stress, hunger, thirst, loneliness or discomfort last too long
+  let d = 0;
+  if (c.stress > 0.5) d += (c.stress - 0.5) / 45;
+  if (c.hunger > 0.85) d += (c.hunger - 0.85) / 0.4 / 50;
+  if (c.thirst > 0.85) d += (c.thirst - 0.85) / 0.4 / 50;
+  if (c.sleep > 1.3) d += 1 / 60;
+  if (c.lone > 0.6) d += ((c.lone - 0.6) / 0.4 / 60) * nd.greg;
+  if (c.comfort > 0.5) d += (c.comfort - 0.5) / 0.5 / 60;
+  if (d > 0) c.depr = Math.min(1.2, c.depr + d * dt);
+  else if (c.stress < 0.25 && c.hunger < 0.5 && c.thirst < 0.5 && c.sleep < 0.9 && c.lone < 0.6) c.depr = Math.max(0, c.depr - dt / 45);
+  // what a need that is never met costs
+  c.cause = '';
+  if (c.depr >= 1) { c.hp -= (c.maxHp * dt) / 30; c.cause = 'DEPRESSION'; }
+  else if (c.hunger >= 1) { c.hp -= (c.maxHp * dt) / 18; c.cause = 'STARVED'; }
+  else if (c.thirst >= 1) { c.hp -= (c.maxHp * dt) / 18; c.cause = 'THIRST'; }
+  else if (c.sleep >= 1.5) { c.hp -= (c.maxHp * dt) / 25; c.cause = 'EXHAUSTION'; }
+  // falling asleep, waking up
+  if (c.asleep) { if ((c.sleep <= 0.02 && !sleepTime(c, nd)) || c.stress > 0.9 || hurt || c.hunger > 0.85 || c.thirst > 0.85) c.asleep = false; }
+  else if (canSleep(c) && c.stress < 0.8 && (c.sleep >= 1.25 || (c.sleep > 0.3 && (sleepTime(c, nd) || (nd.night === 0 && c.sleep >= 1))))) { c.asleep = true; c.zt = 0.4; }
+  // old, hungry and depressed animals are slow; one that has given up stays where it is
+  c.pace = (c.depr >= 1 ? 0 : c.depr > 0.5 ? 0.55 : 1) * (c.old ? 0.65 : 1) * (c.hunger >= 1 || c.thirst >= 1 ? 0.75 : 1);
 }
 function critStep(c, dirX) {      // aim at the next column along the surface; false at a wall or a gap
   const tx = (c.x | 0) + dirX;
@@ -2769,7 +2979,7 @@ function pushHist(c) {
 }
 function moveBurrow(c, dx, dy, sp) {      // crawl through soil, opening a one-tile tunnel as it goes
   const d = Math.hypot(dx, dy);
-  if (d < 0.05) return;
+  if (d < 0.05 || sp <= 0) return;
   const ok = (nx, ny) => { const j = (nx | 0) + (ny | 0) * TW; return nx > 3 && nx < TW - 4 && ny > 3 && ny < TH - DRAIN - 3 && !water[j] && !lava[j] && tile[j] !== T_BEDROCK && (!tile[j] || DIGGABLE[tile[j]]); };
   let nx = c.x + (dx / d) * sp, ny = c.y + (dy / d) * sp;
   if (!ok(nx, ny)) { if (ok(nx, c.y)) ny = c.y; else if (ok(c.x, ny)) nx = c.x; else return; }
@@ -2779,7 +2989,7 @@ function moveBurrow(c, dx, dy, sp) {      // crawl through soil, opening a one-t
   c.x = nx; c.y = ny; c.anim += sp * 2;
   pushHist(c);
 }
-function spawnBurrower(kind, x, y) {      // worms and centipedes start inside the soil, with their first tunnel dug
+function spawnBurrower(kind, x, y) {      // a centipede starts inside the soil, with its first tunnel dug
   x = clamp(x | 0, 4, TW - 5); y = clamp(y | 0, 4, TH - DRAIN - 4);
   for (let k = 0; k < 8 && tile[x + y * TW] && !DIGGABLE[tile[x + y * TW]]; k++) y++;
   if (tile[x + y * TW]) digCell(x, y);
@@ -2819,11 +3029,15 @@ function tickAphid(c, dt) {
     c.t = 4 + rand() * 5;
     const cells = bushCells(b);
     if (cells.length) { const j = cells[(rand() * cells.length) | 0]; c.gx = (j % TW) + 0.3 + rand() * 0.4; c.gy = ((j / TW) | 0) + 0.3 + rand() * 0.4; }
-    if (c.honey < 2 && rand() < 0.15) c.honey++;
-    if (c.age > 30 && rand() < 0.1 * (0.4 + humid) && aphidCount(c.plant) < 8) { const k = spawnCritter('aphid', c.x, c.y); k.plant = c.plant; k.gx = c.x; k.gy = c.y; }
+    if (c.stress < 0.5) {      // sap is food and drink at once - but a frightened aphid stops feeding
+      const sap = cells.length ? 0.3 : 0.12;      // a bush that has lost its leaves still has sap in its stems
+      feed(c, sap); drink(c, sap);
+      if (c.honey < 2 && rand() < 0.15) c.honey++;
+      if (c.age > 30 && c.hunger < 0.5 && c.depr < 0.4 && c.stress < 0.4 && rand() < 0.1 * (0.4 + humid) && aphidCount(c.plant) < 8) { const k = spawnCritter('aphid', c.x, c.y); k.plant = c.plant; k.gx = c.x; k.gy = c.y; }
+    }
   }
   const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
-  if (d > 0.02) { const s = Math.min(d, 0.8 * dt); c.x += (dx / d) * s; c.y += (dy / d) * s; c.anim += dt * 6; }
+  if (d > 0.02) { const s = Math.min(d, 0.8 * dt * c.pace); c.x += (dx / d) * s; c.y += (dy / d) * s; c.anim += dt * 6; }
 }
 function tickLadybug(c, dt) {
   if (c.st === 2) {      // flying off through the lid
@@ -2833,28 +3047,35 @@ function tickLadybug(c, dt) {
     return;
   }
   if (c.hurt > 0) { c.st = 2; c.foe = false; c.vx = c.face * 5; c.vy = -7; return; }
+  sip(c, dt);
   if ((c.t -= dt) <= 0) {
     c.t = 1.5 + rand();
-    let best = null, bd = 70 * 70;
-    for (const o of critters) { if (o.kind !== 'aphid' || o.dead) continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }
-    c.ref = best; c.foe = !!best;
+    let best = null, bd = 90 * 90;
+    if (c.hunger > 0.25 && c.depr < 1) for (const o of critters) { if (o.kind !== 'aphid' || o.dead || o.y < surf[o.x | 0] - 2.6) continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }      // only a hungry ladybug hunts, and only aphids it can climb to
+    c.ref = best; c.foe = !!best; c.wait = 0;
   }
   const ap = c.ref;
-  if (ap && !ap.dead) {
-    if (Math.abs(ap.x - c.x) < 1.1 && Math.abs(ap.y - c.y) < 1.6) {
+  if (ap && !ap.dead && ap.y < surf[ap.x | 0] - 2.6) { c.ref = null; c.foe = false; c.t = 0; }      // it has crawled out of reach
+  else if (ap && !ap.dead) {
+    if ((c.wait += dt) > 25) { c.ref = null; c.foe = false; c.t = 0; }      // it cannot get to this one: look for another
+    else if (Math.abs(ap.x - c.x) < 1.1 && Math.abs(ap.y - c.y) < 1.6) {
       if (c.cd <= 0) {
-        c.cd = 2.2; killCritter(ap, true); c.eat++;
+        c.cd = 2.2; killCritter(ap, true); c.eat++; feed(c, 0.34);
         burst(ap.x * TP, ap.y * TP, 2, 0x6db33f, 30);
+        for (const o of critters) if (o.kind === 'aphid' && !o.dead && d2(o, ap) < 25) o.stress = Math.min(1, o.stress + 0.4);      // alarm pheromone: the rest of the herd knows
         if (c.eat >= 4) { c.st = 2; c.foe = false; c.vx = c.face * 5; c.vy = -7; }
       }
     } else if (c.arrived) { c.tx = ap.x; c.ty = ap.y; }
-  } else if (c.arrived && rand() < 0.05) { if (!critStep(c, c.face)) c.face = -c.face; }
+  } else if (c.thirst > 0.6 && goDrink(c)) { /* on its way to a puddle */ }
+  else if (c.arrived && rand() < 0.05) { if (!critStep(c, c.face)) c.face = -c.face; }
 }
 function tickCaterpillar(c, dt) {
   if (c.st === 2) {      // cocoon
     if ((c.t -= dt) <= 0) { const b = spawnCritter('butterfly', c.x, c.y - 0.6); b.gx = c.x; b.gy = Math.max(4, c.y - 5); c.dead = true; burst(c.x * TP, c.y * TP, 6, 0xf3e6c8, -10); }
     return;
   }
+  if (c.stress > 0.6 || c.depr >= 1) { c.t = Math.max(c.t, 0.4); return; }      // ants are about: it freezes and waits
+  sip(c, dt);      // dew on the leaves
   if ((c.t -= dt) <= 0) {
     c.t = 1.2 + rand() * 1.5;
     const cx = c.x | 0, cy = c.y | 0;
@@ -2868,32 +3089,49 @@ function tickCaterpillar(c, dt) {
   }
   if (c.st === 1 && c.arrived && Math.abs(c.gx - c.x) < 0.8 && Math.abs(c.gy - c.y) < 0.8) {
     const i = (c.gx | 0) + (c.gy | 0) * TW, d = decor[i];
-    if (d && d !== D_TRUNK) { decor[i] = 0; markDirty(c.gx | 0, c.gy | 0); burst(c.gx * TP, c.gy * TP, 2, 0x57a845, 30); c.eat++; }
+    if (d && d !== D_TRUNK) { decor[i] = 0; markDirty(c.gx | 0, c.gy | 0); burst(c.gx * TP, c.gy * TP, 2, 0x57a845, 30); c.eat++; feed(c, 0.34); drink(c, 0.2); }
     c.st = 0; c.t = 1.5 + rand() * 1.5;
-    if (c.eat >= 7) { c.st = 2; c.t = 12; c.tx = c.x; c.ty = c.y; }
+    if (c.eat >= 7) { c.st = 2; c.t = 12; c.tx = c.x; c.ty = c.y; c.asleep = false; }
   }
 }
-function flowerSpot() {      // a random flower head, or a random spot above the ground
-  for (let k = 0; k < 12; k++) {
-    const x = 4 + ((rand() * (TW - 8)) | 0), y = surf[x] - 1 - ((rand() * 4) | 0);
-    if (y > 1 && decor[x + y * TW] >= D_BUD) return x + y * TW;
+function flowerSpot(c) {      // a flower head if one can be found, else any plant, else a random spot above the ground - the nearest of a handful
+  let best = -1, bd = 1e9, leaf = -1, ld = 1e9;
+  for (let k = 0; k < 10; k++) {
+    const x = 4 + ((rand() * (TW - 8)) | 0), top = surf[x];
+    for (let y = Math.max(1, top - 8); y < top; y++) {
+      const i = x + y * TW, d = decor[i];
+      if (!d || d === D_TRUNK) continue;
+      const dd = c ? (x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) : 0;
+      if (d >= D_BUD) { if (dd * 0.4 < bd) { bd = dd * 0.4; best = i; } }      // a flower is worth twice the flight
+      else if (dd < ld) { ld = dd; leaf = i; }
+    }
   }
+  if (best >= 0) return best;
+  if (leaf >= 0) return leaf;
   const x = 6 + ((rand() * (TW - 12)) | 0);
   return x + Math.max(3, surf[x] - 3 - ((rand() * 6) | 0)) * TW;
 }
-function tickFlyer(c, dt, sits, sleeps, seedChance) {      // butterflies and bees: flutter from flower to flower
-  if (c.st === 1) { if ((c.t -= dt) <= 0) { c.st = 0; const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2; } return; }
-  if (c.st === 2) { if (light > 0.3 || lampOn) c.st = 0; return; }
-  if (sleeps && light < 0.15 && !lampOn) { c.st = 2; return; }
+function flyTo(c) {      // the next flower or leaf, with time enough to reach it
+  const j = flowerSpot(c);
+  c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2;
+  c.t = 2 + rand() * 3 + Math.hypot(c.gx - c.x, c.gy - c.y) / CRIT[c.kind].sp;
+}
+function tickFlyer(c, dt, sits, seedChance) {      // butterflies and bees: flutter from flower to flower
+  if (c.st === 1) { if ((c.t -= dt) <= 0) { c.st = 0; flyTo(c); } return; }      // sitting on a flower
+  const here = decor[(c.x | 0) + (c.y | 0) * TW];
+  if ((rain > 0.4 || windT > 0) && here && here !== D_TRUNK) { c.st = 1; c.t = 2 + rand() * 2; return; }      // bad weather: it lands on a leaf and clings on
+  if (c.thirst > 0.6) { const s = drinkSpot(c, 30); if (s >= 0) { c.gx = (s % TW) + 0.5; c.gy = ((s / TW) | 0) - 0.2; } }      // thirsty: down to the nearest puddle
   const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
   if (d < 0.35) {
-    const i = (c.gx | 0) + (c.gy | 0) * TW;
-    if (decor[i] >= D_BUD) { c.st = 1; c.t = sits + rand() * sits; if (rand() < seedChance) spawnItem(I_SEED, c.gx + rand() - 0.5, surf[c.gx | 0] - 0.6); }
-    const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2;
+    const i = (c.gx | 0) + (c.gy | 0) * TW, dc = decor[i];
+    if (water[i + TW] > 0) { c.st = 1; c.t = 1.5; drink(c, 0.6); }      // a puddle
+    else if (dc >= D_BUD) { c.st = 1; c.t = sits + rand() * sits; feed(c, 0.6); drink(c, 0.6); if (rand() < seedChance) spawnItem(I_SEED, c.gx + rand() - 0.5, surf[c.gx | 0] - 0.6); }      // nectar
+    else if (dc && dc !== D_TRUNK && (c.hunger > 0.3 || c.thirst > 0.3)) { feed(c, 0.3); drink(c, 0.3); }      // a leaf will do when there is no flower
+    flyTo(c);
     return;
   }
-  if ((c.t -= dt) <= 0) { c.t = 2 + rand() * 3; const j = flowerSpot(); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2; }
-  const sp = CRIT[c.kind].sp, w = Math.sin(c.age * 7 + c.id) * 1.6;
+  if ((c.t -= dt) <= 0) flyTo(c);
+  const sp = CRIT[c.kind].sp * c.pace, w = Math.sin(c.age * 7 + c.id) * 1.6;
   c.x = clamp(c.x + ((dx / d) * sp + w) * dt, 3, TW - 4);
   c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 5 + c.id) * 1.1) * dt, 3, TH - 14);
   if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
@@ -2902,49 +3140,52 @@ function tickFlyer(c, dt, sits, sleeps, seedChance) {      // butterflies and be
 function tickSnail(c, dt) {
   if (c.shell) { if ((c.t -= dt) <= 0) c.shell = false; return; }
   if (c.hurt > 0) { c.shell = true; c.t = 6; return; }
-  c.sp = 0.35 + 0.6 * humid;      // snails like it damp
+  if (c.stress > 0.6) { c.shell = true; c.t = 3 + rand() * 2; return; }      // an ant is sniffing about: it pulls in its horns
+  if (humid < 0.3) { c.shell = true; c.t = 8 + rand() * 8; return; }      // too dry: it seals itself in until it is damper
+  if (humid > 0.3) drink(c, dt / 15); else sip(c, dt);      // it drinks through its skin
+  c.sp = (0.35 + 0.6 * humid) * c.pace;      // snails like it damp
   if (c.arrived && (c.t -= dt) <= 0) {
     c.t = 0.6 + rand() * 2.5;
     if (rand() < 0.12) c.face = -c.face;
     if (!critStep(c, c.face)) c.face = -c.face;
-    for (const it of items) if (!it.dead && !it.stored && (it.kind === I_LEAF || it.kind === I_BERRY) && Math.abs(it.x - c.x) < 0.9 && Math.abs(it.y - c.y) < 2) { it.dead = true; burst(it.x * TP, it.y * TP, 3, 0x57a845, 30); c.eat++; break; }
+    if (c.hunger > 0.3 && c.depr < 1) {
+      if (eatItem(c, [I_LEAF, I_BERRY], 0.5)) c.t = 2.5;
+      else if (c.hunger > 0.5 && graze(c, 2)) { c.eat++; feed(c, 0.3); c.t = 2; }
+    }
   }
-}
-function tickWorm(c, dt) {
-  if ((c.t -= dt) <= 0) {
-    c.t = 0.6 + rand() * 1.4;
-    const depth = c.y - ground[clamp(c.x | 0, 0, TW - 1)];
-    let dy = Math.round((rand() - 0.5) * 1.6);
-    if (rand() < 0.08) c.face = -c.face;
-    if (c.st === 0 && humid > 0.72 && depth < 14 && rand() < 0.3) { c.st = 1; c.wait = 12 + rand() * 10; }      // after rain they come up for a while
-    if (c.st === 1) { dy = depth < 1.5 ? 0 : -1; if (depth < 1.5 && (c.wait -= 2) <= 0) c.st = 0; }
-    else if (depth < 2) dy = 1;
-    else if (depth > 70 || c.y > TH - DRAIN - 5) dy = -1;
-    c.gx = c.face; c.gy = dy;
-  }
-  moveBurrow(c, c.gx, c.gy, 1.4 * dt);
 }
 function tickHopper(c, dt) {
   if (tickHop(c, dt)) return;
+  if (c.pace === 0) return;
+  sip(c, dt);
   if ((c.t -= dt) > 0) return;
-  let scared = false;
+  let scared = c.stress > 0.6;
   for (const a of ants) { if (!a.dead && Math.abs(a.x - c.x) < 3.5 && Math.abs(a.y - c.y) < 3) { scared = true; break; } }
-  if (!scared && (light < 0.3 || rand() < 0.6)) { c.t = 1 + rand() * 3; return; }
+  if (!scared) {
+    if (c.hunger > 0.4 && c.depr < 1) {      // grass and leaves
+      if (eatItem(c, [I_LEAF, I_BERRY], 0.45)) { c.t = 1.5 + rand() * 2; return; }
+      if (graze(c, 3)) { c.eat++; feed(c, 0.35); c.t = 1.5 + rand() * 2; return; }
+    }
+    if (c.thirst > 0.6) { const s = drinkSpot(c, 30); if (s >= 0 && Math.abs((s % TW) - c.x) > 1.5) { c.face = (s % TW) > c.x ? 1 : -1; hopTo(c, clamp((s % TW) + (rand() - 0.5) * 2, 3, TW - 4), 14); return; } }
+    if (light < 0.3 || rand() < 0.6) { c.t = (1 + rand() * 3) / c.pace; return; }
+  }
   for (let k = 0; k < 6; k++) {
-    const d = (scared ? c.face : rand() < 0.5 ? -1 : 1) * (5 + rand() * 7), tx = clamp(Math.round(c.x + d), 3, TW - 4);
+    const d = (scared ? c.face : rand() < 0.5 ? -1 : 1) * (5 + rand() * 7) * (scared ? 1 : c.pace), tx = clamp(Math.round(c.x + d), 3, TW - 4);
     if (surfaceCell(tx) >= 0 || k === 5) { c.face = tx > c.x ? 1 : -1; hopTo(c, tx, 14); break; }
   }
 }
 function tickBeetle(c, dt) {
+  sip(c, dt);
   if (c.arrived && (c.t -= dt) <= 0) {
     c.t = 1 + rand() * 3;
     if (c.st === 0) {      // walk to a tree and feed on its sap
       let best = null, bd = 1e9;
       for (const t of trees) { if (t.dead) continue; const d = Math.abs(t.x - c.x); if (d < bd) { bd = d; best = t; } }
       if (best && bd > 2) { c.face = best.x > c.x ? 1 : -1; c.st = 1; }
-      else if (best) { c.st = 2; c.t = 8 + rand() * 14; }
+      else if (best) { c.st = 2; c.t = 8 + rand() * 14; feed(c, 0.5); drink(c, 0.5); }
+      else if (c.hunger > 0.5 && c.depr < 1 && graze(c, 2)) { c.eat++; feed(c, 0.25); }      // no tree left: it chews on whatever grows
     }
-    if (c.st === 1) { if (!critStep(c, c.face)) { c.face = -c.face; c.st = 0; } }
+    if (c.st === 1) { if (!critStep(c, c.face)) { c.face = -c.face; c.st = 0; } else if (c.hunger > 0.75 && c.depr < 1 && graze(c, 2)) { c.eat++; feed(c, 0.25); } }
     else if (c.st === 2) { c.st = 0; c.face = rand() < 0.5 ? -1 : 1; }
   }
 }
@@ -2956,90 +3197,119 @@ function tickCentipede(c, dt) {
     return;
   }
   c.foe = true; c.danger = true;
+  if (humid > 0.3) drink(c, dt / 15);      // it drinks the moisture of the soil
   if ((c.t -= dt) <= 0) {
     c.t = 0.6 + rand() * 0.3;
     let best = null, bd = 169;
-    for (const a of ants) { if (a.dead || a.role === R_QUEEN) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }
+    if (c.hunger > 0.2 && c.depr < 1) for (const a of ants) { if (a.dead || a.role === R_QUEEN) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }      // only a hungry centipede hunts
     c.ref = best;
     if (!best) { c.gx = clamp(c.x + c.face * 6, 5, TW - 6); c.gy = clamp(c.y + (rand() - 0.5) * 4, ground[clamp(c.x | 0, 0, TW - 1)] + 3, TH - DRAIN - 5); }
   }
   const r = c.ref;
   if (r && !r.dead) {
     c.gx = r.x; c.gy = r.y;
-    if (d2(c, r) < 2 && c.cd <= 0) { c.cd = 0.8; hurtAnt(r, 7); c.eat++; if (c.eat >= 4) { c.st = 1; c.t = 12; } }
+    if (d2(c, r) < 2 && c.cd <= 0) { c.cd = 0.8; hurtAnt(r, 7); c.eat++; feed(c, 0.25); if (c.eat >= 4) { c.st = 1; c.t = 12; } }
   }
-  moveBurrow(c, c.gx - c.x, c.gy - c.y, 2.4 * dt);
+  moveBurrow(c, c.gx - c.x, c.gy - c.y, 2.4 * dt * c.pace);
 }
 function tickFrog(c, dt) {
   c.foe = true; c.danger = true;
   if (c.tongue > 0) { c.tongue -= dt; if (c.tongue <= 0) c.st = 0; }
   if (tickHop(c, dt)) return;
   if (c.leaving && (c.x < 5 || c.x > TW - 6)) { c.dead = true; return; }
+  if (c.pace === 0 && !c.leaving) return;
+  if (humid > 0.35 || rain > 0.3 || water[c.cell] > 0) drink(c, dt / 6);      // a frog drinks through its skin
   if ((c.t -= dt) > 0) return;
   c.t = 0.35 + rand() * 0.25;
   let best = null, bd = 4.8 * 4.8;
-  for (const a of ants) { if (a.dead || a.flying) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }      // the tongue does not reach a winged ant in the air
-  for (const o of critters) { if (o.dead || !CRIT[o.kind].fly || o.kind === 'firefly') continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }
+  if (c.hunger > 0.2 && c.depr < 1) {      // only a hungry frog goes hunting
+    for (const a of ants) { if (a.dead || a.flying) continue; const d = d2(c, a); if (d < bd) { bd = d; best = a; } }      // the tongue does not reach a winged ant in the air
+    for (const o of critters) { if (o.dead || !CRIT[o.kind].fly || o.kind === 'firefly') continue; const d = d2(c, o); if (d < bd) { bd = d; best = o; } }
+  }
   if (best && c.cd <= 0) {      // the tongue
     c.cd = 3 + rand() * 2.5; c.tongue = 0.2; c.st = 1; c.gx = best.x; c.gy = best.y;
     if (best.isAnt) killAnt(best); else killCritter(best, true);
-    c.eat++; c.meals++;
+    c.eat++; c.meals++; feed(c, 0.3);
     if (c.meals >= 4) c.leaving = true;      // four meals and it is full: it leaves the tank
   } else if (c.leaving || c.eat > 0 && rand() < 0.04 || (c.wait -= 1) <= 0) {
     const e = colonies[0].entrance >= 0 ? colonies[0].entrance % TW : TW >> 1;
-    let tx = c.leaving ? (c.x < TW / 2 ? 3 : TW - 4) : clamp(c.x + (rand() < 0.5 ? -1 : 1) * (10 + rand() * 16), 5, TW - 6);
-    if (!c.leaving && Math.abs(tx - e) < 30) tx = clamp(e + (tx > e ? 34 : -34), 5, TW - 6);
+    const keen = c.hunger > 0.6;      // a hungry frog goes where the ants are
+    let tx = c.leaving ? (c.x < TW / 2 ? 3 : TW - 4) : keen ? clamp(e + (rand() < 0.5 ? -1 : 1) * (6 + rand() * 16), 5, TW - 6) : clamp(c.x + (rand() < 0.5 ? -1 : 1) * (10 + rand() * 16), 5, TW - 6);
+    if (!c.leaving && Math.abs(tx - e) < (keen ? 8 : 30)) tx = clamp(e + (tx > e ? (keen ? 10 : 34) : -(keen ? 10 : 34)), 5, TW - 6);
     hopTo(c, tx, 13); c.wait = 20 + rand() * 20; c.eat = c.leaving ? c.eat : 0;
   }
 }
 function tickFly(c, dt) {
   if (c.st === 1) { if ((c.t -= dt) <= 0) c.st = 0; return; }
+  sip(c, dt);
   if ((c.t -= dt) <= 0 || c.arrived) {
     c.t = 1.5 + rand() * 2.5;
+    if (c.thirst > 0.6) { const s = drinkSpot(c, 30); if (s >= 0) { c.gx = (s % TW) + 0.5; c.gy = ((s / TW) | 0) - 0.3; c.arrived = false; return; } }
     let best = null, bd = 60 * 60;
-    for (const it of items) { if (it.dead || it.stored) continue; const d = d2(c, it); if (d < bd) { bd = d; best = it; } }
+    if (c.hunger > 0.3 && c.depr < 1) for (const it of items) { if (it.dead || it.stored) continue; const d = d2(c, it); if (d < bd) { bd = d; best = it; } }      // a hungry fly looks for something to eat
     if (best && rand() < 0.7) { c.gx = best.x; c.gy = best.y - 0.5; }
     else { c.gx = clamp(c.x + (rand() * 2 - 1) * 20, 4, TW - 5); c.gy = clamp(surf[c.gx | 0] - 2 - rand() * 12, 3, TH - 20); }
     c.arrived = false;
   }
   const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy);
-  if (d < 0.3) { c.arrived = true; if (rand() < 0.6) { c.st = 1; c.t = 2 + rand() * 3; } return; }
-  const sp = CRIT.fly.sp, w = Math.sin(c.age * 13 + c.id) * 3;
+  if (d < 0.3) {
+    c.arrived = true;
+    let food = water[(c.gx | 0) + ((c.gy | 0) + 1) * TW] > 0;
+    for (const it of items) if (!it.dead && !it.stored && Math.abs(it.x - c.x) < 0.8 && Math.abs(it.y - c.y) < 1.2) { food = true; break; }
+    if (food) { c.st = 1; c.t = 2 + rand() * 3; feed(c, 0.6); drink(c, 0.6); }
+    else if (rand() < 0.4) { c.st = 1; c.t = 1 + rand() * 2; }
+    return;
+  }
+  const sp = CRIT.fly.sp * c.pace, w = Math.sin(c.age * 13 + c.id) * 3;
   c.x = clamp(c.x + ((dx / d) * sp + w) * dt, 3, TW - 4); c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 11 + c.id) * 2) * dt, 2, TH - 20);
   if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
   c.anim += dt * 16;
 }
-function tickFirefly(c, dt) {
-  if (light > 0.6) { c.dead = true; return; }      // fireflies only come out at night
-  if ((c.t -= dt) <= 0) { c.t = 2 + rand() * 3; c.gx = clamp(c.x + (rand() * 2 - 1) * 14, 4, TW - 5); c.gy = clamp(surf[c.gx | 0] - 2 - rand() * 10, 3, TH - 20); }
-  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy) || 1, sp = CRIT.firefly.sp;
+function tickFirefly(c, dt) {      // fireflies sleep in the grass by day; at night they glow and look for nectar
+  if ((c.t -= dt) <= 0) {
+    c.t = 2 + rand() * 3;
+    if (c.hunger > 0.3 || c.thirst > 0.5) { const j = flowerSpot(c); c.gx = (j % TW) + 0.5; c.gy = ((j / TW) | 0) + 0.2; }
+    else { c.gx = clamp(c.x + (rand() * 2 - 1) * 14, 4, TW - 5); c.gy = clamp(surf[c.gx | 0] - 2 - rand() * 10, 3, TH - 20); }
+  }
+  const dx = c.gx - c.x, dy = c.gy - c.y, d = Math.hypot(dx, dy) || 1, sp = CRIT.firefly.sp * c.pace;
   c.x = clamp(c.x + ((dx / d) * sp + Math.sin(c.age * 2 + c.id) * 0.8) * dt, 3, TW - 4);
   c.y = clamp(c.y + ((dy / d) * sp + Math.cos(c.age * 2.3 + c.id) * 0.6) * dt, 3, TH - 20);
   if (Math.abs(dx) > 0.2) c.face = dx > 0 ? 1 : -1;
   c.anim += dt * 8;
+  if (d < 0.5) {      // hovering at a flower or a leaf: nectar and dew
+    const dc = decor[(c.gx | 0) + (c.gy | 0) * TW];
+    if (dc >= D_BUD) { feed(c, 0.6); drink(c, 0.6); } else if (dc && dc !== D_TRUNK) { feed(c, 0.3); drink(c, 0.3); }
+  }
 }
 function tickWoodlouse(c, dt) {
   if (c.st === 1) { if ((c.t -= dt) <= 0) c.st = 0; return; }      // curled up
+  if (c.stress > 0.6) { c.st = 1; c.t = 2 + rand(); return; }      // an ant is near: it rolls into a ball
+  if (humid > 0.3) drink(c, dt / 15); else sip(c, dt);      // it drinks through its shell
   if (c.arrived && (c.t -= dt) <= 0) {
     c.t = 0.5 + rand() * 1.5;
     if (rand() < 0.1) c.face = -c.face;
     if (!critStep(c, c.face)) c.face = -c.face;
-    for (const it of items) if (!it.dead && !it.stored && (it.kind === I_LEAF || it.kind === I_CORPSE) && Math.abs(it.x - c.x) < 0.9 && Math.abs(it.y - c.y) < 2) { it.dead = true; burst(it.x * TP, it.y * TP, 2, 0x8a847c, 30); c.eat++; c.t = 2.5; break; }
+    if (c.hunger > 0.3 && c.depr < 1) {
+      if (eatItem(c, [I_LEAF, I_CORPSE], 0.4)) c.t = 2.5;
+      else if (c.hunger > 0.6 && graze(c, 1)) { c.eat++; feed(c, 0.2); c.t = 2; }
+    }
   }
 }
 const CRIT_TICK = {
-  aphid: tickAphid, ladybug: tickLadybug, caterpillar: tickCaterpillar, butterfly: (c, dt) => tickFlyer(c, dt, 3, true, 0.3), bee: (c, dt) => tickFlyer(c, dt, 2, true, 0.5),
-  snail: tickSnail, worm: tickWorm, hopper: tickHopper, beetle: tickBeetle, centipede: tickCentipede, frog: tickFrog, fly: tickFly, firefly: tickFirefly, woodlouse: tickWoodlouse,
+  aphid: tickAphid, ladybug: tickLadybug, caterpillar: tickCaterpillar, butterfly: (c, dt) => tickFlyer(c, dt, 3, 0.3), bee: (c, dt) => tickFlyer(c, dt, 2, 0.5),
+  snail: tickSnail, hopper: tickHopper, beetle: tickBeetle, centipede: tickCentipede, frog: tickFrog, fly: tickFly, firefly: tickFirefly, woodlouse: tickWoodlouse,
 };
 function tickCritter(c, dt) {
   const def = CRIT[c.kind];
   c.age += dt; if (c.cd > 0) c.cd -= dt; if (c.hurt > 0) c.hurt -= dt;
   c.cell = (c.x | 0) + (c.y | 0) * TW;
   const ci = c.cell;
-  if (c.age > c.life) { killCritter(c, true); return; }
+  tickNeeds(c, dt);
+  if (c.age > c.life) { c.cause = 'OLD AGE'; dieOf(c); return; }
+  if (c.hp <= 0) { dieOf(c); return; }
   if (!def.fly && !c.air) {
     if (water[ci] > 4 && (c.y | 0) >= surf[c.x | 0]) c.hp -= 6 * dt;      // flooded burrows drown; puddles on the surface do not
-    if (!walk[ci] && c.kind !== 'worm' && c.kind !== 'centipede') {
+    if (!walk[ci] && c.kind !== 'centipede') {
       if (tile[ci]) {      // buried by a mound or a cave-in: scramble up to the surface
         const sc = surfaceCell(clamp(c.x | 0, 2, TW - 3));
         if (sc >= 0) { c.x = (sc % TW) + 0.5; c.y = ((sc / TW) | 0) + 0.1; c.tx = c.x; c.ty = c.y; c.arrived = true; } else c.hp = 0;
@@ -3054,11 +3324,15 @@ function tickCritter(c, dt) {
   if (fire[ci] || lava[ci]) c.hp -= (lava[ci] ? 45 : 14) * dt;
   if (toxic[ci] > 40) c.hp -= 8 * dt;
   if (c.hp <= 0) { killCritter(c); return; }
+  if (c.asleep) {      // asleep: it stays where it is and dreams
+    if ((c.zt -= dt) <= 0) { c.zt = 2.4; floats.push({ x: c.x * TP + 2, y: c.y * TP - 4, txt: 'Z', t: 1.2, col: '#cfe3ff' }); }
+    return;
+  }
   if (windT > 0 && def.fly) c.x = clamp(c.x + windDir * 3 * dt, 3, TW - 4);
   CRIT_TICK[c.kind](c, dt);
-  if (def.fly || c.air || c.kind === 'aphid' || c.kind === 'worm' || c.kind === 'centipede') return;
+  if (def.fly || c.air || c.kind === 'aphid' || c.kind === 'centipede') return;
   const px = c.x;
-  stepToward(c, c.sp * dt);
+  stepToward(c, c.sp * dt * c.pace);
   if (c.x !== px) { c.face = c.x > px ? 1 : -1; c.anim += dt * 8; } else if (c.y !== c.ty) c.anim += dt * 8;
 }
 function surfSpawn(kind, x) {      // put a surface animal on the ground at column x
@@ -3075,7 +3349,7 @@ function spawnCritterAt(kind, wx, wy) {      // the SPAWN tool
     addAphids(best, 3); toast('APHIDS ON THE BUSH');
     return null;
   }
-  if (kind === 'worm' || kind === 'centipede') {
+  if (kind === 'centipede') {
     const x = clamp(wx | 0, 4, TW - 5), y = clamp(wy | 0, 4, TH - DRAIN - 4), yy = y >= ground[x] + 1 ? y : ground[x] + 8;
     if (tile[x + yy * TW] && !DIGGABLE[tile[x + yy * TW]]) { toast('TOO HARD - SOIL ONLY'); return null; }
     if (tile[x + yy * TW]) digCell(x, yy);
@@ -3104,7 +3378,6 @@ function tickWildlife(dt) {      // the tank keeps its own balance: animals come
   if (under('fly') && day && rand() < (ventOn ? 0.3 : 0.1)) spawnCritter('fly', 120 + (rand() * 2 - 1) * 30, 3);
   if (under('firefly') && night && rand() < 0.35) { const x = far(0); spawnCritter('firefly', x + 0.5, Math.max(4, surf[x] - 4 - rand() * 8)); }
   if (under('snail') && rand() < 0.06) surfSpawn('snail', far(14));
-  if (under('worm') && rand() < 0.12) { const x = far(3); spawnBurrower('worm', x, ground[x] + 6 + rand() * 30); }
   if (under('hopper') && day && rand() < 0.08) surfSpawn('hopper', far(10));
   if (under('beetle') && rand() < 0.04) surfSpawn('beetle', far(14));
   if (under('woodlouse') && rand() < 0.12) surfSpawn('woodlouse', far(4));
@@ -3115,7 +3388,6 @@ function seedFauna() {      // the animals that are already at home when a new w
   const e = colonies[0].entrance >= 0 ? colonies[0].entrance % TW : -1;
   const far = (lo) => { for (let k = 0; k < 24; k++) { const x = 6 + ((rand() * (TW - 12)) | 0); if (Math.abs(x - e) >= lo) return x; } return e < TW / 2 ? TW - 8 : 8; };
   for (let k = 0; k < 6; k++) { const b = bushes[(rand() * bushes.length) | 0]; if (b && !b.dead) addAphids(b, 2 + ((rand() * 3) | 0)); }
-  for (let k = 0; k < 4; k++) { const x = far(3); spawnBurrower('worm', x, ground[x] + 6 + rand() * 30); }
   for (const [kind, n, lo] of [['woodlouse', 3, 4], ['snail', 2, 12], ['hopper', 2, 10], ['beetle', 1, 14], ['caterpillar', 2, 6], ['ladybug', 1, 20], ['butterfly', 3, 0], ['fly', 3, 0], ['bee', 1, 0]]) {
     for (let k = 0; k < n; k++) {
       const x = far(lo);
@@ -3752,7 +4024,6 @@ function buildSprites() {
   SPR.critter.shell = fromMap(['..sss..', '.sSSSs.', 'sSSsSSs', 'sSsSSSs', 'sSSSSSs', '.sssss.', 'BBBBBBB'], CP);
   SPR.critter.cocoon = fromMap(['.sss.', 'sSSSs', 'sSSSs', 'sSSSs', 'sSSSs', 'sSSSs', '.sss.'], CP);
   SPR.critter.curled = fromMap(['.eee.', 'eEEEe', 'eEEEE', 'eEEEe', '.eee.'], CP);
-  SPR.critter.worm = fromMap(['ppPppPppPppp'], CP);
   SPR.critter.centipede = fromMap(['kPkPkPkPkPkPk'], CP);
   SPR.clouds = [0, 1, 2].map((k) => {
     const w = 26 + k * 9, c = mk(w, 10), g = c.getContext('2d'), R = mulberry32(77 + k * 13);
@@ -3853,7 +4124,7 @@ function buildCritterIcons() {
     ICONS[name] = o;
   };
   for (const k in SPR.critter) if (Array.isArray(SPR.critter[k]) && k !== 'beetle') icon(k, SPR.critter[k][0]);
-  icon('stag', SPR.critter.beetle[0]); icon('worm', SPR.critter.worm); icon('centipede', SPR.critter.centipede);
+  icon('stag', SPR.critter.beetle[0]); icon('centipede', SPR.critter.centipede);
 }
 function iconURL(name) { return ICONS[name].toDataURL('image/png'); }
 
@@ -4041,23 +4312,23 @@ function drawBolts(b, vx, vy, vw, vh) {
   }
 }
 function blit(b, spr, x, y, vx, vy) { b.drawImage(spr, Math.round(x - spr.width / 2 - vx), Math.round(y - spr.height / 2 - vy)); }
-function drawChain(b, c, vx, vy) {      // worms and centipedes: a chain of segments that follows the path
-  const h = c.hist, cent = c.kind === 'centipede', n = Math.min(cent ? 7 : 5, h.length >> 1), sz = cent ? 3 : 2;
+function drawChain(b, c, vx, vy) {      // a centipede: a chain of segments that follows its path
+  const h = c.hist, n = Math.min(7, h.length >> 1);
   for (let k = n - 1; k >= 0; k--) {
     const x = Math.round(h[k * 2] * TP - vx), y = Math.round(h[k * 2 + 1] * TP - vy);
-    b.fillStyle = (k & 1) ? (cent ? '#5a201c' : '#c07070') : (cent ? '#8a3a34' : '#e8a0a0');
-    b.fillRect(x - (sz >> 1), y - (sz >> 1), sz, sz);
-    if (cent && ((k + (c.anim | 0)) & 1)) { b.fillStyle = '#2a1410'; b.fillRect(x - 2, y + 1, 1, 1); b.fillRect(x + 2, y + 1, 1, 1); }
+    b.fillStyle = (k & 1) ? '#5a201c' : '#8a3a34';
+    b.fillRect(x - 1, y - 1, 3, 3);
+    if ((k + (c.anim | 0)) & 1) { b.fillStyle = '#2a1410'; b.fillRect(x - 2, y + 1, 1, 1); b.fillRect(x + 2, y + 1, 1, 1); }
   }
   const x = Math.round(c.x * TP - vx), y = Math.round(c.y * TP - vy);
-  b.fillStyle = cent ? '#3a1410' : '#a85a5a'; b.fillRect(x - 1, y - 1, sz + 1, sz + 1);
+  b.fillStyle = '#3a1410'; b.fillRect(x - 1, y - 1, 4, 4);
 }
 function drawCritters(b, vx, vy, vw, vh) {
   for (const c of critters) {
     if (c.dead) continue;
     const px = c.x * TP, py = c.y * TP;
     if (px < vx - 40 || px > vx + vw + 40 || py < vy - 40 || py > vy + vh + 40) continue;
-    if (c.kind === 'worm' || c.kind === 'centipede') { drawChain(b, c, vx, vy); continue; }
+    if (c.kind === 'centipede') { drawChain(b, c, vx, vy); continue; }
     const def = CRIT[c.kind];
     let spr = SPR.critter[c.kind][(c.face > 0 ? 0 : 2) + ((c.anim | 0) & 1)], k = def.scale, feet = !(def.fly || c.kind === 'aphid');
     if (c.kind === 'snail' && c.shell) { spr = SPR.critter.shell; feet = true; }
@@ -4067,7 +4338,7 @@ function drawCritters(b, vx, vy, vw, vh) {
     b.drawImage(spr, Math.round(px - w / 2 - vx), feet ? Math.round(py - h + 3 - vy) : Math.round(py - h / 2 - vy), w, h);
     if (c.hurt > 0) { b.fillStyle = '#ffffff'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 2, 4, 3); }
     if (c.kind === 'aphid' && c.honey > 0) { b.fillStyle = '#ffd24a'; b.fillRect(Math.round(px - vx) + 1, Math.round(py - vy) - 3, 1, 1); }
-    if (c.kind === 'firefly' && Math.sin(c.age * 3 + c.id * 1.7) > 0.2) { b.fillStyle = 'rgba(255,240,120,.35)'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 2, 5, 5); b.fillStyle = '#fff6a0'; b.fillRect(Math.round(px - vx), Math.round(py - vy), 1, 1); }
+    if (c.kind === 'firefly' && !c.asleep && Math.sin(c.age * 3 + c.id * 1.7) > 0.2) { b.fillStyle = 'rgba(255,240,120,.35)'; b.fillRect(Math.round(px - vx) - 2, Math.round(py - vy) - 2, 5, 5); b.fillStyle = '#fff6a0'; b.fillRect(Math.round(px - vx), Math.round(py - vy), 1, 1); }
     if (c.kind === 'frog' && c.tongue > 0) {
       const tx = c.gx * TP - vx, ty = c.gy * TP - vy, n = Math.ceil(Math.hypot(tx - px, ty - py)) || 1;
       b.fillStyle = '#e86a8a';
@@ -4828,6 +5099,7 @@ function tapAt(cx, cy) {
   let best = null, bd = 9;
   for (const a of ants) { if (a.dead) continue; const dx = a.x - wx, dy = a.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = a; } }
   for (const c of critters) { if (c.dead) continue; const dx = c.x - wx, dy = c.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = c; } }
+  for (const sp of spiders) { if (sp.dead) continue; const dx = sp.x - wx, dy = sp.y - wy, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = sp; } }
   select(best);
 }
 function zoomAt(cx, cy, f) {
@@ -4909,7 +5181,7 @@ function subOptions(t) {
     { id: 'spider', label: 'SPIDER', icon: 'spider' }, { id: 'rival', label: 'RIVAL COLONY', icon: 'rival' }, { id: 'water', label: 'FLOOD', icon: 'water' }, { id: 'toxic', label: 'TOXIN', icon: 'toxic' }, { sep: 1 },
     { id: 'aphid', label: 'APHIDS', icon: 'aphid' }, { id: 'ladybug', label: 'LADYBUG', icon: 'ladybug' }, { id: 'caterpillar', label: 'CATERPILLAR', icon: 'caterpillar' }, { id: 'butterfly', label: 'BUTTERFLY', icon: 'butterfly' },
     { id: 'bee', label: 'BEE', icon: 'bee' }, { id: 'fly', label: 'FLY', icon: 'fly' }, { id: 'firefly', label: 'FIREFLY', icon: 'firefly' }, { id: 'snail', label: 'SNAIL', icon: 'snail' }, { id: 'hopper', label: 'GRASSHOPPER', icon: 'hopper' },
-    { id: 'beetle', label: 'STAG BEETLE', icon: 'stag' }, { id: 'woodlouse', label: 'WOODLOUSE', icon: 'woodlouse' }, { id: 'worm', label: 'EARTHWORM', icon: 'worm' }, { id: 'centipede', label: 'CENTIPEDE', icon: 'centipede' }, { id: 'frog', label: 'FROG', icon: 'frog' }];
+    { id: 'beetle', label: 'STAG BEETLE', icon: 'stag' }, { id: 'woodlouse', label: 'WOODLOUSE', icon: 'woodlouse' }, { id: 'centipede', label: 'CENTIPEDE', icon: 'centipede' }, { id: 'frog', label: 'FROG', icon: 'frog' }];
   if (t === 'beacon') return [{ id: 'b0', label: 'DIG HERE', icon: 'bdig' }, { id: 'b1', label: 'GATHER HERE', icon: 'bgather' }, { id: 'b2', label: 'ATTACK HERE', icon: 'battack' }];
   if (t === 'power') return [{ id: 'p_bolt', label: 'LIGHTNING', icon: 'bolt' }, { id: 'p_meteor', label: 'METEOR', icon: 'meteor' }, { id: 'p_quake', label: 'QUAKE', icon: 'quake' },
     { id: 'p_tornado', label: 'TORNADO', icon: 'tornado' }, { id: 'p_storm', label: 'STORM', icon: 'storm' }, { id: 'p_wind', label: 'WIND', icon: 'wind' }, { sep: 1 },
@@ -4988,7 +5260,7 @@ function pickSub(id) {
 function select(a) {
   selected = a;
   if (!a) follow = false;
-  else $('in-ic').src = a.isCritter ? iconURL(a.kind === 'beetle' ? 'stag' : a.kind) : iconURL(a.col ? 'rival' : a.role === R_WORKER ? 'worker' : a.role === R_SOLDIER ? 'soldier' : 'queen');
+  else $('in-ic').src = a.isSpider ? iconURL('spider') : a.isCritter ? iconURL(a.kind === 'beetle' ? 'stag' : a.kind) : iconURL(a.col ? 'rival' : a.role === R_WORKER ? 'worker' : a.role === R_SOLDIER ? 'soldier' : 'queen');
   updateInspect();
 }
 function antJob(a) {      // what an ant is at this time of its life
@@ -5004,11 +5276,13 @@ function updateInspect() {
   if (!selected || selected.dead) { el.classList.add('hide'); if (selected) { selected = null; follow = false; } return; }
   el.classList.remove('hide');
   const a = selected;
-  if (a.isCritter) {
-    $('in-role').textContent = CRIT[a.kind].name;
-    $('in-task').textContent = critState(a);
-    $('in-carry').textContent = a.kind === 'aphid' ? (a.honey > 0 ? 'HONEYDEW READY' : 'NO HONEYDEW YET') : 'NOTHING';
-    $('in-need').textContent = (a.kind === 'aphid' ? 'ON A BUSH' : a.air ? 'IN THE AIR' : 'ON THE GROUND') + (a.age > a.life * 0.85 ? ' · OLD' : '');
+  if (a.isCritter || a.isSpider) {
+    $('in-role').textContent = a.isSpider ? 'SPIDER' : CRIT[a.kind].name;
+    $('in-task').textContent = a.isSpider ? spiderState(a) : critState(a);
+    $('in-carry-k').textContent = 'EATEN';
+    $('in-carry').textContent = a.kind === 'aphid' ? (a.honey > 0 ? 'HONEYDEW READY' : 'NO HONEYDEW YET') : a.eat ? a.eat + (a.eat === 1 ? ' MEAL' : ' MEALS') : 'NOTHING YET';
+    $('in-need').textContent = needWords(a);
+    $('in-mood').textContent = moodWords(a);
     $('in-age').textContent = 'AGE ' + Math.round((a.age / a.life) * 100) + '% OF ITS LIFE';
   } else {
     $('in-role').textContent = (a.col ? 'RIVAL ' : '') + (a.big ? 'GIANT ' : '') + ROLE_NAME[a.role];
@@ -5019,8 +5293,10 @@ function updateInspect() {
     else if (a.task === TK_ACT) task = ACT_NAME[a.act];
     else if (a.task === TK_TOFOOD && a.carry === I_LEAF && colonies[0].fungusCh) task = 'TAKING A LEAF TO THE GARDEN';
     $('in-task').textContent = task;
+    $('in-carry-k').textContent = 'CARRY';
     $('in-carry').textContent = a.carry ? ITEM_NAME[a.carry] : 'NOTHING';
     $('in-need').textContent = (a.hunger > 0.8 ? 'HUNGRY' : a.hunger > 0.4 ? 'PECKISH' : 'FED') + ' · ' + (a.task === TK_REST ? 'ASLEEP' : a.rest > 1 ? 'TIRED' : a.rest > 0.6 ? 'WEARY' : 'RESTED') + (a.age > a.life * 0.85 ? ' · OLD' : '') + (a.sick > 3 ? ' · SICK' : '');
+    $('in-mood').textContent = antMood(a);
     $('in-age').textContent = antJob(a) + (a.role === R_SOLDIER ? ' · ACID ' + a.acid + '/3' : a.crop > 0 ? ' · CROP FULL' : '') + ' · ' + Math.floor(a.age) + 'S';
   }
   const f = a.hp / a.maxHp;
@@ -5028,14 +5304,42 @@ function updateInspect() {
   $('in-hp').style.background = f > 0.5 ? 'var(--leaf)' : f > 0.25 ? 'var(--amber)' : 'var(--red)';
   $('in-follow').classList.toggle('on', follow);
 }
+function needWords(c) {      // the body: what it wants right now
+  const w = [];
+  if (c.hunger >= 1) w.push('STARVING'); else if (c.hunger > 0.6) w.push('HUNGRY'); else if (c.hunger < 0.3) w.push('FED');
+  if (c.thirst >= 1) w.push('PARCHED'); else if (c.thirst > 0.6) w.push('THIRSTY'); else if (c.thirst < 0.3) w.push('QUENCHED');
+  if (c.asleep) w.push('ASLEEP'); else if (c.sleep >= 1) w.push('EXHAUSTED'); else if (c.sleep > 0.6) w.push('TIRED'); else if (c.sleep < 0.3) w.push('RESTED');
+  return w.join(' · ') || 'CONTENT';
+}
+function moodWords(c) {      // the mind: how it feels
+  const w = [c.stress >= 0.75 ? 'PANICKED' : c.stress > 0.45 ? 'STRESSED' : c.stress > 0.2 ? 'UNEASY' : 'CALM'];
+  if (c.depr >= 1) w.push('GIVEN UP'); else if (c.depr > 0.6) w.push('DEPRESSED'); else if (c.depr > 0.3) w.push('DOWN');
+  if (c.lone > 0.6) w.push('LONELY'); else if (c.crowd) w.push('CROWDED');
+  if (c.comfort > 0.5) w.push('UNCOMFORTABLE');
+  return w.join(' · ');
+}
+function antMood(a) {
+  const w = [a.stress >= 0.75 ? 'PANICKED' : a.stress > 0.45 ? 'STRESSED' : a.stress > 0.2 ? 'UNEASY' : 'CALM'];
+  if (a.depr >= 1) w.push('LISTLESS'); else if (a.depr > 0.6) w.push('DEPRESSED'); else if (a.depr > 0.3) w.push('DOWN');
+  if (a.lone > 0.6) w.push('LONELY');
+  return w.join(' · ');
+}
+function spiderState(s) {
+  if (s.depr >= 1) return 'GIVEN UP - LYING STILL';
+  if (s.asleep) return 'SLEEPING';
+  if (s.rest > 0) return 'DIGESTING A MEAL';
+  if (s.ref && !s.ref.dead) return 'HUNTING AN ANT';
+  return 'WAITING IN ITS LAIR';
+}
 function critState(c) {
-  if (c.kind === 'aphid') return c.tender ? 'BEING MILKED BY AN ANT' : 'SUCKING SAP';
+  if (c.depr >= 1) return 'GIVEN UP - LYING STILL';
+  if (c.asleep) return 'SLEEPING';
+  if (c.kind === 'aphid') return c.tender ? 'BEING MILKED BY AN ANT' : c.stress > 0.5 ? 'ALARMED' : 'SUCKING SAP';
   if (c.kind === 'ladybug') return c.st === 2 ? 'FLYING AWAY' : c.ref && !c.ref.dead ? 'HUNTING APHIDS' : 'LOOKING FOR APHIDS';
-  if (c.kind === 'caterpillar') return c.st === 2 ? 'IN A COCOON' : c.st === 1 ? 'EATING LEAVES' : 'LOOKING FOR LEAVES';
-  if (c.kind === 'butterfly' || c.kind === 'bee') return c.st === 1 ? 'DRINKING NECTAR' : c.st === 2 ? 'SLEEPING' : 'FLYING TO A FLOWER';
-  if (c.kind === 'snail') return c.shell ? 'HIDING IN ITS SHELL' : 'GRAZING';
-  if (c.kind === 'worm') return c.st === 1 ? 'ON THE SURFACE AFTER RAIN' : 'TUNNELLING';
-  if (c.kind === 'hopper') return c.air ? 'LEAPING' : 'RESTING';
+  if (c.kind === 'caterpillar') return c.st === 2 ? 'IN A COCOON' : c.stress > 0.6 ? 'FROZEN - ANTS ABOUT' : c.st === 1 ? 'EATING LEAVES' : 'LOOKING FOR LEAVES';
+  if (c.kind === 'butterfly' || c.kind === 'bee') return c.st === 1 ? 'DRINKING NECTAR' : 'FLYING TO A FLOWER';
+  if (c.kind === 'snail') return c.shell ? (humid < 0.3 ? 'SEALED IN ITS SHELL - TOO DRY' : 'HIDING IN ITS SHELL') : 'GRAZING';
+  if (c.kind === 'hopper') return c.air ? 'LEAPING' : c.hunger > 0.4 ? 'LOOKING FOR GRASS' : 'RESTING';
   if (c.kind === 'beetle') return c.st === 2 ? 'FEEDING ON SAP' : 'WALKING TO A TREE';
   if (c.kind === 'centipede') return c.st === 1 ? 'SLINKING AWAY' : c.ref && !c.ref.dead ? 'HUNTING ANTS' : 'PROWLING';
   if (c.kind === 'frog') return c.leaving ? 'HOPPING AWAY' : c.tongue > 0 ? 'CATCHING PREY' : 'WAITING FOR PREY';
@@ -5155,7 +5459,7 @@ function init() {
       get wind() { return { dir: windDir, t: windT }; }, get storm() { return storm; }, get heat() { return heat; }, get quakeT() { return quakeT; },
       get tempC() { return tempC; }, get humid() { return humid; }, set humid(v) { humid = v; }, get lampOn() { return lampOn; }, set lampOn(v) { lampOn = !!v; }, get ventOn() { return ventOn; }, set ventOn(v) { ventOn = !!v; }, colonyFocus,
       events: { log: eventLog, get on() { return eventsOn; }, set on(v) { eventsOn = !!v; }, get next() { return eventT; } },
-      critters, CRIT, SPR, spawnCritter, spawnCritterAt, killCritter, addAphids, hurtAnt, tickWildlife, I_HONEY, I_MEAT, I_FUNGUS, I_WATER, I_BROOD, setTask, spawnItem, storeItem, layEgg, startTandem, makeVentPlan, foundColony, sproutAt, seasonOf, antJob,
+      critters, CRIT, NEED, obits, SPR, spawnCritter, spawnCritterAt, killCritter, dieOf, tickNeeds, feed, drink, needWords, moodWords, spawnSpider, addAphids, hurtAnt, tickWildlife, I_HONEY, I_MEAT, I_FUNGUS, I_WATER, I_BROOD, setTask, spawnItem, storeItem, layEgg, startTandem, makeVentPlan, foundColony, sproutAt, seasonOf, antJob,
       fungus, leafBits, mould, phNo, phHome, farX, get day() { return day; }, set day(v) { day = v | 0; }, get year() { return YEAR; },
       spawnAnt, spawnRival, setWater, releaseAll, dropCarry, moveBrood, tickSystems, refreshDry, refreshFields, nearestWalkable, isSurface, addChamber, hatch, biteFungus, fungusFood, nearestSurfaceWater, hungryMate, huddleCell, royalBrood,
       placeInNursery, broodZone, cellInZone, gardenCells, hasChamber, chamberAt, freeCell, chIndex, lineWalkable, d2, wantRest, walkSurface, surfaceCell,

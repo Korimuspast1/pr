@@ -229,10 +229,12 @@ game.step(600);
   game.step(2);
   for (const x of sleepers) if (!x.dead && x.task === T.REST) x.wait = 60;
   let maxGap = 0, n = 0, dropped = false;
+  const mine = [];      // the berries that wait at the site are the only food on the way: a leaf or a berry that drops near the entrance must not end the run
   until(6000, () => {
+    for (const it of game.items) if (!it.dead && !it.stored && it.kind !== I.CORPSE && !mine.includes(it) && Math.hypot(it.x - lead.x, it.y - lead.y) < 6) it.dead = true;
     if (!dropped && isSurf(lead) && Math.abs(lead.x - fx) < 2.5) {      // the food is there when the pair arrives
       dropped = true;
-      for (let k = 0; k < 3; k++) { const bx = fx + k * 0.7; game.spawnItem(I.BERRY, bx, game.surf[bx | 0] - 0.6); }
+      for (let k = 0; k < 3; k++) { const bx = fx + k * 0.7; mine.push(game.spawnItem(I.BERRY, bx, game.surf[bx | 0] - 0.6)); }
     }
     if (lead.task !== T.TANDEM || follower.task !== T.TANDEM) return true;
     if (isSurf(lead)) { n++; maxGap = Math.max(maxGap, Math.hypot(lead.x - follower.x, lead.y - follower.y)); }
