@@ -229,7 +229,11 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
 
     weather_rain = "rain" in concepts or "lightning" in concepts
     weather_snow = "snow" in concepts
-    foggy = "fog" in concepts or weather_rain
+    foggy = "fog" in concepts
+    # ночью дождь не должен «отбеливать» кадр туманом и облаками
+    nightish = tod in ("night", "dawn")
+    if weather_rain and nightish:
+        foggy = True          # ночью видимость падает от дождя, но тумана нет
 
     # ---------------- небо ----------------
     rows = [sky.row_color(min(1.0, (y / max(1, h)) ** 0.85)) for y in range(h)]
@@ -262,6 +266,8 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
 
     # ---------------- облака ----------------
     cloud_amt = 0.0 if weather_snow else (0.75 if weather_rain else 0.45)
+    if weather_rain and nightish:
+        cloud_amt = 0.38          # в ночь облака почти не видны
     if "cloud" in concepts:
         cloud_amt = 0.85
     if cloud_amt > 0:
@@ -286,7 +292,9 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
     haze = _lerp3(rows[int(h * 0.42)], _lin(P["secondary"]), 0.35)
     # haze уже в линейном пространстве — вода и рельеф работают с ним же
     if foggy:
-        haze = _lerp3(haze, (0.62, 0.63, 0.66), 0.35)
+        fog_mix = 0.10 if nightish else 0.35
+        fog_wall = (0.10, 0.11, 0.15) if nightish else (0.62, 0.63, 0.66)
+        haze = _lerp3(haze, fog_wall, fog_mix)
     if weather_snow:
         # под снегом воздух нейтральный: зелёная дымка палитры даёт болото
         gray = sum(haze) / 3.0
@@ -311,7 +319,7 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
         _rain(buf, w, h, rng, tod)
     if weather_snow:
         _snow(buf, w, h, rng)
-    if foggy:
+    if foggy and not weather_rain:
         _fog(buf, w, h, rng, horizon_y)
 
     # ---------------- оптика ----------------
