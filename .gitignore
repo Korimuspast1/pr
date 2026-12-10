@@ -33,3 +33,7 @@ __out__/
 release.jks
 *.jks
 *.keystore
+
+# Фотка AI — локальные данные (модель, история, картинки)
+.fotka/
+.fotka-demo/
