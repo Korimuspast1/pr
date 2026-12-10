@@ -744,6 +744,13 @@ _SUBJECT_MAP = {
 
 
 
+_FUR = {
+    "cat": (0.075, 0.078, 0.090), "dog": (0.090, 0.062, 0.034),
+    "wolf": (0.062, 0.066, 0.074), "fox": (0.150, 0.055, 0.012),
+    "lion": (0.135, 0.080, 0.022), "horse": (0.070, 0.044, 0.026),
+    "quadruped": (0.080, 0.068, 0.055),
+}
+
 _SYMBOLS = {"heart", "sword", "crown", "skull", "clock", "book", "guitar",
             "eye", "planet", "castle", "island", "waterfall"}
 
@@ -971,6 +978,9 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
         if is_plant:
             base_dark = (0.014, 0.042, 0.018)                                    # листва
             trunk_col = (0.026, 0.018, 0.012)                                     # ствол
+        elif kind in _FUR:
+            # мех: основной тон + чуть воздуха сцены, но остаётся тёмным силуэтом
+            base_dark = _FUR[kind]
         elif kind in SYM_COL:
             base_dark = SYM_COL[kind]                                            # свой цвет
         else:
@@ -987,7 +997,7 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
                 hy = height[min(h - 1, y + 1) * w + x] - height[max(0, y - 1) * w + x]
                 thick = height2[i]
                 if kind in SYM_COL:
-                    thick = cov * 0.55 + height2[i] * 0.45
+                    thick = cov * 0.35 + height2[i] * 0.75
                 if is_plant:
                     thick = cov  # листва непрозрачная: объём только по краю
                 # ламберт: нормаль к «форме» + свет сбоку
@@ -1008,6 +1018,15 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
                     col = (body[0] * shade + min(sun_col[0], 0.7) * rim2 * rk,
                            body[1] * shade + min(sun_col[1], 0.7) * rim2 * rk,
                            body[2] * shade + min(sun_col[2], 0.7) * rim2 * rk)
+                elif kind in _FUR:
+                    # шерсть: тёмная масса, свет только на верхней части спины
+                    grain = (texfield[i] - 0.5) * 0.20
+                    sh = 0.38 + 0.55 * lam + grain
+                    sh = max(0.18, min(1.15, sh))
+                    rk = rim * 0.30 * inten
+                    col = (base_dark[0] * sh + min(sun_col[0], 0.6) * rk,
+                           base_dark[1] * sh + min(sun_col[1], 0.6) * rk,
+                           base_dark[2] * sh + min(sun_col[2], 0.6) * rk)
                 elif kind in SYM_COL:
                     # матовый материал: мягкий свет + мелкое зерно, без «неона»
                     grain = (texfield[i] - 0.5) * 0.16
