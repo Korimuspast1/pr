@@ -181,10 +181,30 @@ def generate(prompt, size=512, seed=None, mode="photo"):
     theta, theta_dev = model.sample_theta_dev(rng_a, styles)
     palette = model.sample_palette(rng_b, concepts, styles)
     t0 = time.time()
+    # подсказка движкам: если модель нашла концепт, которого нет в буквах промпта,
+    # добавляем его в текст, который парсят рендереры (у пиксельного свой парсер)
+    render_prompt = prompt
+    if mind and mind.get("semantic_concepts"):
+        extra_words = {"cat": "кот", "dog": "собака", "fox": "лиса", "wolf": "волк",
+                       "horse": "лошадь", "bird": "птица", "fish": "рыба",
+                       "butterfly": "бабочка", "dragon": "дракон", "person": "человек",
+                       "tree": "дерево", "fir": "ёлка", "flower": "цветок",
+                       "cactus": "кактус", "palm": "пальма", "house": "дом",
+                       "castle": "замок", "lighthouse": "маяк", "ship": "корабль",
+                       "car": "машина", "mountain": "гора", "sea": "море",
+                       "lake": "озеро", "forest": "лес", "desert": "пустыня",
+                       "city": "город", "moon": "луна", "fog": "туман",
+                       "snow": "снег", "rain": "дождь", "guitar": "гитара",
+                       "book": "книга", "clock": "часы", "heart": "сердце",
+                       "crown": "корона", "sword": "меч", "skull": "череп",
+                       "eye": "глаз", "fire": "огонь", "cloud": "облако"}
+        add = [extra_words[c] for c in mind["semantic_concepts"][:2] if c in extra_words]
+        if add:
+            render_prompt = prompt + " " + " ".join(add)
     if mode == "pixels":
         # пиксельный движок сам выбирает палитру по смыслу промпта
         # (иначе «ночь» может получить неоновую палитру из обучения)
-        buf, meta = fotkapix.render_pixels(prompt, seed, size=size,
+        buf, meta = fotkapix.render_pixels(render_prompt, seed, size=size,
                                            palette_name=None)
         palette = meta.get("palette", palette)
     elif mode == "photo":
@@ -192,7 +212,7 @@ def generate(prompt, size=512, seed=None, mode="photo"):
                                             theta=theta, palette_name=palette,
                                             extra_concepts=concepts)
     else:
-        buf, meta = render_image(prompt, seed, size=size, theta=theta,
+        buf, meta = render_image(render_prompt, seed, size=size, theta=theta,
                                  palette_name=palette)
     meta.setdefault("engine", "art")
     # выученный на настоящих фото профиль: свет, тон, зерно
