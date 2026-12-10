@@ -732,8 +732,10 @@ def apply(buf, w, h, profile, concepts, strength=1.0):
 
     tot = sum(th) or 1.0
     th = [c / tot for c in th]
-    # цель смягчаем к текущей: не ломаем задуманную экспозицию кадра
-    th = [th[i] * 0.65 + hist[i] * 0.35 for i in range(HIST_BINS)]
+    # цель смягчаем к текущей: не ломаем задуманную экспозицию кадра.
+    # для случайных миров склон ещё ближе к кадру (иначе небо уходит в хмарь)
+    w_target = 0.35 + 0.30 * min(1.0, strength)
+    th = [th[i] * w_target + hist[i] * (1.0 - w_target) for i in range(HIST_BINS)]
 
     qs = (0.06, 0.50, 0.94)
     src_p = _percentiles(hist, qs)

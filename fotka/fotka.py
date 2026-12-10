@@ -101,7 +101,17 @@ def generate(prompt, size=512, seed=None, mode="photo"):
         meta["engine"] = "random"
         meta.setdefault("concepts", ["random"])
         meta.setdefault("styles", ["random"])
-        meta["learned"] = False
+        # выученный на фото профиль (тон/зерно) работает и здесь, но мягко:
+        # случайный мир не должен превращаться в «лесной» кадр
+        try:
+            prof = fotkatrain.load_default()
+            if prof is not None and prof.ready():
+                buf = fotkatrain.apply(buf, size, size, prof, ["random"], strength=0.35)
+                meta["learned"] = True
+            else:
+                meta["learned"] = False
+        except Exception:
+            meta["learned"] = False
         # мышление описывает мир теми словами, что знает
         try:
             meta["thought"] = fotkamind.describe_world(meta)
