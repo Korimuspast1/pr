@@ -287,6 +287,10 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
     # haze уже в линейном пространстве — вода и рельеф работают с ним же
     if foggy:
         haze = _lerp3(haze, (0.62, 0.63, 0.66), 0.35)
+    if weather_snow:
+        # под снегом воздух нейтральный: зелёная дымка палитры даёт болото
+        gray = sum(haze) / 3.0
+        haze = _lerp3(haze, (gray * 1.02, gray * 1.03, gray * 1.06), 0.85)
 
     if terrain in ("mountain", "desert", "forest", "city", "coast", "plain"):
         _terrain(buf, w, h, noise, rng, sky, terrain, horizon_y, haze, foggy,
@@ -561,7 +565,7 @@ def _terrain(buf, w, h, noise, rng, sky, kind, horizon, haze, foggy, snowy=False
                         snow_line=base_y - h * amp * 0.55, amp=h * amp)
         else:
             # трава/снег: от тёмной у камеры к светлой у горизонта, без «ступеней»
-            grass_col = (0.82, 0.86, 0.92) if snowy else (0.10, 0.18, 0.06)
+            grass_col = (0.88, 0.90, 0.95) if snowy else (0.10, 0.18, 0.06)
             col = _lerp3(_lerp3(_mul3(ground, 0.55), grass_col, 0.75), haze, aer)
             _silhouette(buf, w, h, prof, col, dist, texture=None, fuzzy=h * 0.02,
                         sun_x=sun_x, grad=True)
@@ -574,10 +578,10 @@ def _ground_plane(buf, w, h, noise, rng, sky, horizon, haze, foggy, snowy=False)
     if y0 >= h:
         return
     if snowy:
-        snow_lit = (0.62, 0.66, 0.74)
-        far = _lerp3(_mul3(snow_lit, 0.60), haze, 0.40)
-        mid = _lerp3((0.48, 0.52, 0.60), snow_lit, 0.45)
-        near = (0.34, 0.37, 0.44)
+        snow_lit = (0.70, 0.73, 0.80)
+        far = _lerp3(_mul3(snow_lit, 0.68), haze, 0.30)
+        mid = _lerp3((0.56, 0.59, 0.67), snow_lit, 0.50)
+        near = (0.40, 0.43, 0.50)
     else:
         far = _lerp3(_mul3(_lin(sky.P["secondary"]), 0.55), haze, 0.45)
         near = _mul3(_lin(sky.P["ground"]), 0.45)

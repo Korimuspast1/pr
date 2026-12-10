@@ -4,7 +4,8 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka/install.sh | bash
 #
-#  Скрипт: ставит python (если нет), скачивает 7 файлов, делает команду `fotka`,
+#  Скрипт: ставит python (если нет), скачивает 7 файлов и набор фото, делает
+#  команду `fotka` и обучает модель на настоящих фотографиях,
 #  настраивает доступ к памяти телефона и запускает программу.
 #  Никаких API-ключей, ничего не отправляется в интернет при работе.
 # ---------------------------------------------------------------------------
@@ -75,10 +76,25 @@ for f in $FILES; do
   [ -s "$DIR/$f" ] || die "файл $f пустой — прервано"
 done
 rm -f "$TMP"
+# обучающий набор фото (2 МБ) — необязателен, но без него нечего учить
+if [ -f "./dataset.tar.gz" ]; then
+  cp "./dataset.tar.gz" "$TMP"
+else
+  ($DL "$BASE/dataset.tar.gz" > "$TMP") || true
+fi
+if [ -s "$TMP" ]; then
+  mkdir -p "$DIR/dataset"
+  tar xzf "$TMP" -C "$DIR" 2>/dev/null || true
+  N=$(ls -1 "$DIR"/dataset/*/* 2>/dev/null | wc -l | tr -d ' ')
+  if [ "${N:-0}" -gt 0 ]; then ok "набор фото: $N штук"; else warn "набор фото не распаковался"; fi
+else
+  warn "набор фото не скачался — можно положить свои в $DIR/dataset"
+fi
+rm -f "$TMP"
 ok "файлы на месте"
 
 # --- 4. проверка, что всё запускается -------------------------------------
-if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotkaphoto, fotka" >/dev/null 2>&1); then
+if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotkaphoto, fotkapix, fotkanlu, fotkatrain, fotka" >/dev/null 2>&1); then
   die "модули не импортируются. Попробуй ещё раз позже."
 fi
 ok "модель проверена"
@@ -110,15 +126,26 @@ if [ "$IS_TERMUX" = "1" ]; then
   ok "картинки будут копироваться в ~/storage/shared/Pictures/Fotka"
 fi
 
-# --- 7. запуск -------------------------------------------------------------
+# --- 7. обучение на фото и запуск ------------------------------------------
+if [ "${FOTKA_SKIP_TRAIN:-0}" != "1" ] && [ -d "$DIR/dataset" ]; then
+  c "  → обучаю модель на настоящих фото (несколько секунд)…"
+  if (cd "$DIR" && FOTKA_HOME="$DIR" python3 "$DIR/fotka.py" learn --epochs 6 \
+        >/tmp/fotka-learn.log 2>&1); then
+    ok "$(grep -E 'обучено|потеря' /tmp/fotka-learn.log | tail -2 | tr '\n' ' ')"
+  else
+    warn "обучение не прошло — потом можно: fotka learn"
+  fi
+fi
 c ""
-c "  ✅ Готово! Модель обучена не была — она учится на твоих 👍/👎."
+c "  ✅ Готово! Модель знает фото-вид и учится на твоих 👍/👎."
 c ""
 c "  Как пользоваться:"
 c "     fotka                      меню"
 c "     fotka горы и озеро --photo фотореалистичный кадр"
 c "     fotka кот в космосе        сразу сгенерировать (арт)"
 c "     fotka serve                веб-интерфейс в браузере телефона"
+c "     fotka learn                обучить на фото из ~/.fotka/dataset"
+c "     fotka dataset              что в наборе и что выучено"
 c "     fotka stats                что модель о тебе запомнила"
 c ""
 
