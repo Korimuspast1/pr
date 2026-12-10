@@ -12,7 +12,7 @@ set -e
 
 BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
-FILES="fotkamodel.py fotkarender.py fotka.py"
+FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotka.py"
 
 c() { printf '\033[1;35m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }
@@ -78,7 +78,7 @@ rm -f "$TMP"
 ok "файлы на месте"
 
 # --- 4. проверка, что всё запускается -------------------------------------
-if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotka" >/dev/null 2>&1); then
+if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotkaphoto, fotka" >/dev/null 2>&1); then
   die "модули не импортируются. Попробуй ещё раз позже."
 fi
 ok "модель проверена"
@@ -116,7 +116,8 @@ c "  ✅ Готово! Модель обучена не была — она уч
 c ""
 c "  Как пользоваться:"
 c "     fotka                      меню"
-c "     fotka кот в космосе        сразу сгенерировать"
+c "     fotka горы и озеро --photo фотореалистичный кадр"
+c "     fotka кот в космосе        сразу сгенерировать (арт)"
 c "     fotka serve                веб-интерфейс в браузере телефона"
 c "     fotka stats                что модель о тебе запомнила"
 c ""

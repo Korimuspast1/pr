@@ -142,7 +142,10 @@ CONCEPTS = {
     "eye":      dict(ru=["глаз", "глаза"], en=["eye", "eyes"], motif="eye", pal=["noir", "cosmic", "gothic"], layer="subject"),
     # --- природа ---
     "mountain": dict(ru=["гора", "горы", "вершина", "пик", "сопки"], en=["mountain", "mountains", "peak", "peaks"], motif="mountains", pal=["arctic", "sunset", "cosmic"], layer="back"),
-    "sea":      dict(ru=["море", "океан", "пляж", "берег", "прибой"], en=["sea", "ocean", "beach", "shore"], motif="sea", pal=["sea", "sunset", "arctic"], layer="back"),
+    "sea":      dict(ru=["море", "океан", "пляж", "берег", "прибой", "озеро", "река",
+                         "озёра", "озера", "пруд", "залив", "бухта", "вода", "волны"],
+                     en=["sea", "ocean", "beach", "shore", "lake", "river", "pond", "bay", "water"],
+                     motif="sea", pal=["sea", "sunset", "arctic"], layer="back"),
     "wave":     dict(ru=["волна", "цунами"], en=["wave", "tsunami"], motif="wave", pal=["sea", "neon", "arctic"], layer="mid"),
     "autumn":   dict(ru=["осень", "осенний", "осенняя", "осеннее", "листопад", "золотая осень"],
                      en=["autumn", "fall season", "foliage"], motif="none",

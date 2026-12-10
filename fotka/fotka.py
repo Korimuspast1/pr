@@ -32,6 +32,7 @@ from fotkamodel import (DATA_DIR, HISTORY_PATH, IMAGES_DIR, Model, ensure_dirs,
                         featurize, full_retrain, load_history, parse_prompt,
                         top_words, PALETTE_NAMES, THETA_KEYS)
 from fotkarender import render_image, write_png
+import fotkaphoto
 
 PORT = int(os.environ.get("FOTKA_PORT", "8765"))
 _lock = threading.Lock()
@@ -77,7 +78,7 @@ def fmt_pct(v):
 # Генерация
 # ---------------------------------------------------------------------------
 
-def generate(prompt, size=512, seed=None):
+def generate(prompt, size=512, seed=None, mode="photo"):
     """Рисует картинку и кладёт строку в историю (rating=None — ждёт оценки)."""
     model, history = ctx()
     prompt = prompt.strip()
@@ -90,7 +91,13 @@ def generate(prompt, size=512, seed=None):
     theta, theta_dev = model.sample_theta_dev(rng_a, styles)
     palette = model.sample_palette(rng_b, concepts, styles)
     t0 = time.time()
-    buf, meta = render_image(prompt, seed, size=size, theta=theta, palette_name=palette)
+    if mode == "photo":
+        buf, meta = fotkaphoto.render_photo(prompt, seed, size=size,
+                                            theta=theta, palette_name=palette)
+    else:
+        buf, meta = render_image(prompt, seed, size=size, theta=theta,
+                                 palette_name=palette)
+    meta.setdefault("engine", "art")
     gid = time.strftime("%Y%m%d-%H%M%S") + "-" + format(random.randrange(65536), "04x")
     fname = gid + ".png"
     path = os.path.join(IMAGES_DIR, fname)
@@ -105,7 +112,8 @@ def generate(prompt, size=512, seed=None):
     pred = model.predict(x) if model.n_ratings else 0.5
     row = dict(id=gid, prompt=prompt, seed=seed, size=size,
                concepts=meta["concepts"], styles=meta["styles"],
-               palette=palette, theta={k: round(v, 4) for k, v in theta.items()},
+               palette=palette, mode=mode, engine=meta.get("engine", "art"),
+               theta={k: round(v, 4) for k, v in theta.items()},
                theta_dev={k: round(v, 4) for k, v in theta_dev.items()},
                phi={k: round(v, 4) for k, v in meta["phi"].items()},
                pred=round(pred, 4), rating=None, image=fname,
@@ -155,9 +163,9 @@ def say(text=""):
     print(text)
 
 
-def cmd_gen(prompt, size=512, seed=None, ask_rate=True, show=True):
+def cmd_gen(prompt, size=512, seed=None, ask_rate=True, show=True, mode="photo"):
     model, history = ctx()
-    row, pred = generate(prompt, size=size, seed=seed)
+    row, pred = generate(prompt, size=size, seed=seed, mode=mode)
     if show:
         say()
         say(f"  🖼  {os.path.join(IMAGES_DIR, row['image'])}")
@@ -168,7 +176,8 @@ def cmd_gen(prompt, size=512, seed=None, ask_rate=True, show=True):
                 f"(обучена на {model.n_ratings} оценках)")
         else:
             say("  модель ещё не обучена — оцени картинку, и она начнёт учиться")
-        say(f"  {row['secs']} сек · seed {row['seed']}")
+        eng = "📷 фото" if row.get("mode") == "photo" else "🎨 арт"
+        say(f"  {row['secs']} сек · seed {row['seed']} · {eng}")
     if ask_rate:
         ans = input("  Понравилась? [д/н, Enter — пропустить]: ").strip().lower()
         if ans in ("д", "да", "y", "yes", "1", "+"):
@@ -287,6 +296,10 @@ button:disabled{opacity:.45}
 .pred{font-size:14px;opacity:.85;margin:2px 0 10px;min-height:18px}
 #imgbox{display:flex;align-items:center;justify-content:center;min-height:100px}
 #imgbox img{width:100%;border-radius:15px;display:block;box-shadow:0 8px 30px #0008}
+.modes{display:flex;gap:8px;margin-top:10px}
+.mode{flex:1;padding:11px 8px;font-size:14px;font-weight:600;border-radius:13px;
+ background:#10142a;border:1px solid var(--line);color:#9aa3c7}
+.mode.on{background:linear-gradient(90deg,var(--acc),#5a8bff);color:#fff;border-color:transparent}
 .rate{display:flex;gap:10px;margin-top:12px}
 .rate button{flex:1;font-size:17px}
 .yes{background:linear-gradient(90deg,#00c853,#00e676);color:#05230f}
@@ -306,8 +319,12 @@ button:disabled{opacity:.45}
 <h1>🎨 Фотка <span>AI</span></h1>
 <div class="sub">Наша локальная модель · учится на твоих оценках «да/нет» · без API-ключей</div>
 <div class="row">
- <input id="p" type="text" placeholder="Промпт: кот в космосе…" autocomplete="off">
+ <input id="p" type="text" placeholder="Промпт: горы и озеро на закате…" autocomplete="off">
  <button id="go">✨</button>
+</div>
+<div class="modes">
+ <button class="mode on" id="m-photo" data-mode="photo">📷 Фото</button>
+ <button class="mode" id="m-art" data-mode="art">🎨 Арт</button>
 </div>
 <div class="card">
  <div class="pred" id="pred">Введи промпт и нажми ✨</div>
@@ -323,7 +340,7 @@ button:disabled{opacity:.45}
 </div>
 <div class="toast" id="toast"></div>
 <script>
-const $=id=>document.getElementById(id);let cur=null,busy=false;
+const $=id=>document.getElementById(id);let cur=null,busy=false,mode="photo";
 async function j(u,b){const r=await fetch(u,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:undefined);return r.json()}
 function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),3000)}
 async function stats(){try{const s=await j("/api/stats");
@@ -331,8 +348,8 @@ async function stats(){try{const s=await j("/api/stats");
 async function hist(){try{const h=await j("/api/history");
  $("hist").innerHTML=(h.items&&h.items.length)?h.items.map(i=>`<img loading="lazy" src="${i.url}" title="${(i.prompt||"").replace(/"/g,"")}">`).join(""):'<div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div>'}catch(e){}}
 async function go(){if(busy)return;const p=$("p").value.trim();if(!p){toast("Введи промпт");return}
- busy=true;$("go").disabled=true;$("imgbox").innerHTML='<div class="spin"></div>';$("pred").textContent="Рисую нашей моделью…";$("ratebox").hidden=true;$("hint").hidden=true;
- try{const d=await j("/api/gen",{prompt:p});
+ busy=true;$("go").disabled=true;$("imgbox").innerHTML='<div class="spin"></div>';$("pred").textContent = mode==="photo" ? "Считаю свет и оптику…" : "Рисую нашей моделью…";$("ratebox").hidden=true;$("hint").hidden=true;
+ try{const d=await j("/api/gen",{prompt:p,mode:mode});
   if(d.error){$("pred").textContent="⚠ "+d.error;return}
   cur=d.id;$("imgbox").innerHTML=`<img src="${d.url}">`;
   $("pred").textContent=d.pred_txt;
@@ -345,6 +362,11 @@ async function rate(v){if(!cur)return;const id=cur;cur=null;$("ratebox").hidden=
  if(d.ok)toast(`✅ ${d.msg}`);else toast("⚠ "+(d.error||"ошибка"));
  stats();hist()}
 $("go").onclick=go;$("yes").onclick=()=>rate(1);$("no").onclick=()=>rate(0);
+document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{
+  mode=b.dataset.mode;
+  document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));
+  $("p").placeholder = mode==="photo" ? "Промпт: горы и озеро на закате…" : "Промпт: кот в космосе…";
+});
 $("p").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
 stats();hist();
 </script></body></html>"""
@@ -406,12 +428,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/gen":
             prompt = str(payload.get("prompt", ""))
+            mode = "photo" if str(payload.get("mode", "photo")).lower() in ("photo", "фото") else "art"
             size = int(payload.get("size") or 512)
             if size not in (256, 384, 512, 640, 768):
                 size = 512
             with _lock:
                 try:
-                    row, pred = generate(prompt, size=size)
+                    row, pred = generate(prompt, size=size, mode=mode)
                 except Exception as e:
                     self._send(200, dict(error=str(e)))
                     return
@@ -552,8 +575,8 @@ def interactive():
 
 USAGE = """Команды:
   fotka.py                      интерактивное меню
-  fotka.py <промпт>             сгенерировать сразу (напр. fotka.py кот в космосе)
-  fotka.py gen "промпт" [--size 512] [--seed 7] [--no-rate]
+  fotka.py <промпт>             сгенерировать сразу (фото; --art для графики)
+  fotka.py gen "промпт" [--size 512] [--seed 7] [--art] [--no-rate]
   fotka.py rate <id> д|н        оценить картинку
   fotka.py stats                что модель про тебя запомнила
   fotka.py train                дообучить с валидацией
@@ -563,7 +586,7 @@ USAGE = """Команды:
 
 
 def parse_after(cmd, args):
-    opts = dict(size=512, seed=None, rate=True, port=PORT)
+    opts = dict(size=512, seed=None, rate=True, port=PORT, mode="photo")
     rest = []
     i = 0
     while i < len(args):
@@ -582,6 +605,17 @@ def parse_after(cmd, args):
             opts["port"] = int(a.split("=", 1)[1]); i += 1
         elif a == "--no-rate":
             opts["rate"] = False; i += 1
+        elif a in ("--photo", "--foto", "-p"):
+            opts["mode"] = "photo"; i += 1
+        elif a in ("--art",):
+            opts["mode"] = "art"; i += 1
+        elif a == "--mode" and i + 1 < len(args):
+            opts["mode"] = "photo" if args[i + 1].lower() in ("photo", "фото") else "art"
+            i += 2
+        elif a.startswith("--mode="):
+            v = a.split("=", 1)[1].lower()
+            opts["mode"] = "photo" if v in ("photo", "фото") else "art"
+            i += 1
         elif a in ("-h", "--help"):
             print(USAGE); raise SystemExit(0)
         else:
@@ -603,7 +637,7 @@ def main(argv):
                 print("  укажи промпт: fotka.py gen \"кот в космосе\"")
                 return 1
             cmd_gen(" ".join(rest), size=opts["size"], seed=opts["seed"],
-                    ask_rate=opts["rate"])
+                    ask_rate=opts["rate"], mode=opts["mode"])
             return 0
         if cmd == "rate":
             if len(rest) < 2:
@@ -621,7 +655,7 @@ def main(argv):
             return cmd_serve(port=opts["port"])
         # не команда — значит это промпт
         cmd_gen(" ".join(argv), size=opts["size"], seed=opts["seed"],
-                ask_rate=opts["rate"])
+                ask_rate=opts["rate"], mode=opts["mode"])
         return 0
     except SystemExit:
         raise
