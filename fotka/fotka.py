@@ -33,6 +33,7 @@ from fotkamodel import (DATA_DIR, HISTORY_PATH, IMAGES_DIR, Model, ensure_dirs,
                         top_words, PALETTE_NAMES, THETA_KEYS)
 from fotkarender import render_image, write_png
 import fotkamind
+import fotkavec
 import fotkaphoto
 import fotkapix
 import fotkarandom
@@ -163,6 +164,18 @@ def generate(prompt, size=512, seed=None, mode="photo"):
         for c in extra:
             if c not in have:
                 concepts.append(c)
+        # настоящая модель (navec): слова, которых нет в наших словарях,
+        # приносят конкретный концепт («пушистый друг» → cat, «маяк» → lighthouse)
+        for c in mind.get("semantic_concepts", [])[:2]:
+            if c in have:
+                continue
+            try:
+                from fotkamodel import CONCEPTS as _C
+                if c in _C and _C[c].get("layer") in ("subject", "mid"):
+                    concepts.append(c)
+                    have.add(c)
+            except Exception:
+                pass
     except Exception:
         mind = None
     theta, theta_dev = model.sample_theta_dev(rng_a, styles)
@@ -422,6 +435,10 @@ def cmd_mind(prompt=None, epochs=10):
         say()
         say(f"  🧠 «{prompt}»")
         say(f"  слова → основы: {', '.join(res['words'])}")
+        if res.get("model"):
+            sem_items = sorted((res.get("semantic") or {}).items(), key=lambda kv: -kv[1])
+            said = [k.split(":", 1)[1] if ":" in k else k for k, v in sem_items[:3]]
+            say("  настоящая модель navec: " + (", ".join(said) if said else "близких слов нет"))
         if res.get("topics"):
             say("  темы:     " + ", ".join(f"{k} {v:.0%}" for k, v in res["topics"].items()))
         if res.get("moods"):
@@ -446,6 +463,35 @@ def cmd_mind(prompt=None, epochs=10):
     say("  🧠 обучаю мышление: слова → темы, настроения, движок")
     rep = fotkamindtrain.train(epochs=epochs)
     say(f"  ✅ готово: {rep['n']} примеров, потеря {rep['loss']:.4f}")
+    return 0
+
+
+def cmd_model(download=False):
+    """Показать настоящую модель (navec) или скачать её."""
+    if download:
+        try:
+            p = fotkavec.download(log=lambda m, end="\n": print(m, end=end, flush=True))
+        except Exception as e:
+            say(f"  ⚠ {e}")
+            say("  можно положить файл вручную: ~/.fotka/navec.tar")
+            return 1
+        say(f"  ✅ модель: {p}")
+    inf = fotkavec.info()
+    say()
+    if not inf["ok"]:
+        say("  ⚠ настоящей модели нет — работаем на хэш-векторах")
+        say("  скачать: fotka model --download   (26 МБ, один раз)")
+        return 1
+    say(f"  🧠 модель: navec {inf['name']}")
+    say(f"     слов: {inf['words']} · вектор: {inf['dim']} · файл: {inf['path']} "
+        f"({inf['size'] / 1e6:.1f} МБ)")
+    say("     обучена на 1 млрд слов русского · открытая (MIT)")
+    if inf["words"]:
+        say("  примеры смысла:")
+        for w in ("лиса", "снег", "ночь"):
+            neigh = fotkavec.similar(w, 4)
+            if neigh:
+                say(f"     {w}: " + ", ".join(x for _s, x in neigh))
     return 0
 
 
@@ -769,6 +815,7 @@ def interactive():
         say("  7) 🎲 случайный мир (ничего из датасета)")
         say("  8) 🧠 о чём думает модель (по промпту)")
         say("  9) 🧠 обучить мышление")
+        say(" 10) 🧠 настоящая модель navec (что знает / скачать)")
         say("  0) выход")
         try:
             c = input("  → ").strip()
@@ -822,6 +869,11 @@ def interactive():
                 cmd_mind(None, epochs=10)
             except Exception as e:
                 say(f"  ⚠ {e}")
+        elif c == "10":
+            try:
+                cmd_model(download=not fotkavec.available())
+            except Exception as e:
+                say(f"  ⚠ {e}")
         elif c in ("0", "q", "exit", "выход"):
             return 0
 
@@ -842,6 +894,8 @@ USAGE = """Команды:
   fotka.py random [--count 3]   полностью случайные миры (ничего из датасета)
   fotka.py mind "промпт"        как модель думает о промпте (темы/план/движок)
   fotka.py mind --epochs 10     обучить мышление (маленькая своя сеть)
+  fotka.py model                настоящая модель navec: что она знает
+  fotka.py model --download     скачать её (26 МБ, один раз)
   fotka.py history              последние картинки
   fotka.py serve [--port 8765]  веб-интерфейс в браузере
 """
@@ -880,6 +934,8 @@ def parse_after(cmd, args):
             opts["data"] = a.split("=", 1)[1]; i += 1
         elif a == "--no-rate":
             opts["rate"] = False; i += 1
+        elif a == "--download":
+            opts["download"] = True; i += 1
         elif a in ("--random", "--rand", "--рандом"):
             opts["mode"] = "random"; i += 1
         elif a in ("--photo", "--foto", "-p"):
@@ -940,6 +996,8 @@ def main(argv):
         if cmd == "random":
             return cmd_random(size=opts["size"], seed=opts["seed"], n=opts["n"],
                               ask_rate=opts["rate"])
+        if cmd == "model":
+            return cmd_model(download=opts.get("download", False))
         if cmd in ("mind", "think"):
             return cmd_mind(" ".join(rest) if rest else None, epochs=opts["epochs"])
         if cmd == "serve":

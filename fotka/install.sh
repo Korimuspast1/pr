@@ -4,7 +4,8 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka/install.sh | bash
 #
-#  Скрипт: ставит python (если нет), скачивает 10 файлов и набор фото, делает
+#  Скрипт: ставит python (если нет), скачивает 11 файлов, набор фото и
+#  настоящую модель navec (300-мерные векторы на 1 млрд слов), делает
 #  команду `fotka` и обучает модель на настоящих фотографиях,
 #  настраивает доступ к памяти телефона и запускает программу.
 #  Никаких API-ключей, ничего не отправляется в интернет при работе.
@@ -13,7 +14,7 @@ set -e
 
 BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
-FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotkatrain.py fotkamind.py fotkamindtrain.py fotkarandom.py fotka.py"
+FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotkatrain.py fotkamind.py fotkamindtrain.py fotkarandom.py fotkavec.py fotka.py"
 
 c() { printf '\033[1;35m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }
@@ -98,6 +99,21 @@ if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender,
   die "модули не импортируются. Попробуй ещё раз позже."
 fi
 ok "модель проверена"
+
+# --- 4a. настоящая модель navec (основа) ------------------------------------
+if [ -f "$DIR/navec.tar" ] && [ "$(wc -c < "$DIR/navec.tar" | tr -d ' ')" -gt 20000000 ]; then
+  ok "модель navec уже на месте"
+else
+  c "  → качаю настоящую модель navec (26 МБ: 250 000 слов русского)…"
+  (cd "$DIR" && FOTKA_HOME="$DIR" python3 "$DIR/fotkavec.py" --download \
+        >/tmp/fotka-navec.log 2>&1) || true
+  if [ -f "$DIR/navec.tar" ] && [ "$(wc -c < "$DIR/navec.tar" | tr -d ' ')" -gt 20000000 ]; then
+    ok "модель navec на месте ($(du -h "$DIR/navec.tar" | cut -f1), 250 000 слов)"
+  else
+    warn "модель не скачалась — программа будет работать на хэш-векторах"
+    warn "позже можно: fotka model --download"
+  fi
+fi
 
 # --- 4b. морфология (открытая модель pymorphy3, необязательна) --------------
 if python3 -c "import pymorphy3" >/dev/null 2>&1; then

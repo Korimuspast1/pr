@@ -26,6 +26,11 @@ import os
 import random
 import sys
 
+try:
+    import fotkavec
+except Exception:          # модель может отсутствовать — тогда работаем на хэшах
+    fotkavec = None
+
 _HERE = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------------------
@@ -176,7 +181,7 @@ def known_morphology():
 #    обученный линейный слой → вероятности тем. Обучение в fotkamindtrain.py.
 # ---------------------------------------------------------------------------
 
-DIM = 64                        # размер эмбеддинга слова
+DIM = 48                        # размер эмбеддинга слова
 MIND_PATH = None                # заполняется ниже (зависит от FOTKA_HOME)
 _WEIGHTS = None
 _WEIGHTS_MTIME = None
@@ -213,12 +218,42 @@ def _hash_vec(word, dim=DIM):
     return [x / s for x in v]
 
 
+def word_vector(word, dim=DIM):
+    """Вектор слова: настоящая модель (navec) → сжатый, иначе хэш.
+
+    База — открытые 300-мерные эмбеддинги navec на 1 млрд слов русского.
+    Если файла модели нет, работает хэш-вектор: программа не падает.
+    """
+    key = (word, dim)
+    if key in _WORDVEC_CACHE:
+        return _WORDVEC_CACHE[key]
+    if fotkavec is not None:
+        try:
+            v = fotkavec.vec(word)
+            if v:
+                if len(v) == dim:
+                    _WORDVEC_CACHE[key] = v
+                    return v
+                # размерность сжатия другая — дополняем/обрезаем аккуратно
+                if len(v) > dim:
+                    return v[:dim]
+                return v + [0.0] * (dim - len(v))
+        except Exception:
+            pass
+    return _hash_vec(word, dim)
+
+
+def model_ready():
+    """Есть ли на диске настоящая модель."""
+    return bool(fotkavec is not None and fotkavec.available())
+
+
 def embed_words(words, dim=DIM):
-    """Средний вектор фразы."""
+    """Средний вектор фразы (на настоящих эмбеддингах, если модель есть)."""
     acc = [0.0] * dim
     n = 0
     for w in words:
-        v = _hash_vec(w, dim)
+        v = word_vector(w, dim)
         for i in range(dim):
             acc[i] += v[i]
         n += 1
@@ -404,6 +439,164 @@ def lexicon_match(word):
     return hits
 
 
+# ---------------------------------------------------------------------------
+# Якоря концептов в настоящем семантическом пространстве (navec).
+# Берём не перевод и не регулярки, а слова, которые в модели стоят рядом
+# с нужным смыслом. Сходство считается по 300-мерным векторам.
+# ---------------------------------------------------------------------------
+
+ANCHORS = {
+    # темы
+    "animals": ["животное", "зверь", "собака", "кошка", "птица", "рыба"],
+    "plants": ["растение", "дерево", "трава", "цветок", "листва"],
+    "water": ["вода", "море", "река", "озеро", "волна"],
+    "mountains": ["гора", "скала", "вершина", "хребет"],
+    "sky": ["небо", "облако", "солнце", "звезда"],
+    "night": ["ночь", "темнота", "луна", "сумерки"],
+    "weather": ["погода", "дождь", "снег", "ветер", "мороз"],
+    "people": ["человек", "люди", "лицо", "девушка", "мужчина"],
+    "city": ["город", "улица", "здание", "дорога"],
+    "tech": ["техника", "машина", "компьютер", "механизм", "робот"],
+    "magic": ["волшебство", "сказка", "магия", "чудо"],
+    "dream": ["сон", "фантазия", "мечта", "видение"],
+    "cozy": ["уют", "тепло", "дом", "вечер"],
+    "cold": ["холод", "мороз", "зима", "лёд"],
+    "warm": ["жара", "тепло", "лето", "солнце"],
+    # настроения
+    "mood:warm": ["тепло", "уютно", "солнечно"],
+    "mood:cold": ["холодно", "морозно", "зябко"],
+    "mood:dark": ["мрачно", "темно", "страшно"],
+    "mood:bright": ["ярко", "светло", "сияние"],
+    "mood:calm": ["спокойно", "тихо", "мирно"],
+    "mood:storm": ["буря", "шторм", "гроза"],
+    "mood:cozy": ["уютно", "по-домашнему", "тепло"],
+    "mood:epic": ["величественно", "эпично", "грандиозно"],
+    # концепты движка
+    "concept:cat": ["кошка", "кот", "котик"],
+    "concept:dog": ["собака", "пёс", "щенок"],
+    "concept:fox": ["лиса", "лисица"],
+    "concept:wolf": ["волк"],
+    "concept:horse": ["лошадь", "конь"],
+    "concept:bird": ["птица", "сова", "орёл"],
+    "concept:fish": ["рыба", "акула", "кит"],
+    "concept:butterfly": ["бабочка"],
+    "concept:dragon": ["дракон", "змей"],
+    "concept:person": ["человек", "девушка", "женщина", "мужчина", "лицо"],
+    "concept:tree": ["дерево", "дуб", "берёза"],
+    "concept:fir": ["ёлка", "ель", "сосна"],
+    "concept:flower": ["цветок", "роза", "ромашка"],
+    "concept:cactus": ["кактус"],
+    "concept:palm": ["пальма"],
+    "concept:house": ["дом", "изба", "здание"],
+    "concept:castle": ["замок", "крепость", "дворец"],
+    "concept:lighthouse": ["маяк"],
+    "concept:ship": ["корабль", "лодка", "яхта"],
+    "concept:car": ["машина", "автомобиль"],
+    "concept:mountain": ["гора", "скала"],
+    "concept:sea": ["море", "океан"],
+    "concept:lake": ["озеро"],
+    "concept:forest": ["лес", "роща"],
+    "concept:desert": ["пустыня", "песок"],
+    "concept:city": ["город"],
+    "concept:moon": ["луна"],
+    "concept:planet": ["планета", "космос"],
+    "concept:rainbow": ["радуга"],
+    "concept:sunset": ["закат", "заря"],
+    "concept:night": ["ночь"],
+    "concept:snow": ["снег", "сугроб"],
+    "concept:fog": ["туман", "дымка"],
+    "concept:rain": ["дождь", "ливень"],
+    "concept:waterfall": ["водопад"],
+    "concept:guitar": ["гитара"],
+    "concept:book": ["книга"],
+    "concept:clock": ["часы"],
+    "concept:heart": ["сердце"],
+    "concept:crown": ["корона"],
+    "concept:sword": ["меч", "клинок"],
+    "concept:skull": ["череп", "скелет"],
+    "concept:eye": ["глаз", "око"],
+    "concept:fire": ["огонь", "костёр", "пламя"],
+    "concept:cloud": ["облако", "туча"],
+}
+
+_ANCHOR_CACHE = {}
+_WORDVEC_CACHE = {}
+
+
+def anchor_vector(name):
+    """Средний вектор якоря (по словам, которые реально есть в модели)."""
+    if name in _ANCHOR_CACHE:
+        return _ANCHOR_CACHE[name]
+    ws = ANCHORS.get(name, [])
+    vecs = []
+    for w in ws:
+        v = word_vector(w)
+        if v and any(v):
+            # «пустой» вектор из хэша тоже подойдёт, но лучше проверять наличие
+            if not model_ready():
+                vecs.append(v)
+                continue
+            try:
+                ok = fotkavec.vec(w)
+            except Exception:
+                ok = None
+            if ok:
+                vecs.append(ok)
+    if not vecs:
+        _ANCHOR_CACHE[name] = None
+        return None
+    acc = [0.0] * len(vecs[0])
+    for v in vecs:
+        for i in range(len(acc)):
+            acc[i] += v[i] / len(vecs)
+    n = math.sqrt(sum(x * x for x in acc)) or 1.0
+    out = [x / n for x in acc]
+    _ANCHOR_CACHE[name] = out
+    return out
+
+
+def _cos(a, b):
+    if not a or not b:
+        return 0.0
+    return sum(x * y for x, y in zip(a, b))
+
+
+def semantic_scores(words, prefix=""):
+    """Настоящее семантическое сходство: слово промпта ↔ якоря концептов.
+
+    Косинусы navec в среднем ~0.3 у случайной пары и ~0.5–0.7 у близкой.
+    Поэтому берём не абсолютное значение, а отличие от среднего по всем
+    якорям: так шум («у всех по 0.3») не выглядит как понимание.
+    """
+    if not model_ready() or not words:
+        return {}
+    raw = {}
+    for name in ANCHORS:
+        if prefix and not name.startswith(prefix):
+            continue
+        if prefix == "" and ":" in name:
+            continue
+        av = anchor_vector(name)
+        if not av:
+            continue
+        best = 0.0
+        for w in words:
+            c = _cos(word_vector(w), av)
+            if c > best:
+                best = c
+        raw[name] = best
+    if not raw:
+        return {}
+    vals = sorted(raw.values())
+    median = vals[len(vals) // 2]
+    scores = {}
+    for name, v in raw.items():
+        d = (v - median) / max(0.02, 1.0 - median)      # 0 — «как у всех»
+        if d > 0.0:
+            scores[name] = round(min(1.0, d), 3)
+    return scores
+
+
 # совсем общие корни не должны тянуть тему (лес/лесть, кот/который)
 _STOP_STEMS = {"котор", "кото", "лест", "межд", "чере"}
 
@@ -498,14 +691,22 @@ def think(prompt, known_concepts=None):
     lex_t = lexicon_topics(content)
     lex_m = lexicon_moods(content)
     net = net_scores(content)
+    sem_t = semantic_scores(content, "")            # настоящая модель: темы/настроения
+    sem_c = semantic_scores(content, "concept:")    # настоящая модель: что рисовать
 
     # смешиваем: своя сеть + словарь. На незнакомых словах сеть шумит,
     # поэтому её голос весит меньше, а словарь (точная разметка) — больше.
     topics = {}
-    # словарь — точная разметка: он задаёт основу.
-    # сеть добавляет темы, которых словарь не увидел (незнакомые корни).
+    # 1) словарь — точная разметка промпта
     for t, v in lex_t.items():
         topics[t] = v * 3.0
+    # 2) настоящая модель (navec): смысл, даже если слова нет в словаре
+    for t, v in sem_t.items():
+        if ":" in t:
+            continue
+        if v >= 0.25:
+            topics[t] = topics.get(t, 0.0) + v * 2.2
+    # 3) своя мелкая сеть — только там, где первые два промолчали
     for t, v in (net or {}).get("topics", {}).items():
         if v >= 0.30 and t not in topics:
             topics[t] = v * 0.5
@@ -517,6 +718,11 @@ def think(prompt, known_concepts=None):
     moods = dict((net or {}).get("moods", {}))
     for m, v in lex_m.items():
         moods[m] = round(min(1.0, moods.get(m, 0.0) * 0.7 + v * 0.5), 3)
+    for key, v in sem_t.items():
+        if not key.startswith("mood:") or v < 0.22:
+            continue
+        m = key.split(":", 1)[1]
+        moods[m] = round(max(moods.get(m, 0.0), v), 3)
     moods = dict(sorted(moods.items(), key=lambda kv: -kv[1])[:4])
 
     tod, _ = _cue(content, TIME_CUES)
@@ -543,8 +749,14 @@ def think(prompt, known_concepts=None):
     if topics.get("magic", 0) > 0.35:
         subject_hints.append("magic")
 
+    # концепты, найденные настоящей моделью (в порядке уверенности)
+    semantic_concepts = [k.split(":", 1)[1] for k, v in
+                         sorted(sem_c.items(), key=lambda kv: -kv[1]) if v >= 0.32]
+
     return dict(
         raw_words=raw_words, words=words, lemmas=words, content=content,
+        semantic_concepts=semantic_concepts, semantic=sem_t,
+        model=model_ready(),
         topics=topics, moods=moods, lex_topics=lex_t, lex_moods=lex_m,
         net=net, tod=tod, place=place, weather=weather,
         engine=engine, engines=eng_scores,
