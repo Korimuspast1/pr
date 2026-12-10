@@ -1,0 +1,40 @@
+name: pixelforge
+
+# проверки утилиты tools/pixelforge — без сети и без реального провайдера.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/pixelforge/**'
+      - '.github/workflows/pixelforge.yml'
+  pull_request:
+    paths:
+      - 'tools/pixelforge/**'
+      - '.github/workflows/pixelforge.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.8', '3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: самопроверка обучения
+        run: python tools/pixelforge/pixelforge.py selftest
+
+      - name: дымовой тест cli + api
+        run: python tools/pixelforge/tests/smoke.py
+
+      - name: установщик не падает на --help-пути (shellcheck-минимум)
+        run: bash -n tools/pixelforge/install.sh
