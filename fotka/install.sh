@@ -12,7 +12,7 @@ set -e
 
 BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
-FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotka.py"
+FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotka.py"
 
 c() { printf '\033[1;35m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }

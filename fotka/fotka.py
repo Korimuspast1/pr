@@ -33,6 +33,7 @@ from fotkamodel import (DATA_DIR, HISTORY_PATH, IMAGES_DIR, Model, ensure_dirs,
                         top_words, PALETTE_NAMES, THETA_KEYS)
 from fotkarender import render_image, write_png
 import fotkaphoto
+import fotkapix
 
 PORT = int(os.environ.get("FOTKA_PORT", "8765"))
 _lock = threading.Lock()
@@ -91,7 +92,13 @@ def generate(prompt, size=512, seed=None, mode="photo"):
     theta, theta_dev = model.sample_theta_dev(rng_a, styles)
     palette = model.sample_palette(rng_b, concepts, styles)
     t0 = time.time()
-    if mode == "photo":
+    if mode == "pixels":
+        # пиксельный движок сам выбирает палитру по смыслу промпта
+        # (иначе «ночь» может получить неоновую палитру из обучения)
+        buf, meta = fotkapix.render_pixels(prompt, seed, size=size,
+                                           palette_name=None)
+        palette = meta.get("palette", palette)
+    elif mode == "photo":
         buf, meta = fotkaphoto.render_photo(prompt, seed, size=size,
                                             theta=theta, palette_name=palette)
     else:
@@ -113,6 +120,8 @@ def generate(prompt, size=512, seed=None, mode="photo"):
     row = dict(id=gid, prompt=prompt, seed=seed, size=size,
                concepts=meta["concepts"], styles=meta["styles"],
                palette=palette, mode=mode, engine=meta.get("engine", "art"),
+               understood=meta.get("understood_short", ""),
+               guessed=meta.get("guessed", []),
                theta={k: round(v, 4) for k, v in theta.items()},
                theta_dev={k: round(v, 4) for k, v in theta_dev.items()},
                phi={k: round(v, 4) for k, v in meta["phi"].items()},
@@ -171,12 +180,15 @@ def cmd_gen(prompt, size=512, seed=None, ask_rate=True, show=True, mode="photo")
         say(f"  🖼  {os.path.join(IMAGES_DIR, row['image'])}")
         concepts = ", ".join(row["concepts"]) if row["concepts"] else "абстракция"
         say(f"  понял: {concepts} · палитра: {row['palette']}")
+        if row.get("guessed"):
+            say("  угадал по корню/звучанию: " + ", ".join(row["guessed"]))
         if model.n_ratings:
             say(f"  прогноз модели: понравится на {fmt_pct(pred)} "
                 f"(обучена на {model.n_ratings} оценках)")
         else:
             say("  модель ещё не обучена — оцени картинку, и она начнёт учиться")
-        eng = "📷 фото" if row.get("mode") == "photo" else "🎨 арт"
+        eng = {"photo": "📷 фото", "pixels": "🧠 пиксели", "art": "🎨 арт"}.get(
+            row.get("mode"), "🎨 арт")
         say(f"  {row['secs']} сек · seed {row['seed']} · {eng}")
     if ask_rate:
         ans = input("  Понравилась? [д/н, Enter — пропустить]: ").strip().lower()
@@ -324,6 +336,7 @@ button:disabled{opacity:.45}
 </div>
 <div class="modes">
  <button class="mode on" id="m-photo" data-mode="photo">📷 Фото</button>
+ <button class="mode" id="m-pix" data-mode="pixels">🧠 Пиксели</button>
  <button class="mode" id="m-art" data-mode="art">🎨 Арт</button>
 </div>
 <div class="card">
@@ -365,7 +378,8 @@ $("go").onclick=go;$("yes").onclick=()=>rate(1);$("no").onclick=()=>rate(0);
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{
   mode=b.dataset.mode;
   document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));
-  $("p").placeholder = mode==="photo" ? "Промпт: горы и озеро на закате…" : "Промпт: кот в космосе…";
+  $("p").placeholder = mode==="photo" ? "Промпт: горы и озеро на закате…"
+    : mode==="pixels" ? "Промпт: рождественская ёлка ночью…" : "Промпт: кот в космосе…";
 });
 $("p").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
 stats();hist();
@@ -428,7 +442,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/gen":
             prompt = str(payload.get("prompt", ""))
-            mode = "photo" if str(payload.get("mode", "photo")).lower() in ("photo", "фото") else "art"
+            mv = str(payload.get("mode", "photo")).lower()
+            mode = "pixels" if mv in ("pixels", "pix", "пиксели", "nn") else (
+                "photo" if mv in ("photo", "фото") else "art")
             size = int(payload.get("size") or 512)
             if size not in (256, 384, 512, 640, 768):
                 size = 512
@@ -442,11 +458,15 @@ class Handler(BaseHTTPRequestHandler):
             if model.n_ratings:
                 pred_txt = (f"Прогноз: понравится на {fmt_pct(pred)} · "
                             f"понял: {', '.join(row['concepts']) or 'абстракция'} · "
-                            f"палитра {row['palette']}")
+                            f"палитра {row['palette']}"
+                            + ((" · угадал: " + ", ".join(row["guessed"]))
+                               if row.get("guessed") else ""))
             else:
                 pred_txt = (f"Модель ещё не обучена — оцени 👍/👎 · "
                             f"понял: {', '.join(row['concepts']) or 'абстракция'} · "
-                            f"палитра {row['palette']}")
+                            f"палитра {row['palette']}"
+                            + ((" · угадал: " + ", ".join(row["guessed"]))
+                               if row.get("guessed") else ""))
             self._send(200, dict(id=row["id"], url="/img/" + row["image"],
                                  pred=row["pred"], pred_txt=pred_txt,
                                  concepts=row["concepts"], palette=row["palette"]))
@@ -576,7 +596,7 @@ def interactive():
 USAGE = """Команды:
   fotka.py                      интерактивное меню
   fotka.py <промпт>             сгенерировать сразу (фото; --art для графики)
-  fotka.py gen "промпт" [--size 512] [--seed 7] [--art] [--no-rate]
+  fotka.py gen "промпт" [--size 512] [--seed 7] [--pixels|--photo|--art] [--no-rate]
   fotka.py rate <id> д|н        оценить картинку
   fotka.py stats                что модель про тебя запомнила
   fotka.py train                дообучить с валидацией
@@ -607,10 +627,14 @@ def parse_after(cmd, args):
             opts["rate"] = False; i += 1
         elif a in ("--photo", "--foto", "-p"):
             opts["mode"] = "photo"; i += 1
+        elif a in ("--pixels", "--pix", "--nn"):
+            opts["mode"] = "pixels"; i += 1
         elif a in ("--art",):
             opts["mode"] = "art"; i += 1
         elif a == "--mode" and i + 1 < len(args):
-            opts["mode"] = "photo" if args[i + 1].lower() in ("photo", "фото") else "art"
+            v = args[i + 1].lower()
+            opts["mode"] = "pixels" if v in ("pixels", "pix", "пиксели") else (
+                "photo" if v in ("photo", "фото") else "art")
             i += 2
         elif a.startswith("--mode="):
             v = a.split("=", 1)[1].lower()

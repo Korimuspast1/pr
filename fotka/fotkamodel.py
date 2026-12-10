@@ -127,7 +127,8 @@ PALETTE_NAMES = sorted(PALETTES.keys())
 
 CONCEPTS = {
     # --- животные ---
-    "cat":      dict(ru=["кот", "котик", "кошка", "кошечка", "котя", "котики"], en=["cat", "kitten", "kitty"], motif="quadruped", pal=["pastel", "night", "sunset", "candy"], layer="subject"),
+    "cat":      dict(ru=["кот", "котик", "кошка", "кошечка", "котя", "котики",
+                         "котёнок", "котенок", "котэ"], en=["cat", "kitten", "kitty"], motif="quadruped", pal=["pastel", "night", "sunset", "candy"], layer="subject"),
     "dog":      dict(ru=["собака", "пёс", "пес", "щенок", "собачка"], en=["dog", "puppy", "pooch"], motif="quadruped", pal=["day", "desert", "spring"], layer="subject"),
     "wolf":     dict(ru=["волк", "волчица", "волчонок"], en=["wolf"], motif="quadruped", pal=["night", "arctic", "gothic"], layer="subject"),
     "fox":      dict(ru=["лиса", "лисичка", "лисёнок", "лисенок"], en=["fox"], motif="quadruped", pal=["sunset", "forest", "ember"], layer="subject"),
@@ -151,7 +152,11 @@ CONCEPTS = {
                      en=["autumn", "fall season", "foliage"], motif="none",
                      pal=["sunset", "ember", "desert"], layer="style_pal"),
     "forest":   dict(ru=["лес", "тайга", "роща", "джунгли"], en=["forest", "woods", "jungle"], motif="forest", pal=["forest", "spring", "gothic"], layer="back"),
-    "tree":     dict(ru=["дерево", "дуб", "сосна", "ель", "берёза", "береза", "клен"], en=["tree", "oak", "pine", "birch"], motif="tree", pal=["forest", "sunset", "spring"], layer="mid"),
+    "tree":     dict(ru=["дерево", "дуб", "берёза", "береза", "клен", "деревья",
+                         "деревце"], en=["tree", "oak", "birch"], motif="tree", pal=["forest", "sunset", "spring"], layer="mid"),
+    "fir":      dict(ru=["ёлка", "елка", "ель", "ёлочка", "елочка", "сосна", "ели", "елки",
+                         "ёлки", "хвоя", "пихта", "кедр"], en=["fir", "spruce", "pine", "christmas"],
+                     motif="fir", pal=["forest", "night", "arctic"], layer="mid"),
     "flower":   dict(ru=["цветок", "цветы", "роза", "тюльпан", "ромашка", "лилия", "пион"], en=["flower", "flowers", "rose", "tulip", "daisy"], motif="flower", pal=["pastel", "spring", "candy"], layer="mid"),
     "desert":   dict(ru=["пустыня", "пески", "дюны"], en=["desert", "dunes", "sand"], motif="dunes", pal=["desert", "ember", "sunset"], layer="back"),
     "island":   dict(ru=["остров", "тропики", "лагуна"], en=["island", "tropics", "lagoon"], motif="island", pal=["sea", "spring", "day"], layer="mid"),
@@ -219,7 +224,7 @@ _WORD2CONCEPT = {}
 _STEM2CONCEPT = {}
 for _name, _c in CONCEPTS.items():
     for _w in _c["ru"] + _c["en"]:
-        _w = _w.lower().replace("ё", "е")
+        _w = _w.lower().replace("ё", "е").strip()
         _WORD2CONCEPT.setdefault(_w, _name)
         # русские падежи: «осенний» → «осенн…», «лесу» → «лес…»
         if len(_w) >= 4:
@@ -260,6 +265,7 @@ def _lookup(word):
 
 def _concept_for(tok):
     """Точное слово → отбрасывание окончания («лесу» → «лес») → основа словаря."""
+    tok = tok.lower().replace("ё", "е")
     c = _WORD2CONCEPT.get(tok)
     if c:
         return c

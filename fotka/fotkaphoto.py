@@ -289,13 +289,14 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
         haze = _lerp3(haze, (0.62, 0.63, 0.66), 0.35)
 
     if terrain in ("mountain", "desert", "forest", "city", "coast", "plain"):
-        _terrain(buf, w, h, noise, rng, sky, terrain, horizon_y, haze, foggy)
+        _terrain(buf, w, h, noise, rng, sky, terrain, horizon_y, haze, foggy,
+                 snowy=weather_snow)
 
     if has_water:
         _water(buf, w, h, noise, rng, sky, horizon_y, haze, tod)
 
     # ---------------- передний план ----------------
-    if terrain in ("plain", "forest") and not has_water:
+    if terrain in ("plain", "forest") and not has_water and not weather_snow:
         _foreground(buf, w, h, noise, rng, sky, horizon_y)
 
     # ---------------- объект ----------------
@@ -311,7 +312,7 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
 
     # ---------------- оптика ----------------
     _dof(buf, w, h, depth, amount=0.30)
-    _bloom(buf, w, h, threshold=0.95, strength=0.5)
+    _bloom(buf, w, h, threshold=0.95, strength=0.5, occ=depth)
     out = _tonemap(buf, w, h, P, tod, theta, rng)
 
     phi = AR.measure_phi(out, w, h)
@@ -497,7 +498,7 @@ def _ridge_profile(w, rng, base_y, amp, freq, rough=0.35, peaks=None):
     return sm
 
 
-def _terrain(buf, w, h, noise, rng, sky, kind, horizon, haze, foggy):
+def _terrain(buf, w, h, noise, rng, sky, kind, horizon, haze, foggy, snowy=False):
     """Рельеф: хребты с затенением по нормали, воздушной перспективой, снегом."""
     layers = []
     if kind == "mountain":
@@ -558,21 +559,28 @@ def _terrain(buf, w, h, noise, rng, sky, kind, horizon, haze, foggy):
                         sun_x=sun_x, strata=strata, snow=li >= 1,
                         snow_line=base_y - h * amp * 0.55, amp=h * amp)
         else:
-            # трава: от тёмной у камеры к светлой у горизонта, без явных «ступеней»
-            col = _lerp3(_lerp3(_mul3(ground, 0.55), (0.10, 0.18, 0.06), 0.75), haze, aer)
+            # трава/снег: от тёмной у камеры к светлой у горизонта, без «ступеней»
+            grass_col = (0.82, 0.86, 0.92) if snowy else (0.10, 0.18, 0.06)
+            col = _lerp3(_lerp3(_mul3(ground, 0.55), grass_col, 0.75), haze, aer)
             _silhouette(buf, w, h, prof, col, dist, texture=None, fuzzy=h * 0.02,
                         sun_x=sun_x, grad=True)
 
 
-def _ground_plane(buf, w, h, noise, rng, sky, horizon, haze, foggy):
+def _ground_plane(buf, w, h, noise, rng, sky, horizon, haze, foggy, snowy=False):
     """Земля/газон: плавный градиент к горизонту + зернистость, без швов."""
     grass = noise.fbm_field(w, max(8, h), max(2.0, w / 140.0), 3, seed=rng.randrange(1, 60000))
     y0 = max(0, int(horizon))
     if y0 >= h:
         return
-    far = _lerp3(_mul3(_lin(sky.P["secondary"]), 0.55), haze, 0.45)
-    near = _mul3(_lin(sky.P["ground"]), 0.45)
-    mid = _lerp3((0.06, 0.12, 0.03), near, 0.45)
+    if snowy:
+        snow_lit = (0.62, 0.66, 0.74)
+        far = _lerp3(_mul3(snow_lit, 0.60), haze, 0.40)
+        mid = _lerp3((0.48, 0.52, 0.60), snow_lit, 0.45)
+        near = (0.34, 0.37, 0.44)
+    else:
+        far = _lerp3(_mul3(_lin(sky.P["secondary"]), 0.55), haze, 0.45)
+        near = _mul3(_lin(sky.P["ground"]), 0.45)
+        mid = _lerp3((0.06, 0.12, 0.03), near, 0.45)
     for y in range(y0, h):
         t = (y - y0) / max(1.0, h - y0)
         # три опорные точки: у горизонта — дымка, дальше зелень, у камеры — тень
@@ -735,6 +743,29 @@ _SUBJECT_MAP = {
 }
 
 
+
+_SYMBOLS = {"heart", "sword", "crown", "skull", "clock", "book", "guitar",
+            "eye", "planet", "castle", "island", "waterfall"}
+
+
+def _blur_mask(mask, w, h, passes=2):
+    """Размытие карты покрытия: из «плоской маски» получается карта толщины."""
+    cur = list(mask)
+    for _ in range(passes):
+        nxt = [0.0] * (w * h)
+        for y in range(h):
+            row = y * w
+            up = (y - 1) * w if y > 0 else row
+            dn = (y + 1) * w if y < h - 1 else row
+            for x in range(w):
+                l = x - 1 if x > 0 else x
+                r = x + 1 if x < w - 1 else x
+                nxt[row + x] = (cur[row + l] + cur[row + r] +
+                                cur[up + x] + cur[dn + x] + cur[row + x] * 2.0) / 6.0
+        cur = nxt
+    return cur
+
+
 def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
     kinds = []
     for c in concepts:
@@ -742,6 +773,12 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
         layer = CONCEPTS[c]["layer"]
         if layer == "subject":
             kinds.append(c)
+    # если героя нет — берём средний план (дерево, дом, корабль, цветы)
+    if not kinds:
+        for c in concepts:
+            from fotkamodel import CONCEPTS
+            if CONCEPTS[c]["layer"] == "mid":
+                kinds.append(c)
     if not kinds:
         if "house" in concepts:
             kinds = ["house"]
@@ -754,103 +791,251 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
         else:
             return
 
-    kind = kinds[0]
-    scale = w / 512.0
-    # канва для маски: рисуем мотив белым на чёрном
-    mw = w
-    mask = bytearray(mw * h * 4)
-    mod = AR
-    silh = (255, 255, 255)
-    P = dict(sky.P)
-    S = dict(complexity=0.0, glow=0.0)
-
-    ground = horizon + h * 0.055          # чуть ниже линии горизонта (передний план)
-    try:
-        if kind in ("mountain", "sea") or kind in _SUBJECT_MAP:
-            pass
-        if kind == "quadruped" or kind in ("cat", "dog", "wolf", "fox", "lion", "horse"):
-            mod.m_quadruped(mask, mw, h, rng, P, S, ground, silh, species=kind, x=w * 0.42, scale=scale * 0.9)
-        elif kind == "bird" or kind in ("owl",):
-            mod.m_bird(mask, mw, h, rng, P, S, ground, silh, x=w * 0.55,
-                       y=h * 0.30, scale=scale * 0.9, flying=True)
-        elif kind == "bust" or kind == "person":
-            mod.m_bust(mask, mw, h, rng, P, S, ground, silh, x=w * 0.45, scale=scale)
-        elif kind == "house":
-            mod.m_house(mask, mw, h, rng, P, S, ground, silh, scale=scale * 1.1)
-        elif kind == "lighthouse":
-            mod.m_lighthouse(mask, mw, h, rng, P, S, ground, silh, sea=True)
-        elif kind == "ship":
-            mod.m_ship(mask, mw, h, rng, P, S, ground, silh, scale=scale)
-        elif kind == "tree":
-            mod.m_tree(mask, mw, h, rng, P, S, ground, silh, x=w * 0.62, scale=scale)
-        elif kind == "castle":
-            mod.m_castle(mask, mw, h, rng, P, S, ground, silh)
-        elif kind == "palm":
-            mod.m_palm(mask, mw, h, rng, P, S, ground, silh)
-        elif kind == "fish":
-            mod.m_fish(mask, mw, h, rng, P, S, ground, silh,
-                       x=w * 0.45, y=horizon + h * 0.12)
-        elif kind == "dragon":
-            mod.m_dragon(mask, mw, h, rng, P, S, ground, silh, x=w * 0.45, scale=scale)
-        elif kind == "car":
-            mod.m_car(mask, mw, h, rng, P, S, ground, silh)
-        elif kind == "butterfly":
-            mod.m_butterfly(mask, mw, h, rng, P, S, ground, silh, x=w * 0.5, y=h * 0.4)
-        else:
-            return
-    except Exception:
-        return
-
-    # считываем маску
-    cov_map = [0.0] * (w * h)
-    for y in range(h):
-        for x in range(w):
-            i = (y * w + x) * 4
-            cov_map[y * w + x] = mask[i] / 255.0
-
-    # тень на земле под объектом (контактная тень)
-    ambient = _lerp3(haze, (0.02, 0.02, 0.03), 0.75)
-    for y in range(int(min(h - 1, horizon * 1.01)), min(h, int(horizon * 1.06) + int(h * 0.10))):
-        for x in range(w):
-            if cov_map[y * w + x] > 0.5:
-                continue
-            k = (y * w + x) * 3
-            buf[k] = _lerp(buf[k], ambient[0], 0.32)
-            buf[k + 1] = _lerp(buf[k + 1], ambient[1], 0.32)
-            buf[k + 2] = _lerp(buf[k + 2], ambient[2], 0.32)
-
-    # тело: очень тёмное (силуэт), плюс контровой свет с солнечной стороны
-    sun_x = sky.sun_x
-    sun_col = sky.sun_col_lin
-    amb = _lerp3(_mul3(haze, 0.30), (0.010, 0.012, 0.018), 0.80)
-    for y in range(h):
-        for x in range(w):
-            cov = cov_map[y * w + x]
-            if cov <= 0.01:
-                continue
-            # контровой свет: смотрим, есть ли рядом пустота со стороны солнца
-            sx = int(x - (sun_x - 0.5) * 26)
-            if 0 <= sx < w and 0 <= y < h:
-                edge = 1.0 - cov_map[y * w + sx]
+    def _paint(kind, sc=1.0, dx=0.0):
+        scale = (w / 512.0) * sc
+        mw = w
+        mask = bytearray(mw * h * 4)
+        mod = AR
+        silh = (255, 255, 255)
+        P = {k: (255, 255, 255) for k in sky.P}   # маска: всё белое
+        S = dict(complexity=0.0, glow=0.0)
+        ground = horizon + h * 0.055          # чуть ниже линии горизонта
+        try:
+            if kind in ("mountain", "sea") or kind in _SUBJECT_MAP:
+                pass
+            if kind == "quadruped" or kind in ("cat", "dog", "wolf", "fox", "lion", "horse"):
+                mod.m_quadruped(mask, mw, h, rng, P, S, ground, silh, species=kind, x=w * 0.42, scale=scale * 0.9)
+            elif kind == "bird" or kind in ("owl",):
+                mod.m_bird(mask, mw, h, rng, P, S, ground, silh, x=w * (0.55 + dx),
+                           y=h * 0.30, scale=scale * 0.9, flying=True)
+            elif kind == "bust" or kind == "person":
+                mod.m_bust(mask, mw, h, rng, P, S, ground, silh, x=w * (0.45 + dx), scale=scale)
+            elif kind == "house":
+                mod.m_house(mask, mw, h, rng, P, S, ground, silh, scale=scale * 1.1)
+            elif kind == "lighthouse":
+                mod.m_lighthouse(mask, mw, h, rng, P, S, ground, silh, sea=True)
+            elif kind == "ship":
+                mod.m_ship(mask, mw, h, rng, P, S, ground, silh, scale=scale)
+            elif kind == "fir":
+                mod.m_fir(mask, mw, h, rng, P, S, ground, silh,
+                          x=w * (0.45 + dx + rng.uniform(-0.05, 0.05)),
+                          scale=max(0.6, sc * 1.0))
+            elif kind == "tree":
+                mod.m_tree(mask, mw, h, rng, P, S, ground, silh,
+                           x=w * (0.45 + dx + rng.uniform(-0.06, 0.06)),
+                           scale=max(0.55, sc * 1.0))
+            elif kind == "castle":
+                mod.m_castle(mask, mw, h, rng, P, S, ground, silh)
+            elif kind == "palm":
+                mod.m_palm(mask, mw, h, rng, P, S, ground, silh, scale=scale * 1.4)
+            elif kind == "fish":
+                mod.m_fish(mask, mw, h, rng, P, S, ground, silh,
+                           x=w * (0.45 + dx), y=horizon + h * 0.12)
+            elif kind == "dragon":
+                mod.m_dragon(mask, mw, h, rng, P, S, ground, silh, x=w * (0.45 + dx), scale=scale)
+            elif kind == "car":
+                mod.m_car(mask, mw, h, rng, P, S, ground, silh)
+            elif kind == "flower":
+                for k in range(3):
+                    mod.m_flower(mask, mw, h, rng, P, S, ground,
+                                 x=w * (0.25 + 0.25 * k + dx + rng.uniform(-0.04, 0.04)),
+                                 scale=scale * 1.1)
+            elif kind == "palm":
+                mod.m_palm(mask, mw, h, rng, P, S, ground, silh, x=w * 0.6, scale=scale * 1.3)
+            elif kind == "butterfly":
+                mod.m_butterfly(mask, mw, h, rng, P, S, ground, silh, x=w * (0.5 + dx), y=h * 0.4)
+            elif kind == "island":
+                mod.m_island(mask, mw, h, rng, P, S, horizon, silh, scale=max(1.5, sc))
+            elif kind == "waterfall":
+                mod.m_waterfall(mask, mw, h, rng, P, S, horizon, silh)
+            elif kind in _SYMBOLS:
+                # символьные мотивы (сердце, меч, корона…) — в кадре, крупно
+                getattr(mod, "m_" + kind)(mask, mw, h, rng, P, S, horizon, silh,
+                                          scale=max(0.8, scale * 1.25))
             else:
-                edge = 0.0
-            rim = _cl(edge * 1.6 if (x / w) > sun_x - 0.5 else edge * 0.5)
-            base = amb
-            col = (base[0] + sun_col[0] * rim * 1.5 * sky.intensity * 0.5,
-                   base[1] + sun_col[1] * rim * 1.5 * sky.intensity * 0.5,
-                   base[2] + sun_col[2] * rim * 1.5 * sky.intensity * 0.5)
-            k = (y * w + x) * 3
-            a = cov
-            buf[k] = _lerp(buf[k], col[0], a)
-            buf[k + 1] = _lerp(buf[k + 1], col[1], a)
-            buf[k + 2] = _lerp(buf[k + 2], col[2], a)
-            depth[y * w + x] = 0.25
+                pass
+        except Exception:
+            pass
+
+        # посадка на землю: низ маски должен касаться земли
+        bottom = -1
+        for y in range(h - 1, -1, -1):
+            row = y * w * 4
+            if any(mask[row + x * 4] > 40 for x in range(0, w, 2)):
+                bottom = y
+                break
+        if bottom > 0:
+            dy = int(ground + h * 0.02) - bottom
+            if dy != 0 and kind not in ("island", "waterfall"):
+                shifted = bytearray(len(mask))
+                for y in range(h):
+                    sy = y - dy
+                    if 0 <= sy < h:
+                        shifted[y * w * 4:(y + 1) * w * 4] = mask[sy * w * 4:(sy + 1) * w * 4]
+                mask = shifted
+
+        cov = [0.0] * (w * h)
+        for y in range(h):
+            for x in range(w):
+                cov[y * w + x] = mask[(y * w + x) * 4] / 255.0
+        return cov
+
+    def _draw_object(kind):
+        cov_map = _paint(kind)
+        _shade(cov_map, kind)
+
+    def _shade(cov_map, kind):
+        # тонкие штрихи (ветви, листья пальмы, стволы) при 256px тоньше пикселя —
+        # слегка утолщаем маску, иначе они «съедаются» полупрозрачностью
+        fat = list(cov_map)
+        for y in range(h):
+            row = y * w
+            up = (y - 1) * w if y > 0 else row
+            dn = (y + 1) * w if y < h - 1 else row
+            for x in range(w):
+                i = row + x
+                v = fat[i]
+                if v < 0.05:
+                    continue
+                if x > 0 and fat[row + x - 1] < v: cov_map[row + x - 1] = max(cov_map[row + x - 1], v * 0.9)
+                if x < w - 1 and fat[row + x + 1] < v: cov_map[row + x + 1] = max(cov_map[row + x + 1], v * 0.9)
+                if fat[up + x] < v: cov_map[up + x] = max(cov_map[up + x], v * 0.9)
+                if fat[dn + x] < v: cov_map[dn + x] = max(cov_map[dn + x], v * 0.9)
+        if kind in ("tree", "fir", "forest", "flower", "palm", "cactus"):
+            # растения — плотные объекты: тонкие ветки не должны быть «призрачными»
+            for i in range(len(cov_map)):
+                v = cov_map[i]
+                if v > 0.07:
+                    cov_map[i] = 1.0
+                elif v > 0.02:
+                    cov_map[i] = 0.55
+            trunk = list(cov_map)
+            filled = _blur_mask(cov_map, w, h, passes=6)
+            for i in range(len(filled)):
+                crown = _cl((filled[i] - 0.10) * 3.2)
+                cov_map[i] = max(trunk[i], crown * 0.94)
+        # внешний контур: сильно размытая маска даёт «тело» объекта без листвы
+        outer = _blur_mask(cov_map, w, h, passes=9)
+        for i in range(len(outer)):
+            pass
+
+        # центр ствола: средняя x плотной нижней части объекта
+        trunk_x = w * 0.5
+        _rows = [y for y in range(h) if cov_map[y * w + w // 2] > 0.5]
+        if _rows:
+            low = max(_rows)
+            xs = [x for x in range(w) if cov_map[low * w + x] > 0.5]
+            if xs:
+                trunk_x = sum(xs) / len(xs)
+
+        # ---- объём: маска → карта толщины → нормали → затенение ----
+        height = _blur_mask(cov_map, w, h, passes=3)
+        height2 = _blur_mask(height, w, h, passes=2)
+        sun_x = sky.sun_x
+        sun_col = sky.sun_col_lin
+        sun_dx = 1.0 if sun_x > 0.5 else -1.0
+        sun_dy = -0.6
+
+        # контактная тень под объектом (мягкая, радиальная)
+        y_from = max(0, int(horizon) - int(h * 0.02))
+        for y in range(y_from, h):
+            for x in range(w):
+                i = y * w + x
+                if cov_map[i] > 0.30:
+                    continue
+                near = 0.0
+                for dx in (-3, 0, 3):
+                    for dy in (-2, 0, 2):
+                        xx, yy = x + dx, y + dy
+                        if 0 <= xx < w and 0 <= yy < h:
+                            v = cov_map[yy * w + xx]
+                            if v > near:
+                                near = v
+                if near > 0.25:
+                    k = i * 3
+                    a = near * 0.35
+                    buf[k] *= (1.0 - a)
+                    buf[k + 1] *= (1.0 - a * 0.98)
+                    buf[k + 2] *= (1.0 - a * 0.9)
+
+        # сам объект: материал зависит от того, что рисуем
+        is_plant = kind in ("tree", "fir", "forest", "flower", "palm", "cactus")
+        SYM_COL = {
+            "heart": (0.46, 0.035, 0.07), "sword": (0.42, 0.45, 0.50),
+            "crown": (0.52, 0.38, 0.07), "clock": (0.48, 0.38, 0.22),
+            "book": (0.42, 0.10, 0.12), "guitar": (0.48, 0.24, 0.08),
+            "skull": (0.62, 0.60, 0.52), "eye": (0.30, 0.42, 0.55),
+            "castle": (0.34, 0.32, 0.36),
+            "waterfall": (0.16, 0.34, 0.52), "island": (0.10, 0.30, 0.10),
+        }
+        if is_plant:
+            base_dark = (0.014, 0.042, 0.018)                                    # листва
+            trunk_col = (0.026, 0.018, 0.012)                                     # ствол
+        elif kind in SYM_COL:
+            base_dark = SYM_COL[kind]                                            # свой цвет
+        else:
+            base_dark = _lerp3(_mul3(haze, 0.22), (0.010, 0.014, 0.022), 0.80)   # тело
+        inten = sky.intensity
+        texfield = noise.fbm_field(w, h, 2.4, 3, seed=rng.randrange(1, 60000))
+        for y in range(h):
+            for x in range(w):
+                i = y * w + x
+                cov = cov_map[i]
+                if cov <= 0.01:
+                    continue
+                hx = height[y * w + min(w - 1, x + 1)] - height[y * w + max(0, x - 1)]
+                hy = height[min(h - 1, y + 1) * w + x] - height[max(0, y - 1) * w + x]
+                thick = height2[i]
+                if kind in SYM_COL:
+                    thick = cov * 0.55 + height2[i] * 0.45
+                if is_plant:
+                    thick = cov  # листва непрозрачная: объём только по краю
+                # ламберт: нормаль к «форме» + свет сбоку
+                diff = (hx * sun_dx + hy * sun_dy) * 3.6
+                lam = _cl(0.30 + 0.75 * thick + diff)
+                # контровой ободок по краю маски
+                edge = 1.0 - _cl(thick * 2.4)
+                rim = edge * edge * 0.85
+                if is_plant:
+                    # листва: объём мягкий, ободок только по внешнему контуру дерева
+                    is_trunk = cov > 0.85 and height2[i] < 0.66 and abs(x - trunk_x) < w * 0.035
+                    body = trunk_col if is_trunk else base_dark
+                    edge_out = _cl((0.42 - outer[i]) * 3.2)
+                    rim2 = edge_out * edge_out * cov
+                    shade = 0.62 + 0.55 * cov + diff * 0.45
+                    shade = max(0.32, min(1.5, shade))
+                    rk = 0.22 * inten
+                    col = (body[0] * shade + min(sun_col[0], 0.7) * rim2 * rk,
+                           body[1] * shade + min(sun_col[1], 0.7) * rim2 * rk,
+                           body[2] * shade + min(sun_col[2], 0.7) * rim2 * rk)
+                elif kind in SYM_COL:
+                    # матовый материал: мягкий свет + мелкое зерно, без «неона»
+                    grain = (texfield[i] - 0.5) * 0.16
+                    sh = 0.62 + 0.42 * lam + grain
+                    sh = max(0.25, min(1.55, sh))
+                    col = (base_dark[0] * sh + sun_col[0] * rim * 0.75 * inten,
+                           base_dark[1] * sh + sun_col[1] * rim * 0.75 * inten,
+                           base_dark[2] * sh + sun_col[2] * rim * 0.75 * inten)
+                else:
+                    col = (
+                        base_dark[0] * (0.5 + lam * 1.9) + sun_col[0] * rim * 0.7 * inten,
+                        base_dark[1] * (0.5 + lam * 1.9) + sun_col[1] * rim * 0.7 * inten,
+                        base_dark[2] * (0.5 + lam * 1.9) + sun_col[2] * rim * 0.7 * inten,
+                    )
+                _over(buf, i * 3, col, cov)
+                depth[i] = 0.02
+
+    # ---------------------------------------------------------------------------
+    # Погода
+    # ---------------------------------------------------------------------------
 
 
-# ---------------------------------------------------------------------------
-# Погода
-# ---------------------------------------------------------------------------
-
+    _draw_object(kinds[0])
+    # спутники: второй/третий объект меньше и в стороне (напр. «дом и дерево»)
+    for idx, k in enumerate(kinds[1:3]):
+        side = -0.24 if (idx % 2 == 0) else 0.24
+        cov2 = _paint(k, sc=0.55, dx=side)
+        _shade(cov2, k)
 
 def _rain(buf, w, h, rng, tod):
     dim = 0.55 if tod == "night" else 0.75
@@ -968,7 +1153,7 @@ def _dof(buf, w, h, depth, amount=0.5):
             buf[k + 2] = _lerp(buf[k + 2], blurred[k + 2], a)
 
 
-def _bloom(buf, w, h, threshold=1.0, strength=0.4):
+def _bloom(buf, w, h, threshold=1.0, strength=0.4, occ=None):
     """Ореол от ярких участков (как у настоящей оптики)."""
     src = [0.0] * len(buf)
     for i in range(len(buf)):
@@ -978,8 +1163,12 @@ def _bloom(buf, w, h, threshold=1.0, strength=0.4):
         return
     small = _blur_pass(src, w, h, max(2, w // 120))
     small = _blur_pass(small, w, h, max(2, w // 90))
+    n3 = len(buf) // 3
     for i in range(len(buf)):
-        buf[i] += small[i] * strength
+        k = 1.0
+        if occ is not None and i // 3 < n3 and occ[i // 3] < 0.3:
+            k = 0.15          # объект закрывает свет: ореол не протекает сквозь него
+        buf[i] += small[i] * strength * k
 
 
 def _tonemap(buf, w, h, P, tod, theta, rng):

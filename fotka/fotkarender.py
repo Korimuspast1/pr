@@ -642,38 +642,95 @@ def m_waves(buf, w, h, rng, P, S, horizon):
 
 
 def m_tree(buf, w, h, rng, P, S, horizon, silh, x=None, scale=1.0):
+    """Дерево: сужающийся ствол с ветвями + плотная крона из мелких листьев."""
     x = x if x is not None else w * 0.5
-    th = h * 0.34 * scale
-    trunk = mix(P["ink"], P["ground"], 0.3)
-    leaf_base = mix(P["primary"], P["ground"], 0.30)
-    leaf_hi = mix(P["accent"], P["primary"], 0.35)
-    # ствол
-    tw = th * 0.06
-    poly(buf, w, h, [(x - tw, horizon), (x + tw, horizon),
-                     (x + tw * 0.55, horizon - th * 0.55), (x - tw * 0.55, horizon - th * 0.55)],
-         trunk, 255)
-    # ветки
-    def branch(bx, by, ang, ln, depth):
+    th = h * 0.46 * scale                 # высота дерева
+    trunk_w = th * 0.055
+    trunk = mix((46, 34, 24), P["ink"], 0.30)
+    # листва зелёная всегда, но с оттенком палитры — иначе дерево «чужого» цвета
+    leaf_base = mix((58, 104, 52), P["primary"], 0.22)
+    leaf_dark = mix(leaf_base, (16, 34, 18), 0.55)
+    leaf_hi = mix(leaf_base, P["accent"], 0.35)
+
+    # --- ствол: трапеция с изгибом ---
+    n = 10
+    left, right = [], []
+    for k in range(n + 1):
+        t = k / n
+        yy = horizon - th * 0.62 * t
+        # ствол сужается кверху и чуть изгибается
+        bend = math.sin(t * 2.2 + 0.4) * th * 0.02
+        half = trunk_w * (1.0 - 0.72 * t)
+        left.append((x + bend - half, yy))
+        right.append((x + bend + half, yy))
+    poly(buf, w, h, left + list(reversed(right)), trunk, 255)
+
+    # --- ветви: от ствола к кроне ---
+    def branch(bx, by, ang, ln, depth, wid):
         if depth <= 0 or ln < 3:
             return
         ex = bx + math.cos(ang) * ln
         ey = by + math.sin(ang) * ln
-        line(buf, w, h, bx, by, ex, ey, trunk, max(1.2, ln * 0.09), 255)
-        branch(ex, ey, ang - 0.45 - rng.random() * 0.3, ln * 0.68, depth - 1)
-        branch(ex, ey, ang + 0.45 + rng.random() * 0.3, ln * 0.68, depth - 1)
-    top_y = horizon - th * 0.55
-    branch(x, top_y, -math.pi / 2, th * 0.30, 3)
-    # крона: плотное облако из мелких «листьев», а не 6 больших кругов
-    n_leaf = int(26 + 34 * (0.5 + S["complexity"]))
-    for _ in range(n_leaf):
+        line(buf, w, h, bx, by, ex, ey, trunk, max(1.0, wid), 255)
+        branch(ex, ey, ang - 0.42 - rng.random() * 0.25, ln * 0.62, depth - 1, wid * 0.6)
+        branch(ex, ey, ang + 0.42 + rng.random() * 0.25, ln * 0.62, depth - 1, wid * 0.6)
+    top = horizon - th * 0.62
+    branch(x, top, -math.pi / 2, th * 0.20, 3, trunk_w * 0.58)
+
+    # --- крона: рваное облако из мелких мазков, а не ровные круги ---
+    cx, cy = x, top - th * 0.16
+    rx, ry = th * 0.40, th * 0.30
+    leaves = int(520 + 420 * (0.5 + S["complexity"]))
+    for _ in range(leaves):
         a = rng.uniform(0, math.pi * 2)
-        rr = math.sqrt(rng.random())
-        fx = x + math.cos(a) * rr * th * 0.62
-        fy = top_y - th * 0.22 + math.sin(a) * rr * th * 0.46
-        r = th * (0.045 + rng.random() * 0.07)
-        k = 0.5 + 0.5 * (1.0 - rr)  # центр кроны светлее
-        col = mix(leaf_base, leaf_hi, rng.random() * 0.5 + 0.35 * k)
-        ellipse(buf, w, h, fx, fy, r, r * 0.88, col, 225)
+        rr = rng.random() ** 0.62           # плотнее к центру
+        px = cx + math.cos(a) * rr * rx
+        py = cy + math.sin(a) * rr * ry
+        # край кроны рваный: за границей эллипса тоже есть листья
+        if rng.random() > (1.0 - rr * 0.55):
+            continue
+        r = th * (0.008 + rng.random() * 0.016)
+        # освещение: верх-лево светлее
+        light = _cl_t(0.5 - (py - cy) / (ry * 2.0) - (px - cx) / (rx * 3.0))
+        base = mix(leaf_dark, leaf_base, light)
+        col = mix(base, leaf_hi, rng.random() * 0.30 * light)
+        ellipse(buf, w, h, px, py, r * (0.7 + rng.random() * 0.7),
+                r * (0.5 + rng.random() * 0.6), col, 245)
+
+
+def _cl_t(v):
+    return 0.0 if v < 0.0 else (1.0 if v > 1.0 else v)
+
+
+def m_fir(buf, w, h, rng, P, S, horizon, silh, x=None, scale=1.0):
+    """Ёлка/ель: конус из ярусов лап, ствол, снежные шапки при желании."""
+    x = x if x is not None else w * 0.5
+    fh = h * 0.52 * scale
+    base_y = horizon
+    trunk_col = (255, 255, 255)
+    needle = (255, 255, 255)
+    # ствол
+    line(buf, w, h, x, base_y, x, base_y - fh * 0.30, trunk_col,
+         max(3.0, fh * 0.030), 255)
+    tiers = 7
+    for k in range(tiers):
+        t = k / (tiers - 1)                     # 0 — низ, 1 — верх
+        y = base_y - fh * (0.08 + 0.86 * t)
+        half = fh * (0.34 * (1.0 - t) + 0.035)
+        # ярус — треугольник с рваными краями и «лапами»
+        ytop = y - fh * 0.16
+        poly(buf, w, h, [(x - half, y), (x + half, y), (x, ytop)], needle, 255)
+        # лапы: множество коротких штрихов вниз-в стороны
+        for i in range(int(10 + 14 * (1.0 - t))):
+            u = rng.uniform(-1.0, 1.0)
+            px = x + u * half * 0.95
+            py = y - rng.uniform(0.0, 0.5) * fh * 0.14
+            ln = fh * (0.05 + 0.05 * (1.0 - t)) * rng.uniform(0.6, 1.2)
+            ang = math.pi * (0.62 + 0.26 * u)       # вниз-в стороны
+            line(buf, w, h, px, py, px + math.cos(ang) * ln * 0.5,
+                 py + math.sin(ang) * ln, needle, max(2.0, fh * 0.010), 255)
+    # макушка
+    ellipse(buf, w, h, x, base_y - fh * 0.99, fh * 0.035, fh * 0.05, needle, 255)
 
 
 def m_flower(buf, w, h, rng, P, S, horizon, x=None, scale=1.0):
@@ -867,7 +924,8 @@ def m_palm(buf, w, h, rng, P, S, horizon, silh, x=None, scale=1.0):
         pts.append((x + bend * ph * t * t, horizon - ph * t))
     for k in range(8):
         wdt = ph * 0.045 * (1 - 0.45 * k / 8)
-        line(buf, w, h, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], trunk, max(1.5, wdt * 2), 255)
+        line(buf, w, h, pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], trunk,
+             max(3.0, wdt * 2.4), 255)
     top = pts[-1]
     leaf = mix(P["ground"], P["primary"], 0.4)
     for k in range(7):
@@ -909,12 +967,20 @@ def m_waterfall(buf, w, h, rng, P, S, horizon, silh):
                 fw * 0.3, fw * 0.12, mix(water, (255, 255, 255), 0.5), 130)
 
 
-def m_island(buf, w, h, rng, P, S, horizon, silh):
-    x = w * (0.3 + rng.random() * 0.4)
-    iw = h * 0.20
+def m_island(buf, w, h, rng, P, S, horizon, silh, scale=1.0):
+    """Остров: полоса песка на воде + пальмы, растущие из него."""
+    x = w * (0.32 + rng.random() * 0.36)
+    iw = h * 0.26 * scale
     sand = mix(P["ground"], P["accent"], 0.55)
-    ellipse(buf, w, h, x, horizon + h * 0.02, iw, h * 0.05, sand, 255)
-    m_palm(buf, w, h, rng, P, S, horizon + h * 0.01, silh, x=x + iw * 0.1, scale=0.85)
+    # песчаная линза с неровной кромкой
+    for k in range(3):
+        ellipse(buf, w, h, x + (k - 1) * iw * 0.45, horizon + h * 0.03,
+                iw * (0.62 if k == 1 else 0.5), h * (0.045 if k == 1 else 0.03),
+                sand, 255)
+    m_palm(buf, w, h, rng, P, S, horizon + h * 0.025, silh,
+           x=x, scale=0.95 * scale)
+    m_palm(buf, w, h, rng, P, S, horizon + h * 0.028, silh,
+           x=x + iw * 0.45, scale=0.7 * scale)
 
 
 # --- существа ---------------------------------------------------------------
