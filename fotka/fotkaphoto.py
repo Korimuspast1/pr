@@ -320,7 +320,12 @@ def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
     if weather_snow:
         _snow(buf, w, h, rng)
     if foggy and not weather_rain:
-        _fog(buf, w, h, rng, horizon_y)
+        has_hero = any(c in concepts for c in (
+            "cat", "dog", "fox", "wolf", "horse", "lion", "animal", "bird", "owl",
+            "person", "dragon", "house", "lighthouse", "ship", "tree", "fir",
+            "castle", "car", "butterfly", "fish", "palm", "cactus", "flower",
+            "sword", "crown", "heart", "clock", "book", "guitar", "skull", "eye"))
+        _fog(buf, w, h, rng, horizon_y, strength=0.45 if has_hero else 1.0)
 
     # ---------------- оптика ----------------
     _dof(buf, w, h, depth, amount=0.30)
@@ -761,7 +766,7 @@ _FUR = {
     "cat": (0.075, 0.078, 0.090), "dog": (0.090, 0.062, 0.034),
     "wolf": (0.062, 0.066, 0.074), "fox": (0.150, 0.055, 0.012),
     "lion": (0.135, 0.080, 0.022), "horse": (0.070, 0.044, 0.026),
-    "quadruped": (0.080, 0.068, 0.055),
+    "quadruped": (0.080, 0.068, 0.055), "animal": (0.085, 0.072, 0.052),
 }
 
 _SYMBOLS = {"heart", "sword", "crown", "skull", "clock", "book", "guitar",
@@ -823,7 +828,8 @@ def _subject(buf, w, h, noise, rng, concepts, sky, horizon, haze, depth):
         try:
             if kind in ("mountain", "sea") or kind in _SUBJECT_MAP:
                 pass
-            if kind == "quadruped" or kind in ("cat", "dog", "wolf", "fox", "lion", "horse"):
+            if kind == "quadruped" or kind in ("cat", "dog", "wolf", "fox", "lion",
+                                               "horse", "animal"):
                 mod.m_quadruped(mask, mw, h, rng, P, S, ground, silh, species=kind, x=w * 0.42, scale=scale * 0.9)
             elif kind == "bird" or kind in ("owl",):
                 mod.m_bird(mask, mw, h, rng, P, S, ground, silh, x=w * (0.55 + dx),
@@ -1099,11 +1105,11 @@ def _snow(buf, w, h, rng):
         _disc(buf, w, h, x, y, r, (0.95, 0.96, 1.0), soft=1.4)
 
 
-def _fog(buf, w, h, rng, horizon):
+def _fog(buf, w, h, rng, horizon, strength=1.0):
     fog_col = (0.60, 0.61, 0.64)
     for y in range(h):
         t = abs(y - horizon) / max(1.0, h * 0.6)
-        a = _cl(0.55 - t * 0.45) * 0.85
+        a = _cl(0.55 - t * 0.45) * 0.85 * strength
         if a <= 0.01:
             continue
         for x in range(w):

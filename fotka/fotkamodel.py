@@ -129,6 +129,10 @@ CONCEPTS = {
     # --- животные ---
     "cat":      dict(ru=["кот", "котик", "кошка", "кошечка", "котя", "котики",
                          "котёнок", "котенок", "котэ"], en=["cat", "kitten", "kitty"], motif="quadruped", pal=["pastel", "night", "sunset", "candy"], layer="subject"),
+    "animal":   dict(ru=["зверь", "животное", "существо", "зверек", "зверёк", "звери",
+                         "создание", "тварь", "зверушка", "монстр", "чудовище"],
+                     en=["animal", "beast", "creature"], motif="quadruped",
+                     pal=["forest", "desert", "night"], layer="subject"),
     "dog":      dict(ru=["собака", "пёс", "пес", "щенок", "собачка"], en=["dog", "puppy", "pooch"], motif="quadruped", pal=["day", "desert", "spring"], layer="subject"),
     "wolf":     dict(ru=["волк", "волчица", "волчонок"], en=["wolf"], motif="quadruped", pal=["night", "arctic", "gothic"], layer="subject"),
     "fox":      dict(ru=["лиса", "лисичка", "лисёнок", "лисенок"], en=["fox"], motif="quadruped", pal=["sunset", "forest", "ember"], layer="subject"),
@@ -221,11 +225,20 @@ PHI_KEYS = ["bright", "sat", "contrast", "warmth", "complexity", "glow", "edge",
 # ---------------------------------------------------------------------------
 
 _WORD2CONCEPT = {}
+_STEM_PRIORITY = {}
+
+
 _STEM2CONCEPT = {}
 for _name, _c in CONCEPTS.items():
     for _w in _c["ru"] + _c["en"]:
         _w = _w.lower().replace("ё", "е").strip()
         _WORD2CONCEPT.setdefault(_w, _name)
+
+_STEM_ORDER = ["fog", "snow", "rain", "forest", "mountain", "sea"]   # частые путаницы первыми
+for _name in _STEM_ORDER + [c for c in CONCEPTS if c not in _STEM_ORDER]:
+    _c = CONCEPTS[_name]
+    for _w in _c["ru"] + _c["en"]:
+        _w = _w.lower().replace("ё", "е").strip()
         # русские падежи: «осенний» → «осенн…», «лесу» → «лес…»
         if len(_w) >= 4:
             _STEM2CONCEPT.setdefault(_w[:4], _name)
@@ -233,6 +246,12 @@ for _name, _c in CONCEPTS.items():
             _STEM2CONCEPT.setdefault(_w[:5], _name)
         if len(_w) >= 6:
             _STEM2CONCEPT.setdefault(_w[:6], _name)
+
+# «туманность» — космос, но «туманный/туман» — погода: короткие основы не путаем
+for _k in ("туман", "туманн", "туманно"):
+    _STEM2CONCEPT[_k] = "fog"
+for _k in ("туманнос", "туманност"):
+    _STEM2CONCEPT[_k] = "galaxy"
 
 _WORD2STYLE = {}
 for _name, _s in STYLES.items():

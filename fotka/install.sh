@@ -4,7 +4,7 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka/install.sh | bash
 #
-#  Скрипт: ставит python (если нет), скачивает 7 файлов и набор фото, делает
+#  Скрипт: ставит python (если нет), скачивает 10 файлов и набор фото, делает
 #  команду `fotka` и обучает модель на настоящих фотографиях,
 #  настраивает доступ к памяти телефона и запускает программу.
 #  Никаких API-ключей, ничего не отправляется в интернет при работе.
@@ -13,7 +13,7 @@ set -e
 
 BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
-FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotkatrain.py fotka.py"
+FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotkatrain.py fotkamind.py fotkamindtrain.py fotkarandom.py fotka.py"
 
 c() { printf '\033[1;35m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }
@@ -94,10 +94,30 @@ rm -f "$TMP"
 ok "файлы на месте"
 
 # --- 4. проверка, что всё запускается -------------------------------------
-if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotkaphoto, fotkapix, fotkanlu, fotkatrain, fotka" >/dev/null 2>&1); then
+if ! (cd "$DIR" && FOTKA_HOME="$DIR" python3 -c "import fotkamodel, fotkarender, fotkaphoto, fotkapix, fotkanlu, fotkatrain, fotkamind, fotkamindtrain, fotkarandom, fotka" >/dev/null 2>&1); then
   die "модули не импортируются. Попробуй ещё раз позже."
 fi
 ok "модель проверена"
+
+# --- 4b. морфология (открытая модель pymorphy3, необязательна) --------------
+if python3 -c "import pymorphy3" >/dev/null 2>&1; then
+  ok "морфология уже стоит (pymorphy3)"
+else
+  c "  → ставлю морфологию pymorphy3 (необязательно, ~9 МБ)…"
+  PIP_OK=0
+  for FLAGS in "" "--user" "--break-system-packages" "--user --break-system-packages"; do
+    if (python3 -m pip install --quiet --disable-pip-version-check $FLAGS \
+          pymorphy3 pymorphy3-dicts-ru >/dev/null 2>&1) \
+       && python3 -c "import pymorphy3" >/dev/null 2>&1; then
+      PIP_OK=1; break
+    fi
+  done
+  if [ "$PIP_OK" = "1" ]; then
+    ok "pymorphy3 установлен — модель понимает падежи"
+  else
+    warn "pymorphy3 не встал — будет встроенный простой разбор (тоже работает)"
+  fi
+fi
 
 # --- 5. команда `fotka` ----------------------------------------------------
 BINDIR=""
@@ -136,8 +156,17 @@ if [ "${FOTKA_SKIP_TRAIN:-0}" != "1" ] && [ -d "$DIR/dataset" ]; then
     warn "обучение не прошло — потом можно: fotka learn"
   fi
 fi
+if [ "${FOTKA_SKIP_TRAIN:-0}" != "1" ]; then
+  c "  → обучаю мышление (своя маленькая сеть: темы, настроение, движок)…"
+  if (cd "$DIR" && FOTKA_HOME="$DIR" python3 "$DIR/fotkamindtrain.py" --epochs 8 \
+        >/tmp/fotka-mind.log 2>&1); then
+    ok "$(grep -E 'точность обучение|потеря' /tmp/fotka-mind.log | tail -2 | sed 's/точность обучение/обучение/' | tr '\n' ' ')"
+  else
+    warn "мышление не обучилось — потом можно: fotka mind --epochs 10"
+  fi
+fi
 c ""
-c "  ✅ Готово! Модель знает фото-вид и учится на твоих 👍/👎."
+c "  ✅ Готово! Модель знает фото-вид, думает над промптом и учится на твоих 👍/👎."
 c ""
 c "  Как пользоваться:"
 c "     fotka                      меню"

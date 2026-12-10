@@ -32,8 +32,10 @@ from fotkamodel import (DATA_DIR, HISTORY_PATH, IMAGES_DIR, Model, ensure_dirs,
                         featurize, full_retrain, load_history, parse_prompt,
                         top_words, PALETTE_NAMES, THETA_KEYS)
 from fotkarender import render_image, write_png
+import fotkamind
 import fotkaphoto
 import fotkapix
+import fotkarandom
 import fotkatrain
 
 PORT = int(os.environ.get("FOTKA_PORT", "8765"))
@@ -84,12 +86,75 @@ def generate(prompt, size=512, seed=None, mode="photo"):
     """Рисует картинку и кладёт строку в историю (rating=None — ждёт оценки)."""
     model, history = ctx()
     prompt = prompt.strip()
-    if not prompt:
+    if not prompt and mode != "random":
         raise ValueError("Пустой промпт")
     seed = seed if seed is not None else random.randrange(1 << 30)
     rng_a = random.Random(seed ^ 0x9E3779B9)
     rng_b = random.Random(seed ^ 0x85EBCA6B)
+    thought_text = ""
+    dt0 = time.time()
+    if mode == "random":
+        # полностью случайный мир: ни датасета, ни промптов — только seed
+        buf, meta = fotkarandom.render_random(seed, size=size)
+        theta = theta_dev = {}
+        palette = "случайная"
+        meta["engine"] = "random"
+        meta.setdefault("concepts", ["random"])
+        meta.setdefault("styles", ["random"])
+        meta["learned"] = False
+        # мышление описывает мир теми словами, что знает
+        try:
+            meta["thought"] = fotkamind.describe_world(meta)
+            thought_text = meta["thought"]
+        except Exception:
+            pass
+        if not prompt:
+            prompt = fotkamind.random_prompt(seed)
+        x = featurize(prompt, meta.get("phi", {}))
+        pred = model.predict(x) if model.n_ratings else 0.5
+        gid = time.strftime("%Y%m%d-%H%M%S") + "-" + format(random.randrange(65536), "04x")
+        fname = gid + ".png"
+        path = os.path.join(IMAGES_DIR, fname)
+        write_png(path, size, size, buf)
+        gdir = gallery_dir()
+        if gdir:
+            try:
+                shutil.copy2(path, os.path.join(gdir, fname))
+            except Exception:
+                pass
+        row = dict(id=gid, prompt=prompt, seed=seed, size=size,
+                   concepts=meta["concepts"], styles=meta.get("styles", []),
+                   palette=palette, mode=mode, engine="random",
+                   understood=thought_text, guessed=meta.get("guessed", []),
+                   theta={}, theta_dev={}, phi={}, pred=round(pred, 4),
+                   rating=None, image=fname, thought=thought_text,
+                   secs=round(time.time() - dt0, 2))
+        append_history(row)
+        history.append(row)
+        return row, pred
+
     concepts, styles, _others = parse_prompt(prompt)
+    # ---- мышление: маленькая обученная сеть добавляет то, что не нашёл словарь
+    mind = None
+    try:
+        mind = fotkamind.think(prompt, known_concepts=concepts)
+        extra = []
+        have = set(concepts)
+        if mind["tod"] and not (have & {"night", "sunset", "dawn", "day"}):
+            if mind["tod"] != "day":
+                extra.append(mind["tod"])
+        if mind["weather"] and not (have & {"snow", "rain", "fog"}):
+            extra.append(mind["weather"])
+        if mind["place"] and not (have & {"sea", "mountain", "forest", "desert", "city"}):
+            mapping = {"coast": "sea", "mountain": "mountain", "forest": "forest",
+                       "desert": "desert", "city": "city"}
+            if mind["place"] in mapping:
+                extra.append(mapping[mind["place"]])
+        for c in extra:
+            if c not in have:
+                concepts.append(c)
+    except Exception:
+        mind = None
     theta, theta_dev = model.sample_theta_dev(rng_a, styles)
     palette = model.sample_palette(rng_b, concepts, styles)
     t0 = time.time()
@@ -132,6 +197,7 @@ def generate(prompt, size=512, seed=None, mode="photo"):
                concepts=meta["concepts"], styles=meta["styles"],
                palette=palette, mode=mode, engine=meta.get("engine", "art"),
                understood=meta.get("understood_short", ""),
+               thought=(fotkamind.describe(mind) if mind else ""),
                guessed=meta.get("guessed", []),
                theta={k: round(v, 4) for k, v in theta.items()},
                theta_dev={k: round(v, 4) for k, v in theta_dev.items()},
@@ -198,8 +264,10 @@ def cmd_gen(prompt, size=512, seed=None, ask_rate=True, show=True, mode="photo")
                 f"(обучена на {model.n_ratings} оценках)")
         else:
             say("  модель ещё не обучена — оцени картинку, и она начнёт учиться")
-        eng = {"photo": "📷 фото", "pixels": "🧠 пиксели", "art": "🎨 арт"}.get(
-            row.get("mode"), "🎨 арт")
+        if row.get("thought"):
+            say(f"  🧠 думала так: {row['thought']}")
+        eng = {"photo": "📷 фото", "pixels": "🧠 пиксели", "art": "🎨 арт",
+               "random": "🎲 случайный мир"}.get(row.get("mode"), "🎨 арт")
         say(f"  {row['secs']} сек · seed {row['seed']} · {eng}")
     if ask_rate:
         ans = input("  Понравилась? [д/н, Enter — пропустить]: ").strip().lower()
@@ -337,6 +405,40 @@ def cmd_dataset(data_dir=None):
     say()
 
 
+def cmd_mind(prompt=None, epochs=10):
+    """Показать, как модель думает; без промпта — обучить мышление."""
+    if prompt:
+        res = fotkamind.think(prompt)
+        say()
+        say(f"  🧠 «{prompt}»")
+        say(f"  слова → основы: {', '.join(res['words'])}")
+        if res.get("topics"):
+            say("  темы:     " + ", ".join(f"{k} {v:.0%}" for k, v in res["topics"].items()))
+        if res.get("moods"):
+            say("  настрой:  " + ", ".join(f"{k} {v:.0%}" for k, v in res["moods"].items()))
+        plan = []
+        if res.get("tod"):
+            plan.append({"night": "ночь", "sunset": "закат", "dawn": "рассвет",
+                         "day": "день"}[res["tod"]])
+        if res.get("place"):
+            plan.append({"coast": "берег", "mountain": "горы", "forest": "лес",
+                         "desert": "пустыня", "city": "город"}[res["place"]])
+        if res.get("weather"):
+            plan.append({"snow": "снег", "rain": "дождь", "fog": "туман"}[res["weather"]])
+        if plan:
+            say("  план кадра: " + ", ".join(plan))
+        if res.get("engine"):
+            say("  движок:   " + res["engine"])
+        say(f"  морфология: {'есть (pymorphy3)' if res.get('morphology') else 'простая'}"
+            f" · сеть: {'обучена' if res.get('trained') else 'не обучена'}")
+        return 0
+    import fotkamindtrain
+    say("  🧠 обучаю мышление: слова → темы, настроения, движок")
+    rep = fotkamindtrain.train(epochs=epochs)
+    say(f"  ✅ готово: {rep['n']} примеров, потеря {rep['loss']:.4f}")
+    return 0
+
+
 def cmd_history(limit=12):
     _, history = ctx()
     rows = [r for r in history if r.get("rating") is not None][-limit:]
@@ -412,6 +514,7 @@ button:disabled{opacity:.45}
  <button class="mode on" id="m-photo" data-mode="photo">📷 Фото</button>
  <button class="mode" id="m-pix" data-mode="pixels">🧠 Пиксели</button>
  <button class="mode" id="m-art" data-mode="art">🎨 Арт</button>
+ <button class="mode" id="m-rnd" data-mode="random">🎲 Рандом</button>
 </div>
 <div class="card">
  <div class="pred" id="pred">Введи промпт и нажми ✨</div>
@@ -434,8 +537,12 @@ async function stats(){try{const s=await j("/api/stats");
  $("stats").innerHTML=`<span class="chip">📝 оценок: ${s.n}</span><span class="chip">👍 ${s.n_pos}</span><span class="chip">🎯 точность: ${s.acc}</span><span class="chip">🧠 ${s.top||"нет данных"}</span>`}catch(e){}}
 async function hist(){try{const h=await j("/api/history");
  $("hist").innerHTML=(h.items&&h.items.length)?h.items.map(i=>`<img loading="lazy" src="${i.url}" title="${(i.prompt||"").replace(/"/g,"")}">`).join(""):'<div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div>'}catch(e){}}
-async function go(){if(busy)return;const p=$("p").value.trim();if(!p){toast("Введи промпт");return}
- busy=true;$("go").disabled=true;$("imgbox").innerHTML='<div class="spin"></div>';$("pred").textContent = mode==="photo" ? "Считаю свет и оптику…" : "Рисую нашей моделью…";$("ratebox").hidden=true;$("hint").hidden=true;
+async function go(){if(busy)return;let p=$("p").value.trim();
+ if(!p && mode!=="random"){toast("Введи промпт");return}
+ busy=true;$("go").disabled=true;$("imgbox").innerHTML='<div class="spin"></div>';
+ $("pred").textContent = mode==="random" ? "Собираю мир, которого нет в наборе…"
+   : mode==="photo" ? "Считаю свет и оптику…" : "Рисую нашей моделью…";
+ $("ratebox").hidden=true;$("hint").hidden=true;
  try{const d=await j("/api/gen",{prompt:p,mode:mode});
   if(d.error){$("pred").textContent="⚠ "+d.error;return}
   cur=d.id;$("imgbox").innerHTML=`<img src="${d.url}">`;
@@ -452,7 +559,8 @@ $("go").onclick=go;$("yes").onclick=()=>rate(1);$("no").onclick=()=>rate(0);
 document.querySelectorAll(".mode").forEach(b=>b.onclick=()=>{
   mode=b.dataset.mode;
   document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("on",x===b));
-  $("p").placeholder = mode==="photo" ? "Промпт: горы и озеро на закате…"
+  $("p").placeholder = mode==="random" ? "🎲 можно оставить пустым — мир придёт сам…"
+    : mode==="photo" ? "Промпт: горы и озеро на закате…"
     : mode==="pixels" ? "Промпт: рождественская ёлка ночью…" : "Промпт: кот в космосе…";
 });
 $("p").addEventListener("keydown",e=>{if(e.key==="Enter")go()});
@@ -517,8 +625,14 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/gen":
             prompt = str(payload.get("prompt", ""))
             mv = str(payload.get("mode", "photo")).lower()
-            mode = "pixels" if mv in ("pixels", "pix", "пиксели", "nn") else (
-                "photo" if mv in ("photo", "фото") else "art")
+            if mv in ("random", "rand", "рандом", "случайный"):
+                mode = "random"
+            elif mv in ("pixels", "pix", "пиксели", "nn"):
+                mode = "pixels"
+            elif mv in ("photo", "фото"):
+                mode = "photo"
+            else:
+                mode = "art"
             size = int(payload.get("size") or 512)
             if size not in (256, 384, 512, 640, 768):
                 size = 512
@@ -541,9 +655,12 @@ class Handler(BaseHTTPRequestHandler):
                             f"палитра {row['palette']}"
                             + ((" · угадал: " + ", ".join(row["guessed"]))
                                if row.get("guessed") else ""))
+            if row.get("thought"):
+                pred_txt = row["thought"] + " · " + pred_txt
             self._send(200, dict(id=row["id"], url="/img/" + row["image"],
                                  pred=row["pred"], pred_txt=pred_txt,
-                                 concepts=row["concepts"], palette=row["palette"]))
+                                 concepts=row["concepts"], palette=row["palette"],
+                                 thought=row.get("thought", "")))
             return
         if path == "/api/rate":
             gid = str(payload.get("id", ""))
@@ -575,6 +692,25 @@ def lan_ip():
         return "127.0.0.1"
     finally:
         s.close()
+
+
+def cmd_random(size=512, seed=None, n=1, ask_rate=True):
+    """Полностью случайные миры, которых нет в датасете."""
+    for i in range(n):
+        row, pred = generate("", size=size, seed=seed, mode="random")
+        say()
+        say(f"  🎲 {os.path.join(IMAGES_DIR, row['image'])}")
+        say(f"  🧠 {row['prompt']}")
+        if row.get("thought"):
+            say(f"  мир: {row['thought']}")
+        say(f"  {row['secs']} сек · seed {row['seed']} · случайный мир")
+        if ask_rate and n == 1:
+            ans = input("  Понравилась? [д/н, Enter — пропустить]: ").strip().lower()
+            if ans in ("д", "да", "y", "1"):
+                st, err = rate(row, True); _after_rate(st, err)
+            elif ans in ("н", "нет", "n", "0"):
+                st, err = rate(row, False); _after_rate(st, err)
+    return 0
 
 
 def cmd_serve(port=PORT):
@@ -620,6 +756,9 @@ def interactive():
         say("  4) дообучить на всей истории")
         say("  5) веб-режим (интерфейс в браузере)")
         say("  6) история")
+        say("  7) 🎲 случайный мир (ничего из датасета)")
+        say("  8) 🧠 о чём думает модель (по промпту)")
+        say("  9) 🧠 обучить мышление")
         say("  0) выход")
         try:
             c = input("  → ").strip()
@@ -659,6 +798,20 @@ def interactive():
             cmd_serve()
         elif c == "6":
             cmd_history()
+        elif c == "7":
+            try:
+                cmd_random(size=512, n=1)
+            except Exception as e:
+                say(f"  ⚠ {e}")
+        elif c == "8":
+            p = input("  промпт: ").strip()
+            if p:
+                cmd_mind(p)
+        elif c == "9":
+            try:
+                cmd_mind(None, epochs=10)
+            except Exception as e:
+                say(f"  ⚠ {e}")
         elif c in ("0", "q", "exit", "выход"):
             return 0
 
@@ -670,12 +823,15 @@ def interactive():
 USAGE = """Команды:
   fotka.py                      интерактивное меню
   fotka.py <промпт>             сгенерировать сразу (фото; --art для графики)
-  fotka.py gen "промпт" [--size 512] [--seed 7] [--pixels|--photo|--art] [--no-rate]
+  fotka.py gen "промпт" [--size 512] [--seed 7] [--pixels|--photo|--art|--random] [--no-rate]
   fotka.py rate <id> д|н        оценить картинку
   fotka.py stats                что модель про тебя запомнила
   fotka.py train                дообучить стиль на твоих оценках
   fotka.py learn [--epochs 6]   обучить на настоящих фото из fotka/dataset
   fotka.py dataset              что в наборе и что уже выучено
+  fotka.py random [--count 3]   полностью случайные миры (ничего из датасета)
+  fotka.py mind "промпт"        как модель думает о промпте (темы/план/движок)
+  fotka.py mind --epochs 10     обучить мышление (маленькая своя сеть)
   fotka.py history              последние картинки
   fotka.py serve [--port 8765]  веб-интерфейс в браузере
 """
@@ -683,7 +839,7 @@ USAGE = """Команды:
 
 def parse_after(cmd, args):
     opts = dict(size=512, seed=None, rate=True, port=PORT, mode="photo",
-                epochs=6, data=None)
+                epochs=6, data=None, n=1)
     rest = []
     i = 0
     while i < len(args):
@@ -704,12 +860,18 @@ def parse_after(cmd, args):
             opts["epochs"] = int(args[i + 1]); i += 2
         elif a.startswith("--epochs="):
             opts["epochs"] = int(a.split("=", 1)[1]); i += 1
+        elif a in ("--count", "-n") and i + 1 < len(args):
+            opts["n"] = max(1, min(20, int(args[i + 1]))); i += 2
+        elif a.startswith("--count="):
+            opts["n"] = max(1, min(20, int(a.split("=", 1)[1]))); i += 1
         elif a == "--data" and i + 1 < len(args):
             opts["data"] = args[i + 1]; i += 2
         elif a.startswith("--data="):
             opts["data"] = a.split("=", 1)[1]; i += 1
         elif a == "--no-rate":
             opts["rate"] = False; i += 1
+        elif a in ("--random", "--rand", "--рандом"):
+            opts["mode"] = "random"; i += 1
         elif a in ("--photo", "--foto", "-p"):
             opts["mode"] = "photo"; i += 1
         elif a in ("--pixels", "--pix", "--nn"):
@@ -765,6 +927,11 @@ def main(argv):
             cmd_dataset(data_dir=opts["data"]); return 0
         if cmd == "history":
             cmd_history(); return 0
+        if cmd == "random":
+            return cmd_random(size=opts["size"], seed=opts["seed"], n=opts["n"],
+                              ask_rate=opts["rate"])
+        if cmd in ("mind", "think"):
+            return cmd_mind(" ".join(rest) if rest else None, epochs=opts["epochs"])
         if cmd == "serve":
             return cmd_serve(port=opts["port"])
         # не команда — значит это промпт
