@@ -4,7 +4,7 @@
 #
 #     curl -fsSL https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka/install.sh | bash
 #
-#  Скрипт: ставит python (если нет), скачивает 6 файлов, делает команду `fotka`,
+#  Скрипт: ставит python (если нет), скачивает 7 файлов, делает команду `fotka`,
 #  настраивает доступ к памяти телефона и запускает программу.
 #  Никаких API-ключей, ничего не отправляется в интернет при работе.
 # ---------------------------------------------------------------------------
@@ -12,7 +12,7 @@ set -e
 
 BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
-FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotka.py"
+FILES="fotkamodel.py fotkarender.py fotkaphoto.py fotkapix.py fotkanlu.py fotkatrain.py fotka.py"
 
 c() { printf '\033[1;35m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }

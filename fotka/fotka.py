@@ -34,6 +34,7 @@ from fotkamodel import (DATA_DIR, HISTORY_PATH, IMAGES_DIR, Model, ensure_dirs,
 from fotkarender import render_image, write_png
 import fotkaphoto
 import fotkapix
+import fotkatrain
 
 PORT = int(os.environ.get("FOTKA_PORT", "8765"))
 _lock = threading.Lock()
@@ -105,6 +106,16 @@ def generate(prompt, size=512, seed=None, mode="photo"):
         buf, meta = render_image(prompt, seed, size=size, theta=theta,
                                  palette_name=palette)
     meta.setdefault("engine", "art")
+    # выученный на настоящих фото профиль: свет, тон, зерно
+    try:
+        prof = fotkatrain.load_default()
+        if prof is not None and mode in ("photo", "pixels"):
+            buf = fotkatrain.apply(buf, size, size, prof, meta.get("concepts", []))
+            meta["learned"] = True
+        else:
+            meta["learned"] = False
+    except Exception:
+        meta["learned"] = False
     gid = time.strftime("%Y%m%d-%H%M%S") + "-" + format(random.randrange(65536), "04x")
     fname = gid + ".png"
     path = os.path.join(IMAGES_DIR, fname)
@@ -261,6 +272,69 @@ def cmd_train(epochs=300):
         f"{fmt_pct(res['test_acc']) if res.get('test_acc') is not None else '—'}")
     _after_rate(dict(n=model.n_ratings, n_pos=model.n_pos,
                      accuracy=res["train_acc"]), None)
+
+
+DATASET_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dataset")
+
+
+def cmd_learn(epochs=6, data_dir=None, quiet=False):
+    """Обучить модель на настоящих фотографиях из папок-концептов."""
+    root = data_dir or DATASET_DIR
+    if not os.path.isdir(root):
+        say(f"  нет папки с фото: {root}")
+        say("  разложи фото по папкам: dataset/кот/*.jpg, dataset/море/*.jpg")
+        return 1
+    say(f"  читаю фото из {root}…")
+    ds = fotkatrain.Dataset().add_dir(root, size=64)
+    if not ds.items:
+        say("  в папках нет картинок (.jpg/.png/.webp)")
+        return 1
+    say(f"  фото: {len(ds.items)} в {len(ds.counts)} концептах"
+        + (f", битых {ds.skipped}" if ds.skipped else ""))
+    prof = fotkatrain.PhotoProfile()
+    old = None
+    if prof.load():
+        old = prof.loss_curve[-1] if prof.loss_curve else None
+    t0 = time.time()
+    fotkatrain.train(ds, epochs=epochs, log=(None if quiet else say), profile=prof)
+    prof.save()
+    p = prof.params
+    say(f"  ✅ обучено за {time.time() - t0:.1f} с")
+    say(f"  потеря: {prof.loss_curve[-1]['train']:.4f} "
+        f"(контроль {prof.loss_curve[-1]['val']:.4f})"
+        + (f" · было {old['train']:.4f}" if old else ""))
+    say(f"  коэффициенты: свет {p['strength_color']:.2f} · контраст "
+        f"{p['strength_hist']:.2f} · деталь {p['detail']:.2f} · зерно {p['grain']:.3f}")
+    say(f"  концепты с фото: {', '.join(sorted(prof.per_concept))}")
+    say(f"  профиль: {prof.path}")
+    return 0
+
+
+def cmd_dataset(data_dir=None):
+    """Что лежит в обучающем наборе и что выучено."""
+    root = data_dir or DATASET_DIR
+    say()
+    if os.path.isdir(root):
+        total = 0
+        for c in sorted(os.listdir(root)):
+            d = os.path.join(root, c)
+            if not os.path.isdir(d):
+                continue
+            n = len([f for f in os.listdir(d)
+                     if f.lower().endswith(fotkatrain.IMAGE_EXT)])
+            total += n
+            say(f"  {c:<12} {n:>3} фото")
+        say(f"  всего: {total}")
+    else:
+        say(f"  нет папки с фото: {root}")
+    prof = fotkatrain.PhotoProfile()
+    if prof.load():
+        say()
+        for line in fotkatrain.summary(prof).splitlines():
+            say("  " + line)
+    else:
+        say("  модель на фото ещё не обучалась: fotka learn")
+    say()
 
 
 def cmd_history(limit=12):
@@ -599,14 +673,17 @@ USAGE = """Команды:
   fotka.py gen "промпт" [--size 512] [--seed 7] [--pixels|--photo|--art] [--no-rate]
   fotka.py rate <id> д|н        оценить картинку
   fotka.py stats                что модель про тебя запомнила
-  fotka.py train                дообучить с валидацией
+  fotka.py train                дообучить стиль на твоих оценках
+  fotka.py learn [--epochs 6]   обучить на настоящих фото из fotka/dataset
+  fotka.py dataset              что в наборе и что уже выучено
   fotka.py history              последние картинки
   fotka.py serve [--port 8765]  веб-интерфейс в браузере
 """
 
 
 def parse_after(cmd, args):
-    opts = dict(size=512, seed=None, rate=True, port=PORT, mode="photo")
+    opts = dict(size=512, seed=None, rate=True, port=PORT, mode="photo",
+                epochs=6, data=None)
     rest = []
     i = 0
     while i < len(args):
@@ -623,6 +700,14 @@ def parse_after(cmd, args):
             opts["port"] = int(args[i + 1]); i += 2
         elif a.startswith("--port="):
             opts["port"] = int(a.split("=", 1)[1]); i += 1
+        elif a == "--epochs" and i + 1 < len(args):
+            opts["epochs"] = int(args[i + 1]); i += 2
+        elif a.startswith("--epochs="):
+            opts["epochs"] = int(a.split("=", 1)[1]); i += 1
+        elif a == "--data" and i + 1 < len(args):
+            opts["data"] = args[i + 1]; i += 2
+        elif a.startswith("--data="):
+            opts["data"] = a.split("=", 1)[1]; i += 1
         elif a == "--no-rate":
             opts["rate"] = False; i += 1
         elif a in ("--photo", "--foto", "-p"):
@@ -673,6 +758,11 @@ def main(argv):
             cmd_stats(); return 0
         if cmd == "train":
             cmd_train(); return 0
+        if cmd == "learn":
+            cmd_learn(epochs=opts["epochs"], data_dir=opts["data"], quiet=False)
+            return 0
+        if cmd == "dataset":
+            cmd_dataset(data_dir=opts["data"]); return 0
         if cmd == "history":
             cmd_history(); return 0
         if cmd == "serve":

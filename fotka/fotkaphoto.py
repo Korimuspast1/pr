@@ -543,7 +543,8 @@ def _terrain(buf, w, h, noise, rng, sky, kind, horizon, haze, foggy, snowy=False
             _silhouette(buf, w, h, prof, col, dist, texture=None)
             continue
         if kind == "forest":
-            col = _lerp3(_lerp3(ground, (0.01, 0.035, 0.02), 0.65), haze, aer)
+            dark_green = (0.72, 0.80, 0.90) if snowy else (0.01, 0.035, 0.02)
+            col = _lerp3(_lerp3(ground, dark_green, 0.65), haze, aer)
             _silhouette(buf, w, h, prof, col, dist, texture=tex, tex_amt=0.30,
                         fuzzy=0.45, sun_x=sun_x)
             continue
