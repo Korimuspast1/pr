@@ -190,12 +190,20 @@ def _pow_col(c, k):
 # ---------------------------------------------------------------------------
 
 
-def render_photo(prompt, seed, size=512, theta=None, palette_name=None):
-    """Промпт → фотографичный кадр. Возвращает (buf RGBA, meta)."""
+def render_photo(prompt, seed, size=512, theta=None, palette_name=None,
+                 extra_concepts=None):
+    """Промпт → фотографичный кадр. Возвращает (buf RGBA, meta).
+
+    extra_concepts — то, что нашла настоящая модель (navec) и мышление:
+    концепты, которых нет в буквах промпта («пушистый друг» → cat).
+    """
     theta = theta or {}
     rng = random.Random(seed)
     w = h = int(size)
     concepts, styles, others = parse_prompt(prompt)
+    for c in (extra_concepts or []):
+        if c not in concepts:
+            concepts.append(c)
 
     tod = "day"
     if any(c in concepts for c in ("night", "galaxy", "stars", "moon")):

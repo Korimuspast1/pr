@@ -691,8 +691,10 @@ def think(prompt, known_concepts=None):
     lex_t = lexicon_topics(content)
     lex_m = lexicon_moods(content)
     net = net_scores(content)
-    sem_t = semantic_scores(content, "")            # настоящая модель: темы/настроения
-    sem_c = semantic_scores(content, "concept:")    # настоящая модель: что рисовать
+    # морфология может не узнать слово — модель работает по сырым формам тоже
+    probe = list(dict.fromkeys(content + raw_words))
+    sem_t = semantic_scores(probe, "")            # настоящая модель: темы/настроения
+    sem_c = semantic_scores(probe, "concept:")    # настоящая модель: что рисовать
 
     # смешиваем: своя сеть + словарь. На незнакомых словах сеть шумит,
     # поэтому её голос весит меньше, а словарь (точная разметка) — больше.

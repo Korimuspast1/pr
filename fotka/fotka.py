@@ -189,7 +189,8 @@ def generate(prompt, size=512, seed=None, mode="photo"):
         palette = meta.get("palette", palette)
     elif mode == "photo":
         buf, meta = fotkaphoto.render_photo(prompt, seed, size=size,
-                                            theta=theta, palette_name=palette)
+                                            theta=theta, palette_name=palette,
+                                            extra_concepts=concepts)
     else:
         buf, meta = render_image(prompt, seed, size=size, theta=theta,
                                  palette_name=palette)
