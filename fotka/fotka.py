@@ -486,12 +486,17 @@ def cmd_model(download=False):
     say(f"     слов: {inf['words']} · вектор: {inf['dim']} · файл: {inf['path']} "
         f"({inf['size'] / 1e6:.1f} МБ)")
     say("     обучена на 1 млрд слов русского · открытая (MIT)")
-    if inf["words"]:
-        say("  примеры смысла:")
-        for w in ("лиса", "снег", "ночь"):
-            neigh = fotkavec.similar(w, 4)
-            if neigh:
-                say(f"     {w}: " + ", ".join(x for _s, x in neigh))
+    try:
+        import fotkamind as _md
+        say("  живая проверка смысла (слова нет в наших словарях — модель его знает):")
+        for w, ru in (("пушистый", "мягкий, шерсть"), ("хрустальный", "стекло, блеск"),
+                      ("звёздный", "космос"), ("туманный", "погода")):
+            sc = _md.semantic_scores([w])
+            best = sorted(sc.items(), key=lambda kv: -kv[1])[:2]
+            top = ", ".join(k.split(":")[-1] for k, _v in best) or "—"
+            say(f"     «{w}» → {top}")
+    except Exception as e:
+        say(f"     (проверка смысла не удалась: {e})")
     return 0
 
 
