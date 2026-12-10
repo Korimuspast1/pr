@@ -44,6 +44,7 @@ done
 if [ -z "$PY" ]; then
   warn "python не найден — ставлю (это единственная зависимость)"
   if [ "$IS_TERMUX" = 1 ]; then
+    pkg update -y >/dev/null 2>&1 || true
     pkg install -y python || die "не смог поставить python: pkg install python"
   elif command -v apt-get >/dev/null 2>&1; then
     (apt-get update -qq && apt-get install -y python3) || die "не смог поставить python3 (нужен root?)"
@@ -83,10 +84,16 @@ fetch() {  # fetch <url> <out>
   fi
 }
 
-# если запускаем из клона репозитория — берём файл рядом со скриптом, без сети
+# если запускаем из клона репозитория — берём файл рядом со скриптом, без сети.
+# (без BASH_SOURCE, чтобы работал и `| sh` в dash/a-Shell)
+SELF="$0"
+case "$SELF" in
+  */*) ;;
+  *) SELF="" ;;   # запущено из PATH или из пайпа — файла рядом нет
+esac
 SRC_LOCAL=""
-if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
-  CAND="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pixelforge.py"
+if [ -n "$SELF" ] && [ -f "$SELF" ]; then
+  CAND="$(cd "$(dirname "$SELF")" 2>/dev/null && pwd)/pixelforge.py"
   [ -f "$CAND" ] && SRC_LOCAL="$CAND"
 fi
 
@@ -96,18 +103,30 @@ else
   say "▶ скачиваю утилиту…"
   GOT=0
   for r in $REFS; do
-    url="https://raw.githubusercontent.com/$REPO/$r/tools/pixelforge/pixelforge.py"
-    if fetch "$url" "$TMP" && [ -s "$TMP" ] && grep -q "pixelforge" "$TMP" 2>/dev/null; then
-      GOT=1; ok "скачано (ветка $r)"; break
-    fi
+    for url in \
+      "https://raw.githubusercontent.com/$REPO/$r/tools/pixelforge/pixelforge.py" \
+      "https://cdn.jsdelivr.net/gh/$REPO@$r/tools/pixelforge/pixelforge.py"
+    do
+      if fetch "$url" "$TMP" && [ -s "$TMP" ] && grep -q "pixelforge" "$TMP" 2>/dev/null; then
+        GOT=1; ok "скачано (ветка $r)"; break 2
+      fi
+    done
   done
   [ "$GOT" = 1 ] || { rm -f "$TMP"; die "не смог скачать. проверь интернет, потом:
    PF_REF=main  (или своя ветка) и запусти установку заново"; }
 fi
 
-if [ -f "$TARGET" ] && ! cmp -s "$TMP" "$TARGET"; then
-  cp "$TARGET" "$TARGET.bak" 2>/dev/null
-  say "  (старая версия сохранена как pixelforge.py.bak)"
+if [ -f "$TARGET" ]; then
+  SAME=0
+  if command -v cmp >/dev/null 2>&1; then
+    cmp -s "$TMP" "$TARGET" && SAME=1
+  else
+    [ "$(wc -c <"$TMP" 2>/dev/null)" = "$(wc -c <"$TARGET" 2>/dev/null)" ] && SAME=1
+  fi
+  if [ "$SAME" = 0 ]; then
+    cp "$TARGET" "$TARGET.bak" 2>/dev/null
+    say "  (старая версия сохранена как pixelforge.py.bak)"
+  fi
 fi
 mv "$TMP" "$TARGET" || die "не могу записать $TARGET"
 chmod +x "$TARGET"

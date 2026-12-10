@@ -580,6 +580,7 @@ def _gen_pollinations(prompt, w, h, seed, cfg):
             q = urllib.parse.urlencode({
                 "width": w, "height": h, "seed": int(seed), "model": model,
                 "nologo": "true", "private": "true", "enhance": "false",
+                "referrer": "pixelforge",
             })
             url = "https://image.pollinations.ai/prompt/" + urllib.parse.quote(prompt, safe="") + "?" + q
             try:
@@ -710,7 +711,9 @@ def do_generate(brain, cfg, prompt, ratio=None, style=None, exclude=None, out=No
     with GENERATION_SLOTS:
         body = generate_bytes(full_prompt, ratio, seed, cfg)
     entry_id = new_id()
-    fname = save_image_bytes(entry_id, body) if out is None else _save_out(out, body, entry_id)
+    fname = save_image_bytes(entry_id, body)
+    if out:
+        _save_out(out, body, entry_id)
     entry = {
         "id": entry_id,
         "ts": now(),
@@ -1345,9 +1348,7 @@ def open_url(url):
 def cmd_gen(args):
     entry = do_generate(BRAIN, CONFIG, args.prompt, ratio=args.ratio, style=args.style,
                         out=args.out)
-    path = entry["file"] if args.out is None else entry["file"]
-    if args.out is None:
-        path = os.path.join(IMAGES_DIR, entry["file"])
+    path = args.out if args.out else os.path.join(IMAGES_DIR, entry["file"])
     print(path)
     print("id: %s · стиль: %s · ratio: %s" % (entry["id"], entry["style_name"], entry["ratio"]), file=sys.stderr)
     if args.rate:
