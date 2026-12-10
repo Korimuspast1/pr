@@ -10,7 +10,7 @@
 # ---------------------------------------------------------------------------
 set -e
 
-BASE="https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka"
+BASE="${FOTKA_BASE:-https://raw.githubusercontent.com/Korimuspast1/pr/arena/0f8e9b0b-pr/fotka}"
 DIR="$HOME/.fotka"
 FILES="fotkamodel.py fotkarender.py fotka.py"
 
