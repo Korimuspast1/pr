@@ -191,7 +191,7 @@ jobs:
         run: |
           set +e
           cargo generate-lockfile 2>&1 | tail -5
-          cargo audit 2>&1 | tee /tmp/audit.log | tail -40
+          cargo audit --config audit.toml 2>&1 | tee /tmp/audit.log | tail -40
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             tail -n 25 /tmp/audit.log | while IFS= read -r line; do echo "::error::$line"; done
