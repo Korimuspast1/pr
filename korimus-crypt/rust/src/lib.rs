@@ -27,6 +27,8 @@
     clippy::uninlined_format_args
 )]
 
+pub mod oram;
+pub mod pir;
 pub mod ratchet;
 pub mod threshold;
 

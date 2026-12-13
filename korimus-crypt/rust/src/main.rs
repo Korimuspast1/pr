@@ -11,12 +11,16 @@
 //!   verify <файл> <public.bin> <подпись.bin>
 //!   ratchet-demo
 //!   threshold-demo
+//!   pir-demo
+//!   oram-demo
 //!   encrypt <файл> <пароль> <выход.kcr3>
 //!   decrypt <файл.kcr3> <пароль> <выход>
 
 #![allow(clippy::uninlined_format_args)]
 
 use korimus_crypt::ratchet::RatchetState;
+use korimus_crypt::oram::PathOram;
+use korimus_crypt::pir;
 use korimus_crypt::threshold::{dkg, reconstruct_key};
 use korimus_crypt::{
     comparison_table, decrypt_with_hybrid, decrypt_with_password, encrypt_to_hybrid,
@@ -41,6 +45,8 @@ fn usage() {
          verify <файл> <public.bin> <подпись.bin>\n  \
          ratchet-demo\n  \
          threshold-demo\n  \
+         pir-demo\n  \
+         oram-demo\n  \
          encrypt <файл> <пароль> <выход.kcr3>\n  \
          decrypt <файл.kcr3> <пароль> <выход>"
     );
@@ -128,6 +134,8 @@ fn run(args: &[String]) -> Result<()> {
         }
         "ratchet-demo" => ratchet_demo(),
         "threshold-demo" => threshold_demo(),
+        "pir-demo" => pir_demo(),
+        "oram-demo" => oram_demo(),
         "encrypt" if args.len() >= 5 => {
             let data = read(&args[2])?;
             let pkt = encrypt_with_password(&data, &args[3], DEFAULT_ITERATIONS, b"")?;
@@ -224,6 +232,32 @@ fn threshold_demo() -> Result<()> {
     println!("  узлы 2,3,4 -> ключ {}", hex::encode(&kb[..8]));
     println!("  одинаковые: {}", ka == kb);
     println!("  только 2 доли -> другой ключ: {}", k2 != ka);
+    Ok(())
+}
+
+fn pir_demo() -> Result<()> {
+    // База из 32 записей: сервер ищет, не видя индекс.
+    let db: Vec<bool> = (0..32).map(|i| i % 5 == 0).collect();
+    let index = 20usize;
+    let t0 = std::time::Instant::now();
+    let bit = pir::retrieve(&db, index);
+    let dt = t0.elapsed();
+    println!("PIR (RLWE): база {} бит, индекс {index} скрыт от сервера", db.len());
+    println!("  найденный бит: {bit} (ожидалось {})", db[index]);
+    println!("  время запроса+ответа: {:?}", dt);
+    Ok(())
+}
+
+fn oram_demo() -> Result<()> {
+    let mut oram = PathOram::new(16, 32).map_err(CryptError)?;
+    println!("Path ORAM: 16 блоков, bucket Z={}", korimus_crypt::oram::BUCKET_SIZE);
+    let mut leaves = std::collections::HashSet::new();
+    for i in 0..10 {
+        let _ = oram.access(3, Some(vec![i as u8; 32]))?;
+        leaves.insert(oram.leaf_of(3));
+        println!("  обращение {i}: лист блока 3 = {}, stash = {}", oram.leaf_of(3), oram.stash_size());
+    }
+    println!("  различных листьев: {} (паттерн не фиксирован)", leaves.len());
     Ok(())
 }
 
