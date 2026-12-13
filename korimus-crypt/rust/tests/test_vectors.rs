@@ -48,3 +48,71 @@ fn aad_binding() {
     assert!(decrypt_bytes(&pkt, "pw", b"context-B").is_err());
     assert_eq!(decrypt_bytes(&pkt, "pw", b"context-A").unwrap(), b"data");
 }
+
+// --- RED TEAM: атаки (должны НЕ удаваться) ---
+#[test]
+fn redteam_tamper_every_byte() {
+    let pkt = encrypt_bytes_iter(b"hello world", "pw-strong-123!", b"", 100_000).unwrap();
+    for i in 0..pkt.len() {
+        let mut t = pkt.clone();
+        t[i] ^= 1;
+        assert!(decrypt_bytes(&t, "pw-strong-123!", b"").is_err(), "подмена байта {i} не обнаружена!");
+    }
+}
+
+#[test]
+fn redteam_truncation() {
+    let pkt = encrypt_bytes_iter(b"data", "pw-strong-123!", b"", 100_000).unwrap();
+    assert!(decrypt_bytes(&pkt[..pkt.len() - 1], "pw-strong-123!", b"").is_err());
+    assert!(decrypt_bytes(&pkt[..10], "pw-strong-123!", b"").is_err());
+    let mut ext = pkt.clone();
+    ext.push(0);
+    assert!(decrypt_bytes(&ext, "pw-strong-123!", b"").is_err());
+}
+
+#[test]
+fn redteam_nonce_uniqueness() {
+    let a = encrypt_bytes_iter(b"same", "pw-strong-123!", b"", 100_000).unwrap();
+    let b = encrypt_bytes_iter(b"same", "pw-strong-123!", b"", 100_000).unwrap();
+    assert_ne!(a, b, "два шифрования одного текста дали одинаковый пакет (повтор nonce?)");
+}
+
+#[test]
+fn redteam_x25519_wrong_key_and_zero() {
+    let (priv_, pub_) = generate_keypair();
+    let (priv2, _) = generate_keypair();
+    let pkt = encrypt_to_public_key(b"secret", &pub_, b"").unwrap();
+    assert!(decrypt_with_private_key(&pkt, &priv2, b"").is_err());
+    // Нулевой публичный ключ должен отклоняться
+    assert!(encrypt_to_public_key(b"hi", &[0u8; 32], b"").is_err());
+}
+
+#[test]
+fn redteam_pq_forgery() {
+    let (secret, public) = pq_keygen();
+    let (sig, _) = pq_sign(&secret, b"real").unwrap();
+    // Подделка: чужое сообщение с той же подписью
+    assert!(!pq_verify(&public, b"fake", &sig));
+    // Подделка: случайная подпись
+    let mut fake = sig.clone();
+    fake[10] ^= 1;
+    assert!(!pq_verify(&public, b"real", &fake));
+    // Чужой публичный ключ
+    let (_s2, pub2) = pq_keygen();
+    assert!(!pq_verify(&pub2, b"real", &sig));
+}
+
+#[test]
+fn redteam_kem_wrong_key() {
+    let (pk, sk) = kem_keygen();
+    let (_pk2, sk2) = kem_keygen();
+    let (ct, ss) = kem_encaps(&pk).unwrap();
+    let ss_wrong = kem_decaps(&sk2, &ct).unwrap();
+    assert_ne!(ss, ss_wrong, "чужим ключом получился тот же секрет!");
+    // Подмена шифротекста меняет секрет (или ошибка)
+    let mut ct_bad = ct.clone();
+    ct_bad[0] ^= 1;
+    if let Ok(ss_bad) = kem_decaps(&sk, &ct_bad) {
+        assert_ne!(ss, ss_bad);
+    }
+}

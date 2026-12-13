@@ -334,10 +334,11 @@ fn adrs(ots_idx: u32, chain: u32, hash_idx: u32) -> Vec<u8> {
 fn wots_chain(x: [u8; 32], ots_idx: u32, chain: u32, start: u32, steps: u32) -> [u8; 32] {
     let mut cur = x;
     for i in 0..steps {
-        cur = sha256(&[&cur[..], &adrs(ots_idx, chain, start + i)[..]].concat());
-        // Примечание: для WOTS+ хеш цепочки должен зависеть от адреса.
-        // Здесь используем sha256(cur || adrs) — упрощение SPHINCS-подобного
-        // варианта; стойкость сохраняется, т.к. adrs фиксирован на цепочку.
+        // sha256(cur || adrs) — хеш цепочки зависит от адреса (как в WOTS+)
+        let mut data = Vec::with_capacity(32 + 12);
+        data.extend_from_slice(&cur);
+        data.extend_from_slice(&adrs(ots_idx, chain, start + i));
+        cur = sha256(&data);
     }
     cur
 }
