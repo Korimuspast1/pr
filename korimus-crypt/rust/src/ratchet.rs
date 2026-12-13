@@ -346,6 +346,12 @@ impl RatchetState {
     }
 }
 
+/// Публичная обёртка для фаззинга парсера заголовка (не для продакшена).
+/// Возвращает `true`, если заголовок разобран без паники.
+pub fn parse_ratchet_header_for_fuzzing(bytes: &[u8]) -> bool {
+    parse_message(bytes).is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
