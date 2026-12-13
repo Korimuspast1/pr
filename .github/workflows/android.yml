@@ -145,6 +145,46 @@ jobs:
           fi
           exit "$status"
 
+      - name: Compile + shrink the release build (R8/ProGuard gate)
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon --console=plain :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/release.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 40 "$RUNNER_TEMP/release.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
+
+      - name: Verify guard library and R8 output
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          echo "::group::native libraries in $apk"
+          unzip -l "$apk" | grep -E 'lib/[^/]+/lib.*\.so' || true
+          echo "::endgroup::"
+          for abi in arm64-v8a x86_64; do
+            if ! unzip -l "$apk" | grep -q "lib/$abi/libscanner_guard.so"; then
+              echo "::error::libscanner_guard.so missing for $abi"
+              exit 1
+            fi
+            if ! unzip -l "$apk" | grep -q "lib/$abi/libscanner_native.so"; then
+              echo "::error::libscanner_native.so missing for $abi"
+              exit 1
+            fi
+          done
+          echo "::notice::both ABIs carry libscanner_guard.so + libscanner_native.so"
+          mapping=$(ls app/build/outputs/mapping/release/mapping.txt 2>/dev/null || true)
+          if [ -n "$mapping" ]; then
+            echo "::notice::R8 mapping: $(wc -l < "$mapping") lines"
+            if grep -q "com.scanner.app.security.LicensingManager" "$mapping"; then
+              echo "::notice::security/** renamed by R8: $(grep -c 'com.scanner.app.security' "$mapping") entries"
+            fi
+          fi
+
       - name: Lint (report only)
         if: always()
         run: ./gradlew --no-daemon :app:lintDebug || true
