@@ -23,6 +23,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # RUSTSEC-2026-0620: отключаем AVX-512 бэкенд curve25519-dalek на уровне сборки
+  RUSTFLAGS: --cfg curve25519_dalek_backend="serial"
+
 jobs:
   build-test:
     name: Rust build + test + demo
