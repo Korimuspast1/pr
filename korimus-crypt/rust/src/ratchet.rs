@@ -125,7 +125,7 @@ pub struct RatchetState {
     pq_dk: DecapsulationKey<MlKem1024>,
     pq_ek: Vec<u8>,
     pq_ek_remote: Option<Vec<u8>>,
-    pending_pq_ct: Option<Vec<u8>>,
+    epoch_pq_ct: Option<Vec<u8>>,
     announce_ek: bool,
     skipped: BTreeMap<(Vec<u8>, u32), [u8; 32]>,
     max_skip: u32,
@@ -160,7 +160,7 @@ impl RatchetState {
             pq_dk,
             pq_ek,
             pq_ek_remote,
-            pending_pq_ct: None,
+            epoch_pq_ct: None,
             announce_ek: true,
             skipped: BTreeMap::new(),
             max_skip: DEFAULT_MAX_SKIP,
@@ -192,7 +192,7 @@ impl RatchetState {
         let mut st = Self::new_with_root(root2, dh_self, pq_dk, pq_ek_bytes.clone(), Some(recipient_public[32..].to_vec()));
         st.dh_remote = Some(remote_x);
         st.ck_send = Some(ck2);
-        st.pending_pq_ct = Some(pq_ct);
+        st.epoch_pq_ct = Some(pq_ct);
 
         let mut handshake = Vec::with_capacity(HYBRID_CT_LEN + MLKEM_EK_LEN);
         handshake.extend_from_slice(&pqxdh_ct);
@@ -247,7 +247,7 @@ impl RatchetState {
             let (root4, ck_send) = mix_pq(&root3, &ck_send_raw, &pq_ss);
             self.root = root4;
             self.ck_send = Some(ck_send);
-            self.pending_pq_ct = Some(pq_ct);
+            self.epoch_pq_ct = Some(pq_ct);
         } else {
             self.root = root3;
             self.ck_send = Some(ck_send_raw);
@@ -282,7 +282,9 @@ impl RatchetState {
         let n = self.n_send;
         self.n_send += 1;
         let dh_pub = PublicKey::from(&self.dh_self).to_bytes();
-        let pq_ct = self.pending_pq_ct.take();
+        // PQ-блок эпоха кладём в КАЖДОЕ сообщение: иначе при доставке
+        // не по порядку получатель не сможет вывести цепочку.
+        let pq_ct = self.epoch_pq_ct.clone();
         let ek = if self.announce_ek {
             self.announce_ek = false;
             Some(self.pq_ek.clone())
