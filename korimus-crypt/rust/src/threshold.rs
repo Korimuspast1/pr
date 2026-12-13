@@ -18,6 +18,7 @@ use curve25519_dalek::ristretto::RistrettoPoint;
 use curve25519_dalek::traits::Identity;
 use curve25519_dalek::scalar::Scalar;
 use rand::rngs::OsRng;
+use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 /// Оценка полинома в точке x (схема Горнера).
@@ -138,7 +139,7 @@ pub fn lagrange_at_zero(indices: &[u32]) -> Result<Vec<Scalar>, String> {
             den *= xj - xm;
         }
         let inv = den.invert();
-        if bool::from(inv.is_zero()) {
+        if bool::from(inv.ct_eq(&Scalar::ZERO)) {
             return Err("дублирующиеся индексы узлов".into());
         }
         lambdas.push(num * inv);
