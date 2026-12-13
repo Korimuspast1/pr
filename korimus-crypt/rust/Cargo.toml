@@ -1,28 +1,41 @@
 [package]
 name = "korimus-crypt"
-version = "2.0.0"
+version = "3.0.0"
 edition = "2021"
-description = "KORIMUS CRYPT v2 — Rust, quantum-resistant: ChaCha20-Poly1305 + X25519 + hash-based PQ signatures (replaces ECDSA) + lattice KEM"
+rust-version = "1.85"
+description = "KORIMUS CRYPT v3 — Signal PQXDH + CNSA 2.0: ML-KEM-1024 + X25519, ML-DSA-87 + Ed25519, XChaCha20-Poly1305, BLAKE3, Double Ratchet"
 license = "MIT"
 readme = "README.md"
 
 [dependencies]
-# Аудитированные крейты RustCrypto — те же примитивы, что в libsodium/age, но на Rust.
-# В песочнице без интернета они не соберутся, поэтому сборка — через GitHub Actions
-# (там полный интернет, см. ../../.github/workflows/korimus-rust.yml).
+# --- NIST PQC (официальные крейты RustCrypto, FIPS 203 / FIPS 204) ---
+ml-kem = { version = "0.3", features = ["getrandom", "zeroize"] }
+ml-dsa = { version = "0.1", features = ["zeroize"] }
+
+# --- классическая половина гибрида (CNSA 2.0: PQ + классика) ---
+x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+ed25519-dalek = { version = "2", features = ["rand_core", "zeroize"] }
+
+# --- симметрика ---
+chacha20poly1305 = { version = "0.10", features = ["std"] }
+blake3 = "1.5"
+
+# --- защита памяти и константное время ---
+zeroize = { version = "1", features = ["derive"] }
+subtle = "2.6"
+
+# --- временно, для старого ядра v2 (удаляется вместе с ним) ---
 sha2 = "0.10"
 hmac = "0.12"
 hkdf = "0.12"
 pbkdf2 = "0.12"
-chacha20poly1305 = "0.10"
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+
+# --- прочее ---
 rand = "0.8"
 base64 = "0.22"
 hex = "0.4"
-zeroize = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
-# только для тестов/примеров
 rand = "0.8"
 
 [profile.release]
