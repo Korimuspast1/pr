@@ -75,7 +75,8 @@ pub struct CryptError(pub String);
 
 impl std::fmt::Display for CryptError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.0)
+        use std::fmt::Write as _;
+        f.write_str(&self.0)
     }
 }
 
@@ -396,14 +397,12 @@ pub fn hybrid_verify(public_key: &[u8], msg: &[u8], signature: &[u8]) -> bool {
     }
 
     // ML-DSA-87
-    let enc = match ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(pq_pub_bytes) {
-        Ok(v) => v,
-        Err(_) => return false,
+    let Ok(enc) = ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(pq_pub_bytes) else {
+        return false;
     };
     let pq_vk = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc);
-    let pq_sig = match ml_dsa::Signature::<MlDsa87>::try_from(pq_sig_bytes) {
-        Ok(s) => s,
-        Err(_) => return false,
+    let Ok(pq_sig) = ml_dsa::Signature::<MlDsa87>::try_from(pq_sig_bytes) else {
+        return false;
     };
     pq_vk.verify(&m, &pq_sig).is_ok()
 }
