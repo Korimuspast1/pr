@@ -102,13 +102,12 @@ fn ratchet_demo() -> Result<()> {
     Ok(())
 }
 
-fn main() -> ExitCode {
-    let args: Vec<String> = env::args().collect();
+fn run(args: &[String]) -> Result<()> {
     if args.len() < 2 {
         usage();
-        return ExitCode::FAILURE;
+        return err("нет команды");
     }
-    let r = match args[1].as_str() {
+    match args[1].as_str() {
         "demo" => demo(),
         "compare" => {
             println!("{}", comparison_table());
@@ -133,7 +132,7 @@ fn main() -> ExitCode {
         "kem-decrypt" if args.len() >= 5 => {
             let seed = read(&args[3])?;
             if seed.len() != 96 {
-                return report(err("неверный формат секретного ключа"));
+                return err("неверный формат секретного ключа");
             }
             let mut x = [0u8; 32];
             x.copy_from_slice(&seed[..32]);
@@ -156,7 +155,7 @@ fn main() -> ExitCode {
         "sign" if args.len() >= 5 => {
             let seed = read(&args[3])?;
             if seed.len() != 64 {
-                return report(err("неверный формат секретного ключа подписи"));
+                return err("неверный формат секретного ключа подписи");
             }
             let sk = HybridSigningKey::from_seed(&seed)?;
             let data = read(&args[2])?;
@@ -173,22 +172,19 @@ fn main() -> ExitCode {
                 println!("подпись ВЕРНА");
                 Ok(())
             } else {
-                report(err("подпись НЕВЕРНА"))
+                err("подпись НЕВЕРНА")
             }
         }
-        _ => {
+        other => {
             usage();
-            Ok(())
+            err(&format!("неизвестная команда: {other}"))
         }
-    };
-    match r {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => report(Err(e)),
     }
 }
 
-fn report(r: Result<()>) -> ExitCode {
-    match r {
+fn main() -> ExitCode {
+    let args: Vec<String> = env::args().collect();
+    match run(&args) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("ошибка: {e}");
