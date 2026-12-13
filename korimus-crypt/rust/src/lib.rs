@@ -151,7 +151,7 @@ fn parse_packet(packet: &[u8]) -> Result<Parsed> {
 }
 
 fn aead_encrypt(key: &[u8; KEY_LEN], nonce: &[u8], pt: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    let cipher = ChaCha20Poly1305::new_from_slice(key)
+    let cipher = <ChaCha20Poly1305 as chacha20poly1305::KeyInit>::new_from_slice(key)
         .map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
     let n = Nonce::from_slice(nonce);
     cipher
@@ -160,7 +160,7 @@ fn aead_encrypt(key: &[u8; KEY_LEN], nonce: &[u8], pt: &[u8], aad: &[u8]) -> Res
 }
 
 fn aead_decrypt(key: &[u8; KEY_LEN], nonce: &[u8], ct_with_tag: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    let cipher = ChaCha20Poly1305::new_from_slice(key)
+    let cipher = <ChaCha20Poly1305 as chacha20poly1305::KeyInit>::new_from_slice(key)
         .map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
     let n = Nonce::from_slice(nonce);
     cipher
@@ -235,7 +235,7 @@ pub fn encrypt_to_public_key(plaintext: &[u8], recipient_pub: &[u8], aad: &[u8])
     }
     let eph_secret = StaticSecret::random_from_rng(&mut OsRng);
     let eph_pub = PublicKey::from(&eph_secret);
-    let recip = PublicKey::from(*<[u8; 32]>::try_from(recipient_pub).unwrap());
+    let recip = PublicKey::from(<[u8; 32]>::try_from(recipient_pub).unwrap());
     let shared = eph_secret.diffie_hellman(&recip);
     let shared_bytes = shared.as_bytes();
     if shared_bytes == &[0u8; 32] {
@@ -265,8 +265,8 @@ pub fn decrypt_with_private_key(packet: &[u8], recipient_priv: &[u8], aad: &[u8]
     if recipient_priv.len() != 32 {
         return err("приватный ключ должен быть 32 байта");
     }
-    let secret = StaticSecret::from(*<[u8; 32]>::try_from(recipient_priv).unwrap());
-    let eph = PublicKey::from(*<[u8; 32]>::try_from(&p.eph[..]).unwrap());
+    let secret = StaticSecret::from(<[u8; 32]>::try_from(recipient_priv).unwrap());
+    let eph = PublicKey::from(<[u8; 32]>::try_from(&p.eph[..]).unwrap());
     let shared = secret.diffie_hellman(&eph);
     let shared_bytes = shared.as_bytes();
     if shared_bytes == &[0u8; 32] {
