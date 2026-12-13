@@ -50,11 +50,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          cargo build --all-targets 2>&1 | tee /tmp/build.log
+          cargo build --all-targets 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/build.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            echo "::error::cargo build failed, last 120 lines:"
-            tail -n 120 /tmp/build.log | while IFS= read -r line; do
+            echo "::error::cargo build failed"
+            grep -E "error" /tmp/build.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            echo "::error::--- context ---"
+            grep -A 6 -E "^error" /tmp/build.log | head -n 120 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit "$status"
