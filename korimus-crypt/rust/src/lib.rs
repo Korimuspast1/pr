@@ -315,7 +315,7 @@ fn sha256(data: &[u8]) -> [u8; 32] {
 fn prf(seed: &[u8; 32], adrs: &[u8]) -> [u8; 32] {
     // HMAC-SHA256(seed, adrs) — доменное разделение через adrs
     type H = Hmac<Sha256>;
-    let mut mac = H::new_from_slice(seed).expect("HMAC key");
+    let mut mac = <H as Mac>::new_from_slice(seed).expect("HMAC key");
     mac.update(adrs);
     let bytes = mac.finalize().into_bytes();
     let mut out = [0u8; 32];
