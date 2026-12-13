@@ -109,10 +109,36 @@ fn redteam_kem_wrong_key() {
     let (ct, ss) = kem_encaps(&pk).unwrap();
     let ss_wrong = kem_decaps(&sk2, &ct).unwrap();
     assert_ne!(ss, ss_wrong, "чужим ключом получился тот же секрет!");
-    // Подмена шифротекста меняет секрет (или ошибка)
-    let mut ct_bad = ct.clone();
-    ct_bad[0] ^= 1;
-    if let Ok(ss_bad) = kem_decaps(&sk, &ct_bad) {
-        assert_ne!(ss, ss_bad);
+}
+
+/// ВЗЛОМ, найденный красной командой, и его регрессия:
+/// старый sample_small делал секретный полином 2-периодичным (~4 бита энтропии).
+/// Здесь проверяем, что уникальных коэффициентов много и чётность не решает всё.
+#[test]
+fn redteam_kem_secret_entropy() {
+    let (_pk, sk) = kem_keygen();
+    let mut uniq = std::collections::BTreeSet::new();
+    for i in 0..64 * 2 {
+        let v = u16::from_le_bytes([sk[i * 2], sk[i * 2 + 1]]);
+        uniq.insert(v);
+    }
+    assert!(
+        uniq.len() >= 5,
+        "секрет PQ-KEM вырожден: всего {} уникальных коэффициентов",
+        uniq.len()
+    );
+}
+
+/// Шифротекст привязан к секрету: любое изменение байта меняет ss.
+#[test]
+fn redteam_kem_ciphertext_binding() {
+    let (pk, sk) = kem_keygen();
+    let (ct, ss) = kem_encaps(&pk).unwrap();
+    assert_eq!(kem_decaps(&sk, &ct).unwrap(), ss, "честный roundtrip");
+    for pos in [0usize, 1, 3, 100, 200, 383] {
+        let mut bad = ct.clone();
+        bad[pos] ^= 1;
+        let ss_bad = kem_decaps(&sk, &bad).unwrap();
+        assert_ne!(ss, ss_bad, "изменение ct[{pos}] не изменило секрет (мутабельность!)");
     }
 }

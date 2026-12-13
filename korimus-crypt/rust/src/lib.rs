@@ -662,19 +662,25 @@ fn gen_matrix(rho: &[u8; 32]) -> Vec<Vec<Poly>> {
 }
 
 fn sample_small(seed: &[u8], eta: usize) -> Poly {
-    // Центрированное биномиальное распределение CBD(eta): сумма eta бит - сумма eta бит
-    let stream = xof_stream(seed, eta * 2); // eta байт на сторону достаточно для eta<=8
+    // Центрированное биномиальное распределение CBD(eta): сумма eta бит - сумма eta бит.
+    //
+    // ВАЖНО (исправление после red-team): раньше здесь был баг — поток длиной
+    // eta*2 байта индексировался по модулю длины, из-за чего ВСЕ коэффициенты
+    // зависели только от чётности k. Секретный полином становился 2-периодичным
+    // (~4 бита энтропии вместо ~192), и секретный ключ перебирался за 2^8 попыток.
+    // Теперь на КАЖДЫЙ коэффициент берутся свои 2*eta бит без заворота.
+    let need_bits = LWE_N * 2 * eta;
+    let stream = xof_stream(seed, need_bits / 8);
+    let bit = |i: usize| ((stream[i / 8] >> (i % 8)) & 1) as i32;
     let mut p = [0i32; LWE_N];
     for k in 0..LWE_N {
+        let base = k * 2 * eta;
         let mut sum = 0i32;
         for t in 0..eta {
-            let byte = stream[(k * eta + t) % stream.len()];
-            // берём младшие биты как случайные
-            sum += (byte & 1) as i32;
+            sum += bit(base + t);
         }
         for t in 0..eta {
-            let byte = stream[(k * eta + t + 1) % stream.len()];
-            sum -= ((byte >> 1) & 1) as i32;
+            sum -= bit(base + eta + t);
         }
         p[k] = mod_q(sum);
     }
@@ -809,9 +815,12 @@ pub fn kem_encaps(pk: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
     }
     ct.extend_from_slice(&poly_encode(&v));
     let pk_hash = sha256(pk);
-    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32);
+    // Привязка шифротекста к общему секрету (как в ML-KEM FIPS 203): без этого
+    // атакующий мог менять байты ct в пределах шумового допуска, не меняя ss.
+    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32 + ct.len());
     kdf_in.extend_from_slice(&m_bits);
     kdf_in.extend_from_slice(&pk_hash);
+    kdf_in.extend_from_slice(&ct);
     let ss = sha256(&kdf_in).to_vec();
     Ok((ct, ss))
 }
@@ -845,9 +854,10 @@ pub fn kem_decaps(sk: &[u8], ct: &[u8]) -> Result<Vec<u8>> {
         let bit = if c > LWE_Q / 4 && c < 3 * LWE_Q / 4 { 1u8 } else { 0u8 };
         m_bits[i / 8] |= bit << (i % 8);
     }
-    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32);
+    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32 + ct.len());
     kdf_in.extend_from_slice(&m_bits);
     kdf_in.extend_from_slice(pk_hash);
+    kdf_in.extend_from_slice(ct);
     Ok(sha256(&kdf_in).to_vec())
 }
 
