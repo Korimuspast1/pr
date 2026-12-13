@@ -17,6 +17,8 @@
 
 #include "mscan_gate/attest.h"
 #include "mscan_gate/guard_flags.h"
+#include "mscan_gate/session.h"
+#include "mscan_gate/sha512.h"  // secureZero
 #include "mscan_gate/stream.h"
 
 #include "mscan/export_manager.h"
