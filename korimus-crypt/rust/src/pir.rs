@@ -130,9 +130,11 @@ pub fn decrypt_bit(sk: &SecretKey, ct: &BitCiphertext) -> bool {
     let phase = ct.v.sub(&ct.u.mul(&sk.0));
     let mut ones = 0usize;
     for c in &phase.0 {
-        let centered = if *c > RING_Q / 2 { *c - RING_Q } else { *c };
-        // 0 -> около 0, 1 -> около q/2
-        if (centered - HALF_Q).abs() < RING_Q / 4 {
+        // Расстояние по кругу до нуля: 0 -> около 0, 1 -> около q/2.
+        // (Раньше здесь было вычитание q/2, и шум, перескочивший через q/2,
+        // давал -q/2 — тест это поймал.)
+        let d0 = (*c).min(RING_Q - *c);
+        if d0 > RING_Q / 4 {
             ones += 1;
         }
     }

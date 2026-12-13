@@ -133,6 +133,7 @@ mod tests {
         let mut rng = rand::thread_rng();
         for step in 0..300 {
             let id = rng.gen_range(0..n);
+            let expected_old = plain[&id].clone();
             let write = if step % 3 == 0 {
                 let v: Vec<u8> = (0..16).map(|_| rng.gen::<u8>()).collect();
                 plain.insert(id, v.clone());
@@ -141,7 +142,8 @@ mod tests {
                 None
             };
             let got = oram.access(id, write).unwrap();
-            assert_eq!(&got[..], &plain[&id][..], "шаг {step}: ORAM отдал неверные данные");
+            // access возвращает СТАРОЕ значение — сравниваем с ним, а не с новым
+            assert_eq!(&got[..], &expected_old[..], "шаг {step}: ORAM отдал неверные данные");
             assert!(oram.stash_size() < 200, "stash растёт без ограничения: {}", oram.stash_size());
         }
         // финальная сверка всех блоков
