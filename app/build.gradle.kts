@@ -67,9 +67,13 @@ android {
         vectorDrawables { useSupportLibrary = true }
 
         ndk {
-            // Depth API devices are overwhelmingly arm64; keep 32-bit + x86_64 for
-            // older flagships and emulator-based QA.
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+            // 64-bit only. Two reasons:
+            //  * the licence guard's big-number code (srp.cpp, ed25519.cpp) uses
+            //    unsigned __int128, which clang does not support for 32-bit ARM;
+            //  * ARCore 1.47 itself is 64-bit only, so armeabi-v7a could never
+            //    run the scanner anyway.
+            // x86_64 stays for emulator-based QA.
+            abiFilters += listOf("arm64-v8a", "x86_64")
         }
 
         externalNativeBuild {
