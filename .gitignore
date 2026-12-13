@@ -3,6 +3,7 @@ __pycache__/
 *.py[cod]
 
 # ---- Android / Gradle ----
+.arena/
 .gradle/
 local.properties
 *.iml
