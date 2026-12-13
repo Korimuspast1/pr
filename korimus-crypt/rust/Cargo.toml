@@ -38,6 +38,12 @@ hex = "0.4"
 
 [dev-dependencies]
 rand = "0.8"
+proptest = "1"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[[bench]]
+name = "crypto_bench"
+harness = false
 
 [profile.release]
 opt-level = 3

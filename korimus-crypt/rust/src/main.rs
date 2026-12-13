@@ -253,7 +253,7 @@ fn oram_demo() -> Result<()> {
     println!("Path ORAM: 16 блоков, bucket Z={}", korimus_crypt::oram::BUCKET_SIZE);
     let mut leaves = std::collections::HashSet::new();
     for i in 0..10 {
-        let _ = oram.access(3, Some(vec![i as u8; 32]))?;
+        let _ = oram.access(3, Some(vec![i as u8; 32])).map_err(CryptError)?;
         leaves.insert(oram.leaf_of(3));
         println!("  обращение {i}: лист блока 3 = {}, stash = {}", oram.leaf_of(3), oram.stash_size());
     }
