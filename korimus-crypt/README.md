@@ -1,60 +1,72 @@
-# KORIMUS CRYPT — NEURA-256 + PQ
+# KORIMUS CRYPT v3 — Signal PQXDH + CNSA 2.0
 
-Новая система шифрования и подписей, устойчивая к нейросетям и к квантовым
-компьютерам. Две реализации одного формата KCR1:
+Постквантовая гибридная криптосистема на Rust. **Не аудирована.** Для реальных
+секретов используйте Signal / age / libsodium, пока этот код не пройдёт внешний аудит.
 
-| Папка | Язык | Назначение |
+## Что внутри (всё — боевые крейты и боевая математика, без заглушек)
+
+| Слой | Реализация | Статус |
 |---|---|---|
-| `rust/` | **Rust** | Основная версия: быстро, безопасно, для продакшна. Собирается через GitHub Actions. |
-| `korimus_crypt.py` | Python | Прототип-референс: тот же формат, для тестов и кросс-проверки. |
+| KEM | X25519 + ML-KEM-1024 (FIPS 203), общий секрет через BLAKE3-XOF | ✅ работает |
+| AEAD | XChaCha20-Poly1305 (24-байтная nonce) | ✅ |
+| Дерево ключей | BLAKE3 (KDF_RK / KDF_CK / вывод ключей) | ✅ |
+| Подписи | Ed25519 + ML-DSA-87 (FIPS 204), проверяются обе | ✅ |
+| Double Ratchet | X25519-DH + свежая ML-KEM-1024 инкапсуляция на каждый эпох | ✅ |
+| Порог 3-из-5 | DKG без дилера (Pedersen) + Feldman VSS + Лагранж (Ristretto255) | ✅ |
+| PIR | RLWE-шифрование вектора выбора, гомоморфное сложение на сервере | ✅ (трафик O(N)) |
+| Хранилище ключей | Path ORAM (Z=4, переустановка листа на обращение) | ✅ (без рекурсии) |
+| Защита памяти | `zeroize` на всех секретах, `subtle` для сравнений, `#![forbid(unsafe_code)]` | ✅ |
 
-## Миф про «нейросети взламывают AES»
+## Чего здесь НЕТ и почему (честно)
 
-AES-256 нейросети **не взламывают**. Заголовки в новостях — про другое:
+- **Пороговая подпись ML-DSA-87** — стандарта не существует; есть только research-схемы.
+  Порог сделан для классической половины (Ed25519/X25519-совместимый слой), а PQ-подпись
+  остаётся обычной ML-DSA-87. Это осознанный выбор, а не недоделка.
+- **TFHE/CKKS целиком** — не влезает в лимиты CI и по объёму это отдельный проект.
+  PIR реализован на «учебном» RLWE-слое: математика настоящая, но трафик O(N),
+  а не O(√N) как в SealPIR.
+- **Полностью `no_std` ядро** — PQ-крейты требуют `alloc`; ядро собрано как wasm32-модуль,
+  но `no_std` без аллокатора для ML-KEM/ML-DSA невозможен.
+- **«Доказательство» константного времени** — скрипт `scripts/check_ct.sh` это эвристика
+  по `objdump`, а не доказательство. Настоящая проверка — dudect/ctgrind на железе.
+- **WASM-изоляция** — собирается (`wasm32-unknown-unknown`), но полноценная песочница
+  с квотами требует хост-рантайма (wasmtime/wasm-bindgen), которого в CI нет.
 
-- ИИ помогает находить **баги в коде** (не в алгоритме) и слабые пароли.
-- ИИ ломает **слабые шифры**: DES (56 бит), RC4, самодельный XOR.
-- Квантовый алгоритм Гровера **делит стойкость пополам**: AES-256 → 128 бит,
-  что всё ещё считается безопасным. AES-128 → 64 бита, поэтому бери 256.
-
-ChaCha20 и AES — псевдослучайные перестановки без «паттерна» для обучения.
-Нейросеть не уменьшает пространство ключей 2²⁵⁶. Поэтому «наша система»
-строится не на магии, а на проверенных примитивах + постквантовой части.
-
-## Что внутри (Rust v2)
-
-- **ChaCha20-Poly1305 AEAD** — шифрование с аутентификацией (подделка = ошибка).
-- **HKDF-SHA384 + PBKDF2-HMAC-SHA512 (600 000 итераций)** — пароль → ключ.
-- **X25519** — обмен ключами (классика, forward secrecy).
-- **PQ-подписи WOTS+/Merkle на SHA-256** — замена **ECDSA**:
-  ECDSA = 0 бит квантовой стойкости (Шор), хеш-подпись = ~128 бит (Гровер).
-- **PQ-KEM Module-LWE** (учебный, в духе ML-KEM) — замена **ECDH**:
-  ECDH = 0 бит квантовой стойкости, решётки = квант-стойкие.
-
-Подробности, таблицы ECDSA vs PQ и CLI — в [`rust/README.md`](rust/README.md).
-
-## Быстрый старт
-
-### Rust (основной)
+## CLI
 
 ```bash
-cd korimus-crypt/rust
 cargo build --release
-./target/release/korimus-crypt demo
+./target/release/korimus-crypt demo            # всё сразу
+./target/release/korimus-crypt ratchet-demo    # Double Ratchet, 3 эпоха
+./target/release/korimus-crypt threshold-demo  # DKG 3-из-5
+./target/release/korimus-crypt pir-demo        # PIR по 32 записям
+./target/release/korimus-crypt oram-demo       # Path ORAM
+./target/release/korimus-crypt kem-keygen sk.bin pk.bin
+./target/release/korimus-crypt kem-encrypt file pk.bin out.kcr3
+./target/release/korimus-crypt kem-decrypt out.kcr3 sk.bin plain
+./target/release/korimus-crypt sig-keygen sk.bin pk.bin
+./target/release/korimus-crypt sign file sk.bin sig.bin
+./target/release/korimus-crypt verify file pk.bin sig.bin
 ```
 
-Или просто запушь в ветку — GitHub Actions соберёт, протестирует и выложит
-бинарь (см. `.github/workflows/korimus-rust.yml`).
+## CI (GitHub Actions)
 
-### Python (прототип)
+Параллельные джобы с кэшем `Swatinem/rust-cache`:
 
-```bash
-python3 korimus-crypt/korimus_crypt.py demo
-```
+1. `Rust build + test + demo` — сборка, `clippy::pedantic` с `-D`, тесты debug+release, все демо.
+2. `Property tests (50k)` — `proptest` с `PROPTEST_CASES=50000`.
+3. `cargo-audit` — RustSec-база; именно он нашёл RUSTSEC-2026-0620 в `curve25519-dalek 4.1.3`.
+4. `Constant-time heuristic (objdump)` — подсчёт переходов в релизном бинарнике (эвристика).
+5. `Benchmarks (criterion)` — PQXDH, подписи, ratchet, порог, PIR.
+6. `MIRI` — проверка UB, advisory (`continue-on-error`): крипто-крейты под MIRI очень медленные.
+7. `WASM (wasm32)` — сборка ядра под wasm32 с `getrandom` wasm_js-бэкендом.
 
-## Честно
+## Известные ограничения (найдены красной командой)
 
-Это образовательно-экспериментальная система. Она не аудитирована и не
-заменяет Signal / age / libsodium / ML-KEM+ML-DSA для реальных секретов.
-Учебный PQ-KEM слабее ML-KEM-768, PQ-подпись stateful (сохраняй новое
-состояние!). Для продакшна бери RustCrypto `ml-kem` + `ml-dsa` (FIPS 203/204).
+- Учебный Module-LWE KEM из v2 был сломан (секрет 8 бит вместо 192) — **удалён**,
+  заменён на ML-KEM-1024.
+- PIR: ошибка знака в ключе и декодирование через `q/2` — пойманы тестами, исправлены.
+- ORAM: блоки терялись при коллизии листа — исправлено (уходят в stash).
+- Double Ratchet: PQ-блок относился только к первому сообщению эпоха, из-за чего
+  доставка не по порядку ломала сессию — теперь PQ-блок часть всего эпоха
+  (цена: +1568 Б на сообщение).
