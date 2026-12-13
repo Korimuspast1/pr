@@ -18,6 +18,12 @@ add_library(scanner_guard SHARED
 
 target_include_directories(scanner_guard PUBLIC include)
 target_compile_options(scanner_guard PRIVATE -O2 -Wall -Wextra -Wno-unused-parameter)
+
+# app/build.gradle.kts sets -fvisibility=hidden for every native source. That is
+# the right default for scanner_native (JNI is resolved dynamically), but here it
+# would also hide msgate:: symbols that scanner_native links against normally, so
+# the guard exports them explicitly. Everything else stays internal.
+target_compile_options(scanner_guard PRIVATE -fvisibility=default -fvisibility-inlines-hidden)
 target_link_options(scanner_guard PRIVATE "-Wl,-z,max-page-size=16384")
 
 # The guard has no Android-specific code on purpose: the same sources are

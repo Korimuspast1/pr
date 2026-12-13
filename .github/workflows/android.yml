@@ -85,6 +85,9 @@ jobs:
       - name: Compile-check the JNI bridge (guard + scanner headers)
         run: ./tools/native_tests/check_jni_bridge.sh
 
+      - name: Check guard/native link (symbol visibility)
+        run: ./tools/native_tests/check_native_link.sh
+
       - name: Run guard test-suite (crypto, licence, attest, session)
         shell: bash
         run: |
