@@ -131,7 +131,8 @@ mod tests {
         let mut oram = PathOram::new(n, 16).unwrap();
         let mut plain: HashMap<usize, Vec<u8>> = (0..n).map(|i| (i, vec![0u8; 16])).collect();
         let mut rng = rand::thread_rng();
-        for step in 0..300 {
+        let steps = if cfg!(miri) || cfg!(debug_assertions) { 60 } else { 300 };
+        for step in 0..steps {
             let id = rng.gen_range(0..n);
             let expected_old = plain[&id].clone();
             let write = if step % 3 == 0 {
