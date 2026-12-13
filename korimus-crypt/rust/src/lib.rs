@@ -232,7 +232,7 @@ fn parse_mlkem_ek(bytes: &[u8]) -> Result<EncapsulationKey<MlKem1024>> {
     if bytes.len() != MLKEM_EK_LEN {
         return err("неверная длина ML-KEM-1024 ek");
     }
-    let key = ml_kem::Key::<MlKem1024>::try_from(bytes).map_err(|_| CryptError("ML-KEM ek: неверный размер".into()))?;
+    let key = ml_kem::Key::<ml_kem::EncapsulationKey<MlKem1024>>::try_from(bytes).map_err(|_| CryptError("ML-KEM ek: неверный размер".into()))?;
     EncapsulationKey::<MlKem1024>::new(&key).map_err(|_| CryptError("ML-KEM ek: невалидный ключ".into()))
 }
 

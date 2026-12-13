@@ -68,7 +68,7 @@ fn probe_conversions() {
     // ml-kem: ek из байтов
     let (dk, ek) = MlKem1024::generate_keypair();
     let ek_bytes = ek.to_bytes();
-    let key = ml_kem::Key::<MlKem1024>::try_from(ek_bytes.as_slice()).expect("key from bytes");
+    let key = ml_kem::Key::<ml_kem::EncapsulationKey<MlKem1024>>::try_from(ek_bytes.as_slice()).expect("key from bytes");
     let _ek2 = ml_kem::EncapsulationKey::<MlKem1024>::new(&key).expect("ek new");
     // ml-kem: dk из seed
     let seed = dk.to_seed().expect("seed");
