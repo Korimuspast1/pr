@@ -1,6 +1,10 @@
 #![allow(clippy::uninlined_format_args)]
-//! Пробник API: проверяет, что официальные крейты вызываются именно так, как мы думаем.
-//! Этот файл — временная страховка: он компилируется раньше основного ядра.
+//! Пробник API официальных крейтов.
+
+use chacha20poly1305::aead::{Aead, Payload};
+use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
+use ed25519_dalek::{Signer as _, SigningKey as EdSigningKey, Verifier as _};
+
 use ml_dsa::{Generate, Keypair, MlDsa87, SignatureEncoding, Signer, SigningKey, Verifier};
 use ml_kem::kem::{Decapsulate, Encapsulate, Kem, KeyExport};
 use ml_kem::MlKem1024;
@@ -44,8 +48,6 @@ fn probe_blake3_xchacha_ed25519() {
     let k = blake3::derive_key("KORIMUS-v3 root", b"input keying material");
     assert_eq!(k.len(), 32);
     // XChaCha20-Poly1305
-    use chacha20poly1305::aead::{Aead, Payload};
-    use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
     let key = [7u8; 32];
     let nonce = [9u8; 24];
     let cipher = XChaCha20Poly1305::new_from_slice(&key).unwrap();
@@ -57,7 +59,6 @@ fn probe_blake3_xchacha_ed25519() {
         .unwrap();
     assert_eq!(pt, b"hi");
     // Ed25519
-    use ed25519_dalek::{Signer as _, SigningKey as EdSigningKey, Verifier as _};
     let sk = EdSigningKey::generate(&mut rand::rngs::OsRng);
     let sig = sk.sign(b"msg");
     sk.verifying_key().verify(b"msg", &sig).unwrap();
