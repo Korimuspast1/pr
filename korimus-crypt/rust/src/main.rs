@@ -1,17 +1,17 @@
-//! CLI для KORIMUS CRYPT v2 (Rust).
-//! Использование:
-//!   korimus-crypt demo
-//!   korimus-crypt encrypt <файл> <пароль> [выход.kcr]
-//!   korimus-crypt decrypt <файл.kcr> <пароль> [выход]
-//!   korimus-crypt keygen-x25519
-//!   korimus-crypt pq-keygen <секрет.файл> <публич.файл>
-//!   korimus-crypt pq-sign <файл> <секрет.файл> <подпись.файл> <новый_секрет.файл>
-//!   korimus-crypt pq-verify <файл> <публич.файл> <подпись.файл>
-//!   korimus-crypt kem-keygen <публич.файл> <секрет.файл>
-//!   korimus-crypt kem-encaps <публич.файл> <шифротекст.файл> <секрет.файл>
-//!   korimus-crypt kem-decaps <секрет.файл> <шифротекст.файл> <секрет.файл>
-//!   korimus-crypt compare
+//! CLI KORIMUS CRYPT v3 (PQXDH + CNSA 2.0).
+//!
+//! Команды:
+//!   demo
+//!   compare
+//!   kem-keygen <secret.bin> <public.bin>
+//!   kem-encrypt <файл> <public.bin> <выход.kcr3>
+//!   kem-decrypt <файл.kcr3> <secret.bin> <выход>
+//!   sig-keygen <secret.bin> <public.bin>
+//!   sign <файл> <secret.bin> <подпись.bin>
+//!   verify <файл> <public.bin> <подпись.bin>
+//!   ratchet-demo
 
+use korimus_crypt::ratchet::RatchetState;
 use korimus_crypt::*;
 use std::env;
 use std::fs;
@@ -19,145 +19,180 @@ use std::process::ExitCode;
 
 fn usage() {
     println!(
-        "KORIMUS CRYPT v2 — Rust, quantum-resistant\n\
-         \n\
+        "KORIMUS CRYPT v3 — Signal PQXDH + CNSA 2.0\n\n\
          Команды:\n  \
          demo\n  \
-         encrypt <файл> <пароль> [выход.kcr]\n  \
-         decrypt <файл.kcr> <пароль> [выход]\n  \
-         keygen-x25519\n  \
-         pq-keygen <секрет.файл> <публич.файл>\n  \
-         pq-sign <файл> <секрет.файл> <подпись.файл> <новый_секрет.файл>\n  \
-         pq-verify <файл> <публич.файл> <подпись.файл>\n  \
-         kem-keygen <публич.файл> <секрет.файл>\n  \
-         kem-encaps <публич.файл> <шифротекст.файл> <секрет.файл>\n  \
-         kem-decaps <секрет.файл> <шифротекст.файл> <секрет.файл>\n  \
-         compare\n"
+         compare\n  \
+         kem-keygen <secret.bin> <public.bin>\n  \
+         kem-encrypt <файл> <public.bin> <выход.kcr3>\n  \
+         kem-decrypt <файл.kcr3> <secret.bin> <выход>\n  \
+         sig-keygen <secret.bin> <public.bin>\n  \
+         sign <файл> <secret.bin> <подпись.bin>\n  \
+         verify <файл> <public.bin> <подпись.bin>\n  \
+         ratchet-demo"
     );
 }
 
-fn read(path: &str) -> Vec<u8> {
-    fs::read(path).unwrap_or_else(|e| {
-        eprintln!("ошибка чтения {path}: {e}");
-        std::process::exit(2);
-    })
+fn read(path: &str) -> Result<Vec<u8>> {
+    fs::read(path).map_err(|e| CryptError(format!("не могу прочитать {path}: {e}")))
 }
 
-fn write(path: &str, data: &[u8]) {
-    fs::write(path, data).unwrap_or_else(|e| {
-        eprintln!("ошибка записи {path}: {e}");
-        std::process::exit(2);
-    });
+fn write(path: &str, data: &[u8]) -> Result<()> {
+    fs::write(path, data).map_err(|e| CryptError(format!("не могу записать {path}: {e}")))
+}
+
+fn demo() -> Result<()> {
+    println!("KORIMUS CRYPT v3 — демонстрация");
+    println!("{}", comparison_table());
+
+    let bob = HybridKeyPair::generate();
+    let alice = HybridKeyPair::generate();
+    let (ct, ss_a) = hybrid_encapsulate(&bob.public_bytes())?;
+    let ss_b = hybrid_decapsulate(&bob, &ct)?;
+    println!("\n[1] PQXDH: ML-KEM-1024 + X25519");
+    println!("    ct = {} Б, общий секрет совпал: {}", ct.len(), ss_a == ss_b);
+    println!("    чужой ключ не подходит: {}", hybrid_decapsulate(&alice, &ct).is_err() || hybrid_decapsulate(&alice, &ct)? != ss_a);
+
+    println!("\n[2] Гибридные подписи Ed25519 + ML-DSA-87");
+    let sk = HybridSigningKey::generate();
+    let msg = b"quantum-safe message";
+    let sig = sk.sign(msg);
+    println!("    pk = {} Б, sig = {} Б", sk.public_bytes().len(), sig.len());
+    println!("    verify: {}", hybrid_verify(&sk.public_bytes(), msg, &sig));
+    println!("    подделка отклонена: {}", !hybrid_verify(&sk.public_bytes(), b"tampered", &sig));
+
+    println!("\n[3] Пакет KCR3 (XChaCha20-Poly1305)");
+    let pkt = encrypt_to_hybrid(b"secret file content", &bob.public_bytes(), b"")?;
+    let out = decrypt_with_hybrid(&pkt, &bob, b"")?;
+    println!("    расшифровано: {:?}", String::from_utf8_lossy(&out));
+    let pw_pkt = encrypt_with_password(b"password-protected", "correct horse", DEFAULT_ITERATIONS, b"")?;
+    println!("    парольный режим: {:?}", String::from_utf8_lossy(&decrypt_with_password(&pw_pkt, "correct horse", b"")?));
+
+    println!("\n[4] Double Ratchet с PQ-обновлением");
+    let (mut a, handshake) = RatchetState::initiator(&bob.public_bytes())?;
+    let mut b = RatchetState::responder(&bob, &handshake)?;
+    let m1 = a.encrypt(b"hello bob")?;
+    println!("    A->B: {:?}", String::from_utf8_lossy(&b.decrypt(&m1)?));
+    let m2 = b.encrypt(b"hello alice")?;
+    println!("    B->A: {:?}", String::from_utf8_lossy(&a.decrypt(&m2)?));
+    println!("    размер сообщения с PQ-обновлением: {} Б", m1.len());
+
+    Ok(())
+}
+
+fn ratchet_demo() -> Result<()> {
+    let bob = HybridKeyPair::generate();
+    let (mut alice, handshake) = RatchetState::initiator(&bob.public_bytes())?;
+    let mut bob_st = RatchetState::responder(&bob, &handshake)?;
+    println!("Double Ratchet: 3 эпоха, по 3 сообщения в каждую сторону");
+    for epoch in 0..3 {
+        for i in 0..3 {
+            let msg = format!("A->B эпоха {epoch} сообщение {i}");
+            let ct = alice.encrypt(msg.as_bytes())?;
+            assert_eq!(bob_st.decrypt(&ct)?, msg.as_bytes());
+        }
+        for i in 0..3 {
+            let msg = format!("B->A эпоха {epoch} сообщение {i}");
+            let ct = bob_st.encrypt(msg.as_bytes())?;
+            assert_eq!(alice.decrypt(&ct)?, msg.as_bytes());
+        }
+        println!("  эпоха {epoch}: ок");
+    }
+    println!("Forward Secrecy: ключи эпохи затираются; PCS: каждая эпоха = новый X25519+ML-KEM-1024");
+    Ok(())
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     if args.len() < 2 {
         usage();
-        return ExitCode::from(0);
+        return ExitCode::FAILURE;
     }
-    match args[1].as_str() {
-        "demo" => {
-            let pw = "demo-password-123";
-            let msg = "Привет! Это секретное сообщение KORIMUS CRYPT v2 (Rust).";
-            let arm = encrypt_text(msg, pw).unwrap();
-            println!("Открытый текст: {msg}");
-            println!("Шифротекст (base64): {arm}");
-            println!("Расшифровка: {}", decrypt_text(&arm, pw).unwrap());
-            println!();
-            println!("--- PQ-подпись (замена ECDSA) ---");
-            let (secret, public) = pq_keygen();
-            let (sig, _new_secret) = pq_sign(&secret, msg.as_bytes()).unwrap();
-            println!("Публичный ключ ({} Б): {}", public.len(), hex::encode(&public));
-            println!("Подпись ({} Б), проверка: {}", sig.len(), pq_verify(&public, msg.as_bytes(), &sig));
-            println!();
-            println!("--- PQ-KEM (замена ECDH) ---");
-            let (pk, sk) = kem_keygen();
-            let (ct, ss) = kem_encaps(&pk).unwrap();
-            let ss2 = kem_decaps(&sk, &ct).unwrap();
-            println!("PQ-KEM публичный ключ: {} Б, шифротекст: {} Б", pk.len(), ct.len());
-            println!("Общие секреты совпадают: {}", ss == ss2);
-            println!();
-            print!("{}", comparison_table());
-        }
-        "encrypt" if args.len() >= 4 => {
-            let data = read(&args[2]);
-            let out = if args.len() > 4 { args[4].clone() } else { format!("{}.kcr", args[2]) };
-            let pkt = encrypt_bytes(&data, &args[3], b"").unwrap();
-            write(&out, &pkt);
-            println!("Зашифровано -> {out}");
-        }
-        "decrypt" if args.len() >= 4 => {
-            let pkt = read(&args[2]);
-            let out = if args.len() > 4 { args[4].clone() } else { format!("{}.out", args[2]) };
-            match decrypt_bytes(&pkt, &args[3], b"") {
-                Ok(pt) => {
-                    write(&out, &pt);
-                    println!("Расшифровано -> {out}");
-                }
-                Err(e) => {
-                    eprintln!("ошибка расшифровки: {e}");
-                    return ExitCode::from(1);
-                }
-            }
-        }
-        "keygen-x25519" => {
-            let (priv_, pub_) = generate_keypair();
-            println!("priv: {}", hex::encode(&priv_));
-            println!("pub : {}", hex::encode(&pub_));
-        }
-        "pq-keygen" if args.len() >= 4 => {
-            let (secret, public) = pq_keygen();
-            write(&args[2], &secret);
-            write(&args[3], &public);
-            println!("PQ-ключи: секрет -> {}, публичный -> {}", args[2], args[3]);
-        }
-        "pq-sign" if args.len() >= 6 => {
-            let msg = read(&args[2]);
-            let secret = read(&args[3]);
-            let (sig, new_secret) = pq_sign(&secret, &msg).unwrap();
-            write(&args[4], &sig);
-            write(&args[5], &new_secret);
-            println!("Подпись -> {}, НОВОЕ секретное состояние -> {} (сохрани его!)", args[4], args[5]);
-        }
-        "pq-verify" if args.len() >= 5 => {
-            let msg = read(&args[2]);
-            let public = read(&args[3]);
-            let sig = read(&args[4]);
-            if pq_verify(&public, &msg, &sig) {
-                println!("подпись верна");
-            } else {
-                eprintln!("подпись НЕВЕРНА");
-                return ExitCode::from(1);
-            }
-        }
-        "kem-keygen" if args.len() >= 4 => {
-            let (pk, sk) = kem_keygen();
-            write(&args[2], &pk);
-            write(&args[3], &sk);
-            println!("PQ-KEM ключи: публичный -> {}, секретный -> {}", args[2], args[3]);
-        }
-        "kem-encaps" if args.len() >= 5 => {
-            let pk = read(&args[2]);
-            let (ct, ss) = kem_encaps(&pk).unwrap();
-            write(&args[3], &ct);
-            write(&args[4], &ss);
-            println!("PQ-KEM: шифротекст -> {}, секрет -> {}", args[3], args[4]);
-        }
-        "kem-decaps" if args.len() >= 5 => {
-            let sk = read(&args[2]);
-            let ct = read(&args[3]);
-            let ss = kem_decaps(&sk, &ct).unwrap();
-            write(&args[4], &ss);
-            println!("PQ-KEM: секрет -> {}", args[4]);
-        }
+    let r = match args[1].as_str() {
+        "demo" => demo(),
         "compare" => {
-            print!("{}", comparison_table());
+            println!("{}", comparison_table());
+            Ok(())
+        }
+        "ratchet-demo" => ratchet_demo(),
+        "kem-keygen" if args.len() >= 4 => {
+            let kp = HybridKeyPair::generate();
+            write(&args[2], &kp.secret_seed())?;
+            write(&args[3], &kp.public_bytes())?;
+            println!("ключи записаны: {} / {}", args[2], args[3]);
+            Ok(())
+        }
+        "kem-encrypt" if args.len() >= 5 => {
+            let pk = read(&args[3])?;
+            let data = read(&args[2])?;
+            let pkt = encrypt_to_hybrid(&data, &pk, b"")?;
+            write(&args[4], &pkt)?;
+            println!("зашифровано {} Б -> {}", data.len(), args[4]);
+            Ok(())
+        }
+        "kem-decrypt" if args.len() >= 5 => {
+            let seed = read(&args[3])?;
+            if seed.len() != 96 {
+                return report(err("неверный формат секретного ключа"));
+            }
+            let mut x = [0u8; 32];
+            x.copy_from_slice(&seed[..32]);
+            let mut pq = [0u8; 64];
+            pq.copy_from_slice(&seed[32..]);
+            let kp = HybridKeyPair::from_seeds(&x, &pq);
+            let data = read(&args[2])?;
+            let out = decrypt_with_hybrid(&data, &kp, b"")?;
+            write(&args[4], &out)?;
+            println!("расшифровано {} Б -> {}", out.len(), args[4]);
+            Ok(())
+        }
+        "sig-keygen" if args.len() >= 4 => {
+            let sk = HybridSigningKey::generate();
+            write(&args[2], &sk.secret_bytes())?;
+            write(&args[3], &sk.public_bytes())?;
+            println!("ключи подписи записаны");
+            Ok(())
+        }
+        "sign" if args.len() >= 5 => {
+            let seed = read(&args[3])?;
+            if seed.len() != 64 {
+                return report(err("неверный формат секретного ключа подписи"));
+            }
+            let sk = HybridSigningKey::from_seed(&seed)?;
+            let data = read(&args[2])?;
+            let sig = sk.sign(&data);
+            write(&args[4], &sig)?;
+            println!("подпись {} Б -> {}", sig.len(), args[4]);
+            Ok(())
+        }
+        "verify" if args.len() >= 5 => {
+            let pk = read(&args[3])?;
+            let data = read(&args[2])?;
+            let sig = read(&args[4])?;
+            if hybrid_verify(&pk, &data, &sig) {
+                println!("подпись ВЕРНА");
+                Ok(())
+            } else {
+                report(err("подпись НЕВЕРНА"))
+            }
         }
         _ => {
             usage();
-            return ExitCode::from(2);
+            Ok(())
+        }
+    };
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => report(Err(e)),
+    }
+}
+
+fn report(r: Result<()>) -> ExitCode {
+    match r {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("ошибка: {e}");
+            ExitCode::FAILURE
         }
     }
-    ExitCode::from(0)
 }

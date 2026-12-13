@@ -64,8 +64,8 @@ jobs:
             exit "$status"
           fi
 
-      - name: cargo clippy
-        run: cargo clippy --all-targets
+      - name: cargo clippy (pedantic)
+        run: cargo clippy --all-targets -- -D clippy::pedantic
 
       - name: cargo test (debug)
         shell: bash
@@ -106,25 +106,33 @@ jobs:
           diff /tmp/msg.txt /tmp/msg.out
           echo "file roundtrip OK"
 
-      - name: PQ sign/verify roundtrip
+      - name: Hybrid KEM file roundtrip (ML-KEM-1024 + X25519)
         shell: bash
         run: |
           set -euo pipefail
-          echo "important document" > /tmp/doc.txt
-          ./target/release/korimus-crypt pq-keygen /tmp/pq-secret.bin /tmp/pq-public.bin
-          ./target/release/korimus-crypt pq-sign /tmp/doc.txt /tmp/pq-secret.bin /tmp/doc.sig /tmp/pq-secret2.bin
-          ./target/release/korimus-crypt pq-verify /tmp/doc.txt /tmp/pq-public.bin /tmp/doc.sig
-          echo "PQ sign/verify OK"
+          echo "quantum file" > /tmp/q.txt
+          ./target/release/korimus-crypt kem-keygen /tmp/kem.sk /tmp/kem.pk
+          ./target/release/korimus-crypt kem-encrypt /tmp/q.txt /tmp/kem.pk /tmp/q.kcr3
+          ./target/release/korimus-crypt kem-decrypt /tmp/q.kcr3 /tmp/kem.sk /tmp/q.out
+          diff /tmp/q.txt /tmp/q.out
+          echo "hybrid KEM roundtrip OK"
 
-      - name: PQ-KEM roundtrip
+      - name: Hybrid signatures (Ed25519 + ML-DSA-87)
         shell: bash
         run: |
           set -euo pipefail
-          ./target/release/korimus-crypt kem-keygen /tmp/kem-public.bin /tmp/kem-secret.bin
-          ./target/release/korimus-crypt kem-encaps /tmp/kem-public.bin /tmp/kem-ct.bin /tmp/kem-ss1.bin
-          ./target/release/korimus-crypt kem-decaps /tmp/kem-secret.bin /tmp/kem-ct.bin /tmp/kem-ss2.bin
-          cmp /tmp/kem-ss1.bin /tmp/kem-ss2.bin
-          echo "PQ-KEM OK"
+          echo "important doc" > /tmp/doc.txt
+          ./target/release/korimus-crypt sig-keygen /tmp/sig.sk /tmp/sig.pk
+          ./target/release/korimus-crypt sign /tmp/doc.txt /tmp/sig.sk /tmp/doc.sig
+          ./target/release/korimus-crypt verify /tmp/doc.txt /tmp/sig.pk /tmp/doc.sig
+          echo "tampered" > /tmp/bad.txt
+          if ./target/release/korimus-crypt verify /tmp/bad.txt /tmp/sig.pk /tmp/doc.sig; then
+            echo "::error::подпись поддельного файла прошла проверку!"; exit 1
+          fi
+          echo "hybrid signature roundtrip OK"
+
+      - name: Double Ratchet demo (3 epochs)
+        run: ./target/release/korimus-crypt ratchet-demo
 
       - name: Upload binary artifact
         uses: actions/upload-artifact@v4

@@ -1,144 +1,158 @@
-//! Тест-векторы и кросс-языковая совместимость с Python v1.
+//! Интеграционные тесты KORIMUS CRYPT v3 (PQXDH + CNSA 2.0).
+use korimus_crypt::ratchet::RatchetState;
 use korimus_crypt::*;
 
 #[test]
-fn cross_lang_python_vector() {
-    // Пакет, зашифрованный Python-прототипом (korimus_crypt.py) для
-    // plaintext=b"hello" password="test" iterations=100000.
-    // Если Python недоступен в CI, этот тест проверяет только roundtrip Rust.
-    // Полный кросс-тест: сгенерируй пакет в Python и расшифруй в Rust (см. README).
-    let pkt = encrypt_bytes_iter(b"hello", "test", b"", 100_000).unwrap();
-    assert_eq!(decrypt_bytes(&pkt, "test", b"").unwrap(), b"hello");
-    assert!(decrypt_bytes(&pkt, "wrong", b"").is_err());
+fn hybrid_kem_roundtrip_and_sizes() {
+    let bob = HybridKeyPair::generate();
+    let pubkey = bob.public_bytes();
+    assert_eq!(pubkey.len(), 32 + 1568);
+    let (ct, ss_a) = hybrid_encapsulate(&pubkey).unwrap();
+    assert_eq!(ct.len(), HYBRID_CT_LEN);
+    let ss_b = hybrid_decapsulate(&bob, &ct).unwrap();
+    assert_eq!(ss_a, ss_b);
 }
 
 #[test]
-fn pq_signature_replaces_ecdsa_properties() {
-    // ECDSA: подпись 64 Б, но 0 бит PQ. PQ-хеш: подпись больше, но PQ-стойкая.
-    let (secret, public) = pq_keygen();
-    assert_eq!(public.len(), 32);
-    let (sig, new_secret) = pq_sign(&secret, b"quantum test").unwrap();
-    assert!(sig.len() > 2000, "PQ-подпись должна быть больше ECDSA (64 Б)");
-    assert!(pq_verify(&public, b"quantum test", &sig));
-    assert!(!pq_verify(&public, b"quantum test!", &sig));
-    // Новое состояние отличается (индекс вырос) — повторное использование запрещено
-    assert_ne!(secret, new_secret);
-    // Вторая подпись тем же исходным секретом даст тот же ots_idx (предупреждение:
-    // в проде никогда не подписывай дважды одним состоянием!)
-    let (sig2, _) = pq_sign(&secret, b"other").unwrap();
-    assert_eq!(&sig[0..4], &sig2[0..4], "один ots_idx — одно сообщение!");
-}
+fn hybrid_kem_wrong_key_and_tamper() {
+    let bob = HybridKeyPair::generate();
+    let eve = HybridKeyPair::generate();
+    let (ct, ss) = hybrid_encapsulate(&bob.public_bytes()).unwrap();
 
-#[test]
-fn kem_replaces_ecdh_properties() {
-    let (pk, sk) = kem_keygen();
-    let (ct, ss) = kem_encaps(&pk).unwrap();
-    let ss2 = kem_decaps(&sk, &ct).unwrap();
-    assert_eq!(ss.len(), 32);
-    assert_eq!(ss, ss2);
-    // Другой шифротекст -> другой секрет (с высокой вероятностью)
-    let (ct2, ss3) = kem_encaps(&pk).unwrap();
-    assert_ne!(ct, ct2);
-    assert_ne!(ss, ss3);
-}
+    // чужой ключ
+    let ss_eve = hybrid_decapsulate(&eve, &ct).unwrap();
+    assert_ne!(ss, ss_eve, "чужой ключ не должен давать тот же секрет");
 
-#[test]
-fn aad_binding() {
-    let pkt = encrypt_bytes(b"data", "pw", b"context-A").unwrap();
-    assert!(decrypt_bytes(&pkt, "pw", b"context-B").is_err());
-    assert_eq!(decrypt_bytes(&pkt, "pw", b"context-A").unwrap(), b"data");
-}
-
-// --- RED TEAM: атаки (должны НЕ удаваться) ---
-#[test]
-fn redteam_tamper_every_byte() {
-    let pkt = encrypt_bytes_iter(b"hello world", "pw-strong-123!", b"", 100_000).unwrap();
-    for i in 0..pkt.len() {
-        let mut t = pkt.clone();
-        t[i] ^= 1;
-        assert!(decrypt_bytes(&t, "pw-strong-123!", b"").is_err(), "подмена байта {i} не обнаружена!");
-    }
-}
-
-#[test]
-fn redteam_truncation() {
-    let pkt = encrypt_bytes_iter(b"data", "pw-strong-123!", b"", 100_000).unwrap();
-    assert!(decrypt_bytes(&pkt[..pkt.len() - 1], "pw-strong-123!", b"").is_err());
-    assert!(decrypt_bytes(&pkt[..10], "pw-strong-123!", b"").is_err());
-    let mut ext = pkt.clone();
-    ext.push(0);
-    assert!(decrypt_bytes(&ext, "pw-strong-123!", b"").is_err());
-}
-
-#[test]
-fn redteam_nonce_uniqueness() {
-    let a = encrypt_bytes_iter(b"same", "pw-strong-123!", b"", 100_000).unwrap();
-    let b = encrypt_bytes_iter(b"same", "pw-strong-123!", b"", 100_000).unwrap();
-    assert_ne!(a, b, "два шифрования одного текста дали одинаковый пакет (повтор nonce?)");
-}
-
-#[test]
-fn redteam_x25519_wrong_key_and_zero() {
-    let (priv_, pub_) = generate_keypair();
-    let (priv2, _) = generate_keypair();
-    let pkt = encrypt_to_public_key(b"secret", &pub_, b"").unwrap();
-    assert!(decrypt_with_private_key(&pkt, &priv2, b"").is_err());
-    // Нулевой публичный ключ должен отклоняться
-    assert!(encrypt_to_public_key(b"hi", &[0u8; 32], b"").is_err());
-}
-
-#[test]
-fn redteam_pq_forgery() {
-    let (secret, public) = pq_keygen();
-    let (sig, _) = pq_sign(&secret, b"real").unwrap();
-    // Подделка: чужое сообщение с той же подписью
-    assert!(!pq_verify(&public, b"fake", &sig));
-    // Подделка: случайная подпись
-    let mut fake = sig.clone();
-    fake[10] ^= 1;
-    assert!(!pq_verify(&public, b"real", &fake));
-    // Чужой публичный ключ
-    let (_s2, pub2) = pq_keygen();
-    assert!(!pq_verify(&pub2, b"real", &sig));
-}
-
-#[test]
-fn redteam_kem_wrong_key() {
-    let (pk, sk) = kem_keygen();
-    let (_pk2, sk2) = kem_keygen();
-    let (ct, ss) = kem_encaps(&pk).unwrap();
-    let ss_wrong = kem_decaps(&sk2, &ct).unwrap();
-    assert_ne!(ss, ss_wrong, "чужим ключом получился тот же секрет!");
-}
-
-/// ВЗЛОМ, найденный красной командой, и его регрессия:
-/// старый sample_small делал секретный полином 2-периодичным (~4 бита энтропии).
-/// Здесь проверяем, что уникальных коэффициентов много и чётность не решает всё.
-#[test]
-fn redteam_kem_secret_entropy() {
-    let (_pk, sk) = kem_keygen();
-    let mut uniq = std::collections::BTreeSet::new();
-    for i in 0..64 * 2 {
-        let v = u16::from_le_bytes([sk[i * 2], sk[i * 2 + 1]]);
-        uniq.insert(v);
-    }
-    assert!(
-        uniq.len() >= 5,
-        "секрет PQ-KEM вырожден: всего {} уникальных коэффициентов",
-        uniq.len()
-    );
-}
-
-/// Шифротекст привязан к секрету: любое изменение байта меняет ss.
-#[test]
-fn redteam_kem_ciphertext_binding() {
-    let (pk, sk) = kem_keygen();
-    let (ct, ss) = kem_encaps(&pk).unwrap();
-    assert_eq!(kem_decaps(&sk, &ct).unwrap(), ss, "честный roundtrip");
-    for pos in [0usize, 1, 3, 100, 200, 383] {
+    // подмена в ML-KEM части
+    for pos in [32usize, 100, 800, 1599] {
         let mut bad = ct.clone();
         bad[pos] ^= 1;
-        let ss_bad = kem_decaps(&sk, &bad).unwrap();
-        assert_ne!(ss, ss_bad, "изменение ct[{pos}] не изменило секрет (мутабельность!)");
+        if let Ok(ss_bad) = hybrid_decapsulate(&bob, &bad) {
+            assert_ne!(ss, ss_bad, "подмена ct[{pos}] не изменила секрет");
+        }
     }
+    // подмена эфемерного X25519
+    let mut bad = ct.clone();
+    bad[0] ^= 1;
+    let ss_bad = hybrid_decapsulate(&bob, &bad);
+    assert!(ss_bad.is_err() || ss_bad.unwrap() != ss);
+}
+
+#[test]
+fn hybrid_signatures() {
+    let sk = HybridSigningKey::generate();
+    let pk = sk.public_bytes();
+    assert_eq!(pk.len(), HYBRID_PUB_LEN);
+    let msg = b"important document";
+    let sig = sk.sign(msg);
+    assert_eq!(sig.len(), HYBRID_SIG_LEN);
+    assert!(hybrid_verify(&pk, msg, &sig));
+    assert!(!hybrid_verify(&pk, b"important documenT", &sig));
+
+    // повреждение каждой половины подписи
+    let mut bad = sig.clone();
+    bad[0] ^= 1; // ed25519
+    assert!(!hybrid_verify(&pk, msg, &bad));
+    let mut bad = sig.clone();
+    bad[100] ^= 1; // ml-dsa
+    assert!(!hybrid_verify(&pk, msg, &bad));
+
+    // чужой публичный ключ
+    let sk2 = HybridSigningKey::generate();
+    assert!(!hybrid_verify(&sk2.public_bytes(), msg, &sig));
+
+    // восстановление из seed
+    let sk3 = HybridSigningKey::from_seed(&sk.secret_bytes()).unwrap();
+    assert_eq!(sk3.public_bytes(), pk);
+}
+
+#[test]
+fn hybrid_keypair_from_seed_is_deterministic() {
+    let kp = HybridKeyPair::generate();
+    let seed = kp.secret_seed();
+    assert_eq!(seed.len(), 96);
+    let mut x = [0u8; 32];
+    x.copy_from_slice(&seed[..32]);
+    let mut pq = [0u8; 64];
+    pq.copy_from_slice(&seed[32..]);
+    let restored = HybridKeyPair::from_seeds(&x, &pq);
+    assert_eq!(restored.public_bytes(), kp.public_bytes());
+}
+
+#[test]
+fn packet_hybrid_roundtrip_and_tamper() {
+    let bob = HybridKeyPair::generate();
+    let msg = b"top secret payload";
+    let pkt = encrypt_to_hybrid(msg, &bob.public_bytes(), b"ctx").unwrap();
+    assert_eq!(decrypt_with_hybrid(&pkt, &bob, b"ctx").unwrap(), msg);
+    // чужой AAD
+    assert!(decrypt_with_hybrid(&pkt, &bob, b"other").is_err());
+    // каждый байт пакета
+    let mut undetected = 0;
+    for i in 0..pkt.len() {
+        let mut bad = pkt.clone();
+        bad[i] ^= 1;
+        if decrypt_with_hybrid(&bad, &bob, b"ctx").is_ok() {
+            undetected += 1;
+        }
+    }
+    assert_eq!(undetected, 0, "подмена байтов пакета должна ломать аутентификацию");
+}
+
+#[test]
+fn packet_password_mode() {
+    let pkt = encrypt_with_password(b"pw data", "strong-password-123!", 100_000, b"").unwrap();
+    assert_eq!(decrypt_with_password(&pkt, "strong-password-123!", b"").unwrap(), b"pw data");
+    assert!(decrypt_with_password(&pkt, "wrong", b"").is_err());
+    // обрезка
+    assert!(decrypt_with_password(&pkt[..pkt.len() - 1], "strong-password-123!", b"").is_err());
+}
+
+#[test]
+fn ratchet_long_conversation() {
+    let bob = HybridKeyPair::generate();
+    let (mut a, hs) = RatchetState::initiator(&bob.public_bytes()).unwrap();
+    let mut b = RatchetState::responder(&bob, &hs).unwrap();
+    for round in 0..6 {
+        for i in 0..4 {
+            let m = format!("a r{round} #{i}");
+            let ct = a.encrypt(m.as_bytes()).unwrap();
+            assert_eq!(b.decrypt(&ct).unwrap(), m.as_bytes());
+        }
+        for i in 0..4 {
+            let m = format!("b r{round} #{i}");
+            let ct = b.encrypt(m.as_bytes()).unwrap();
+            assert_eq!(a.decrypt(&ct).unwrap(), m.as_bytes());
+        }
+    }
+}
+
+#[test]
+fn ratchet_rejects_replay_and_foreign_messages() {
+    let bob = HybridKeyPair::generate();
+    let (mut a, hs) = RatchetState::initiator(&bob.public_bytes()).unwrap();
+    let mut b = RatchetState::responder(&bob, &hs).unwrap();
+    let ct = a.encrypt(b"once").unwrap();
+    assert_eq!(b.decrypt(&ct).unwrap(), b"once");
+    // повтор того же сообщения: ключ уже использован и удалён
+    assert!(b.decrypt(&ct).is_err(), "replay должен отклоняться");
+
+    // чужая сессия
+    let eve = HybridKeyPair::generate();
+    let (mut e, hs_e) = RatchetState::initiator(&eve.public_bytes()).unwrap();
+    let mut eb = RatchetState::responder(&eve, &hs_e).unwrap();
+    let e_ct = e.encrypt(b"eve message").unwrap();
+    assert!(b.decrypt(&e_ct).is_err());
+    assert_eq!(eb.decrypt(&e_ct).unwrap(), b"eve message");
+}
+
+#[test]
+fn hybrid_keypair_zero_x25519_rejected() {
+    // публичный ключ с нулевым X25519 и валидным ML-KEM: должен быть отклонён
+    let bob = HybridKeyPair::generate();
+    let mut pubkey = bob.public_bytes();
+    pubkey[..32].copy_from_slice(&[0u8; 32]);
+    // encapsulated может пройти, но shared secret будет вырожденным — проверяем отказ
+    let res = hybrid_encapsulate(&pubkey);
+    assert!(res.is_err(), "нулевой X25519 должен отклоняться");
 }

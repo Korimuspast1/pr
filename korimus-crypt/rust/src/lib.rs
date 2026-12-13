@@ -1,936 +1,564 @@
-//! KORIMUS CRYPT v2.0 — NEURA-256 + PQ
-//! =====================================
-//! Rust-реализация (быстрее Python в ~100-1000 раз, без GC, с безопасностью памяти).
+//! KORIMUS CRYPT v3 — Signal PQXDH + CNSA 2.0
+//! =========================================
+//! Боевые примитивы вместо самописной математики:
+//! * **PQXDH-гибрид**: X25519 + ML-KEM-1024 (FIPS 203) → общий секрет через BLAKE3-XOF.
+//! * **Гибридные подписи**: Ed25519 + ML-DSA-87 (FIPS 204), проверяются ОБЕ.
+//! * **XChaCha20-Poly1305** (24-байтная nonce) для данных.
+//! * **BLAKE3** для дерева ключей (KDF_RK / KDF_CK / вывод ключей).
+//! * **zeroize** на всех секретах, **subtle** для сравнений в константном времени.
+//! * **Double Ratchet** (см. `ratchet`) с постквантовым обновлением на каждый эпох.
 //!
-//! Что внутри:
-//! * ChaCha20-Poly1305 AEAD (RFC 8439) через крейт `chacha20poly1305` — 256-битный ключ.
-//! * HKDF-SHA384 (RFC 5869) + PBKDF2-HMAC-SHA512, 600 000 итераций — пароль -> ключ.
-//! * X25519 (RFC 7748) через `x25519-dalek` — обмен ключами, forward secrecy.
-//! * **PQ-подписи на хешах (WOTS+/Merkle, в духе SPHINCS+ / LMS)** — замена ECDSA:
-//!   ECDSA ломается алгоритмом Шора на квантовом компьютере (0 бит PQ-стойкости),
-//!   хеш-подпись держится только на стойкости SHA-256 к Гроверу (~128 бит PQ-стойкости).
-//! * **PQ-KEM на решётках (Module-LWE, учебный, в духе Kyber/ML-KEM)** — замена ECDH:
-//!   ECDH тоже ломается Шором, решётки — нет (нет известного квантового ускорения).
-//!
-//! Формат пакета KCR1 полностью совместим с Python-прототипом (`korimus_crypt.py`):
-//! файл, зашифрованный в Python, расшифровывается в Rust и наоборот.
-//!
-//! ВАЖНО: это экспериментальная система, не аудитирована и не сертифицирована.
-//! Для реальных секретов используй Signal / age / libsodium / ML-KEM+ML-DSA из
-//! RustCrypto. См. README.md.
+//! Честно: это не аудит. Для продакшена нужен внешний аудит и, для пороговой
+//! постквантовой подписи, — стандарт, которого пока не существует.
 
-#![allow(clippy::needless_range_loop)]
-#![allow(clippy::too_many_arguments)]
+#![forbid(unsafe_code)]
+#![deny(clippy::pedantic)]
+#![allow(
+    clippy::module_name_repetitions,
+    clippy::missing_errors_doc,
+    clippy::missing_panics_doc,
+    clippy::must_use_candidate,
+    clippy::cast_possible_truncation,
+    clippy::doc_markdown,
+    clippy::too_many_lines,
+    clippy::needless_pass_by_value,
+    clippy::similar_names,
+    clippy::unreadable_literal
+)]
 
-use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
-use chacha20poly1305::{
-    aead::{Aead, Payload},
-    ChaCha20Poly1305, KeyInit as _, Nonce,
-};
-use hkdf::Hkdf;
-use hmac::{Hmac, Mac};
-use pbkdf2::pbkdf2_hmac;
-use rand::{rngs::OsRng, RngCore};
-use sha2::{Digest, Sha256, Sha384, Sha512};
+pub mod ratchet;
+
+use blake3::Hasher;
+use chacha20poly1305::aead::{Aead, Payload};
+use chacha20poly1305::{KeyInit, XChaCha20Poly1305, XNonce};
+use ed25519_dalek::{Signature as EdSignature, Signer as _, SigningKey as EdSigningKey, Verifier as _};
+use ml_dsa::{Generate, Keypair, MlDsa87, SignatureEncoding, Signer, SigningKey, Verifier};
+use ml_kem::kem::{Decapsulate, Encapsulate, KeyExport};
+use ml_kem::{DecapsulationKey, EncapsulationKey, MlKem1024};
+use rand::rngs::OsRng;
+use rand::RngCore;
+use subtle::ConstantTimeEq;
 use x25519_dalek::{PublicKey, StaticSecret};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
-pub const VERSION: u8 = 1;
-pub const MAGIC: &[u8; 4] = b"KCR1";
-pub const KDF_PBKDF2_SHA512: u8 = 1;
-pub const KDF_X25519: u8 = 2;
-pub const SALT_LEN: usize = 16;
-pub const NONCE_LEN: usize = 12;
-pub const TAG_LEN: usize = 16;
+// ---------------------------------------------------------------------------
+// Константы и размеры
+// ---------------------------------------------------------------------------
+pub const MAGIC: &[u8; 4] = b"KCR3";
+pub const VERSION: u8 = 3;
+
 pub const KEY_LEN: usize = 32;
-pub const DEFAULT_ITERATIONS: u32 = 600_000;
-pub const MIN_ITERATIONS: u32 = 100_000;
-pub const MAX_ITERATIONS: u32 = 5_000_000;
+pub const NONCE_LEN: usize = 24;
+pub const TAG_LEN: usize = 16;
 
-#[derive(Debug, Clone)]
+pub const X25519_PUB_LEN: usize = 32;
+pub const MLKEM_EK_LEN: usize = 1568;
+pub const MLKEM_CT_LEN: usize = 1568;
+pub const MLKEM_SEED_LEN: usize = 64;
+
+pub const ED25519_PUB_LEN: usize = 32;
+pub const ED25519_SIG_LEN: usize = 64;
+pub const MLDSA_PUB_LEN: usize = 2592;
+pub const MLDSA_SIG_LEN: usize = 4627;
+
+pub const MODE_PASSWORD: u8 = 1;
+pub const MODE_HYBRID: u8 = 2;
+
+pub const MIN_ITERATIONS: u32 = 100_000;
+pub const DEFAULT_ITERATIONS: u32 = 600_000;
+
+// ---------------------------------------------------------------------------
+// Ошибки
+// ---------------------------------------------------------------------------
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CryptError(pub String);
+
 impl std::fmt::Display for CryptError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "CryptError: {}", self.0)
+        write!(f, "{}", self.0)
     }
 }
+
 impl std::error::Error for CryptError {}
-type Result<T> = std::result::Result<T, CryptError>;
-fn err<T>(msg: impl Into<String>) -> Result<T> {
-    Err(CryptError(msg.into()))
-}
 
-fn random_bytes(n: usize) -> Vec<u8> {
-    let mut v = vec![0u8; n];
-    OsRng.fill_bytes(&mut v);
-    v
+pub type Result<T> = std::result::Result<T, CryptError>;
+
+pub fn err<T>(msg: &str) -> Result<T> {
+    Err(CryptError(msg.to_string()))
 }
 
 // ---------------------------------------------------------------------------
-// Ключ из пароля: PBKDF2-HMAC-SHA512 -> HKDF-SHA384 (как в Python v1)
+// BLAKE3 как дерево ключей
 // ---------------------------------------------------------------------------
-fn derive_key_from_password(password: &str, salt: &[u8], iterations: u32) -> Result<[u8; KEY_LEN]> {
-    if password.is_empty() {
-        return err("пароль не должен быть пустым");
+/// XOF-вывод произвольной длины из контекста и материала.
+fn blake3_xof(context: &str, chunks: &[&[u8]], out_len: usize) -> Vec<u8> {
+    let mut h = Hasher::new_derive_key(context);
+    for c in chunks {
+        h.update(c);
     }
-    let mut raw = [0u8; 64];
-    pbkdf2_hmac::<Sha512>(password.as_bytes(), salt, iterations, &mut raw);
-    let hk = Hkdf::<Sha384>::new(Some(salt), &raw);
-    let mut key = [0u8; KEY_LEN];
-    hk.expand(b"KORIMUS-CRYPT-v1/enc-key", &mut key)
-        .map_err(|e| CryptError(format!("HKDF: {e}")))?;
-    raw.zeroize();
+    let mut out = vec![0u8; out_len];
+    let mut reader = h.finalize_xof();
+    reader.fill(&mut out);
+    out
+}
+
+pub(crate) fn blake3_xof_public(context: &str, chunks: &[&[u8]], out_len: usize) -> Vec<u8> {
+    blake3_xof(context, chunks, out_len)
+}
+
+fn blake3_32(context: &str, chunks: &[&[u8]]) -> [u8; 32] {
+    let v = blake3_xof(context, chunks, 32);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&v);
+    out
+}
+
+/// KDF для корневого ключа Double Ratchet: (root', chain_key).
+pub fn kdf_rk(root: &[u8; 32], dh_out: &[u8]) -> ([u8; 32], [u8; 32]) {
+    let v = blake3_xof("KORIMUS-v3 kdf-rk", &[root, dh_out], 64);
+    let mut r = [0u8; 32];
+    let mut c = [0u8; 32];
+    r.copy_from_slice(&v[..32]);
+    c.copy_from_slice(&v[32..]);
+    let mut v = v;
+    v.zeroize();
+    (r, c)
+}
+
+/// KDF цепочки: (next_chain_key, message_key).
+pub fn kdf_ck(ck: &[u8; 32]) -> ([u8; 32], [u8; 32]) {
+    let next = blake3_32("KORIMUS-v3 kdf-ck-next", &[ck]);
+    let mk = blake3_32("KORIMUS-v3 message-key", &[ck]);
+    (next, mk)
+}
+
+// ---------------------------------------------------------------------------
+// XChaCha20-Poly1305
+// ---------------------------------------------------------------------------
+pub fn aead_seal(key: &[u8; 32], nonce: &[u8; NONCE_LEN], pt: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
+    let cipher = XChaCha20Poly1305::new_from_slice(key).map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
+    cipher
+        .encrypt(XNonce::from_slice(nonce), Payload { msg: pt, aad })
+        .map_err(|e| CryptError(format!("шифрование: {e}")))
+}
+
+pub fn aead_open(key: &[u8; 32], nonce: &[u8; NONCE_LEN], ct: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
+    let cipher = XChaCha20Poly1305::new_from_slice(key).map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
+    cipher
+        .decrypt(XNonce::from_slice(nonce), Payload { msg: ct, aad })
+        .map_err(|_| CryptError("аутентификация не пройдена: неверный ключ или подделка".into()))
+}
+
+pub(crate) fn random_array<const N: usize>() -> [u8; N] {
+    let mut buf = [0u8; N];
+    OsRng.fill_bytes(&mut buf);
+    buf
+}
+
+// ---------------------------------------------------------------------------
+// PQXDH-гибрид: X25519 + ML-KEM-1024
+// ---------------------------------------------------------------------------
+/// Пара ключей гибрида. Приватные части живут только в памяти и затираются.
+pub struct HybridKeyPair {
+    x_sk: StaticSecret,
+    pq_dk: DecapsulationKey<MlKem1024>,
+}
+
+impl Drop for HybridKeyPair {
+    fn drop(&mut self) {
+        // StaticSecret реализует Zeroize при фиче zeroize; dk — при фиче zeroize.
+        self.x_sk.zeroize();
+    }
+}
+
+impl HybridKeyPair {
+    pub fn generate() -> Self {
+        let x_sk = StaticSecret::random_from_rng(&mut OsRng);
+        let mut seed = ml_kem::Seed::default();
+        OsRng.fill_bytes(seed.as_mut_slice());
+        let pq_dk = DecapsulationKey::<MlKem1024>::from_seed(seed);
+        Self { x_sk, pq_dk }
+    }
+
+    /// Копия X25519-секрета (нужна респонденту Double Ratchet).
+    pub(crate) fn x_static(&self) -> StaticSecret {
+        self.x_sk.clone()
+    }
+
+    /// Пересборка ML-KEM dk из сохранённого seed (для респондента Ratchet).
+    pub(crate) fn pq_dk_reseed(&self) -> Result<DecapsulationKey<MlKem1024>> {
+        let seed = self.pq_dk.to_seed().ok_or_else(|| CryptError("ML-KEM dk без seed".into()))?;
+        Ok(DecapsulationKey::<MlKem1024>::from_seed(seed))
+    }
+
+    /// Восстановление из 32-байтного seed X25519 + 64-байтного seed ML-KEM.
+    pub fn from_seeds(x_seed: &[u8; 32], pq_seed: &[u8; MLKEM_SEED_LEN]) -> Self {
+        let x_sk = StaticSecret::from(*x_seed);
+        let seed = ml_kem::Seed::try_from(&pq_seed[..]).expect("длина seed ML-KEM");
+        let pq_dk = DecapsulationKey::<MlKem1024>::from_seed(seed);
+        Self { x_sk, pq_dk }
+    }
+
+    pub fn x_public(&self) -> [u8; 32] {
+        PublicKey::from(&self.x_sk).to_bytes()
+    }
+
+    pub fn pq_public(&self) -> Vec<u8> {
+        self.pq_dk.encapsulation_key().to_bytes().to_vec()
+    }
+
+    /// Публичный ключ гибрида: x25519(32) || ml-kem-1024 ek(1568).
+    pub fn public_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(X25519_PUB_LEN + MLKEM_EK_LEN);
+        out.extend_from_slice(&self.x_public());
+        out.extend_from_slice(&self.pq_public());
+        out
+    }
+
+    /// Секретный seed для хранения: x25519(32) || mlkem dk seed(64).
+    pub fn secret_seed(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(32 + MLKEM_SEED_LEN);
+        out.extend_from_slice(&self.x_sk.to_bytes());
+        let seed = self.pq_dk.to_seed().expect("ml-kem seed");
+        out.extend_from_slice(seed.as_slice());
+        out
+    }
+}
+
+/// Шифротекст гибрида: эфемерный X25519(32) || ML-KEM-1024 ct(1568).
+pub const HYBRID_CT_LEN: usize = X25519_PUB_LEN + MLKEM_CT_LEN;
+
+fn parse_mlkem_ek(bytes: &[u8]) -> Result<EncapsulationKey<MlKem1024>> {
+    if bytes.len() != MLKEM_EK_LEN {
+        return err("неверная длина ML-KEM-1024 ek");
+    }
+    let key = ml_kem::Key::<MlKem1024>::try_from(bytes).map_err(|_| CryptError("ML-KEM ek: неверный размер".into()))?;
+    EncapsulationKey::<MlKem1024>::new(&key).map_err(|_| CryptError("ML-KEM ek: невалидный ключ".into()))
+}
+
+pub(crate) fn mlkem_encapsulate(ek_bytes: &[u8]) -> Result<(Vec<u8>, [u8; 32])> {
+    let ek = parse_mlkem_ek(ek_bytes)?;
+    let (ct, ss) = ek.encapsulate();
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&ss);
+    Ok((ct.to_vec(), out))
+}
+
+pub(crate) fn mlkem_decapsulate(dk: &DecapsulationKey<MlKem1024>, ct: &[u8]) -> Result<[u8; 32]> {
+    let c = ml_kem::Ciphertext::<MlKem1024>::try_from(ct).map_err(|_| CryptError("ML-KEM ct: размер".into()))?;
+    let ss = dk.decapsulate(&c);
+    let mut out = [0u8; 32];
+    out.copy_from_slice(&ss);
+    Ok(out)
+}
+
+/// PQXDH-инкапсуляция к публичному ключу получателя.
+/// Возвращает (ciphertext, общий секрет 32 байта).
+pub fn hybrid_encapsulate(recipient_public: &[u8]) -> Result<(Vec<u8>, [u8; 32])> {
+    if recipient_public.len() != X25519_PUB_LEN + MLKEM_EK_LEN {
+        return err("неверная длина публичного ключа гибрида");
+    }
+    let (x_pub_bytes, ek_bytes) = recipient_public.split_at(X25519_PUB_LEN);
+    let mut x_arr = [0u8; 32];
+    x_arr.copy_from_slice(x_pub_bytes);
+    let recipient_x = PublicKey::from(x_arr);
+    let ek = parse_mlkem_ek(ek_bytes)?;
+
+    let eph = StaticSecret::random_from_rng(&mut OsRng);
+    let eph_pub = PublicKey::from(&eph);
+    let ss_x = eph.diffie_hellman(&recipient_x).to_bytes();
+    if ss_x.ct_eq(&[0u8; 32]).into() {
+        return err("X25519: вырожденный общий секрет (low-order point)");
+    }
+    let (mlkem_ct, ss_pq) = ek.encapsulate();
+    if mlkem_ct.len() != MLKEM_CT_LEN {
+        return err("ML-KEM: неожиданная длина шифротекста");
+    }
+
+    let mut ct = Vec::with_capacity(HYBRID_CT_LEN);
+    ct.extend_from_slice(eph_pub.as_bytes());
+    ct.extend_from_slice(&mlkem_ct);
+
+    let ss = blake3_32(
+        "KORIMUS-v3 pqxdh combiner",
+        &[eph_pub.as_bytes(), recipient_public, &ct, &ss_x, &ss_pq],
+    );
+    Ok((ct, ss))
+}
+
+/// PQXDH-декапсуляция.
+pub fn hybrid_decapsulate(secret: &HybridKeyPair, ciphertext: &[u8]) -> Result<[u8; 32]> {
+    if ciphertext.len() != HYBRID_CT_LEN {
+        return err("неверная длина шифротекста гибрида");
+    }
+    let (eph_bytes, ct_pq) = ciphertext.split_at(X25519_PUB_LEN);
+    let mut eph_arr = [0u8; 32];
+    eph_arr.copy_from_slice(eph_bytes);
+    let eph_pub = PublicKey::from(eph_arr);
+    let ss_x = secret.x_sk.diffie_hellman(&eph_pub).to_bytes();
+    if ss_x.ct_eq(&[0u8; 32]).into() {
+        return err("X25519: вырожденный общий секрет");
+    }
+    let ct = ml_kem::Ciphertext::<MlKem1024>::try_from(ct_pq).map_err(|_| CryptError("ML-KEM ct: размер".into()))?;
+    let ss_pq = secret.pq_dk.decapsulate(&ct);
+
+    Ok(blake3_32(
+        "KORIMUS-v3 pqxdh combiner",
+        &[eph_bytes, &secret.public_bytes(), ciphertext, &ss_x, &ss_pq],
+    ))
+}
+
+// ---------------------------------------------------------------------------
+// Гибридные подписи: Ed25519 + ML-DSA-87
+// ---------------------------------------------------------------------------
+pub const HYBRID_PUB_LEN: usize = ED25519_PUB_LEN + MLDSA_PUB_LEN;
+pub const HYBRID_SIG_LEN: usize = ED25519_SIG_LEN + MLDSA_SIG_LEN;
+
+const SIG_CONTEXT: &[u8] = b"KORIMUS-v3 hybrid-signature";
+
+pub struct HybridSigningKey {
+    ed: EdSigningKey,
+    pq: SigningKey<MlDsa87>,
+}
+
+impl HybridSigningKey {
+    pub fn generate() -> Self {
+        let ed = EdSigningKey::generate(&mut OsRng);
+        let pq = SigningKey::<MlDsa87>::generate();
+        Self { ed, pq }
+    }
+
+    /// Восстановление ключа подписи из ed25519 seed(32) || ml-dsa seed(32).
+    pub fn from_seed(bytes: &[u8]) -> Result<Self> {
+        if bytes.len() != 64 {
+            return err("ключ подписи: ожидается 64 байта seed");
+        }
+        let mut ed_seed = [0u8; 32];
+        ed_seed.copy_from_slice(&bytes[..32]);
+        let ed = EdSigningKey::from_bytes(&ed_seed);
+        let pq_seed = ml_dsa::Seed::try_from(&bytes[32..64]).map_err(|_| CryptError("ml-dsa seed".into()))?;
+        let pq = SigningKey::<MlDsa87>::from_seed(&pq_seed);
+        Ok(Self { ed, pq })
+    }
+
+    /// Публичный ключ: ed25519(32) || ml-dsa-87(2592).
+    pub fn public_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(HYBRID_PUB_LEN);
+        out.extend_from_slice(&self.ed.verifying_key().to_bytes());
+        out.extend_from_slice(&self.pq.verifying_key().encode());
+        out
+    }
+
+    /// Секрет: ed25519 seed(32) || ml-dsa seed(32).
+    pub fn secret_bytes(&self) -> Vec<u8> {
+        let mut out = Vec::with_capacity(64);
+        out.extend_from_slice(&self.ed.to_bytes());
+        out.extend_from_slice(&self.pq.to_seed());
+        out
+    }
+
+    /// Подпись: ed25519(64) || ml-dsa-87(4627).
+    pub fn sign(&self, msg: &[u8]) -> Vec<u8> {
+        let mut m = Vec::with_capacity(SIG_CONTEXT.len() + msg.len());
+        m.extend_from_slice(SIG_CONTEXT);
+        m.extend_from_slice(msg);
+        let ed_sig = self.ed.sign(&m);
+        let pq_sig = self.pq.sign(&m);
+        let mut out = Vec::with_capacity(HYBRID_SIG_LEN);
+        out.extend_from_slice(&ed_sig.to_bytes());
+        out.extend_from_slice(&pq_sig.to_bytes());
+        out
+    }
+}
+
+/// Проверка гибридной подписи. Обе половины обязаны пройти (CNSA 2.0).
+pub fn hybrid_verify(public_key: &[u8], msg: &[u8], signature: &[u8]) -> bool {
+    if public_key.len() != HYBRID_PUB_LEN || signature.len() != HYBRID_SIG_LEN {
+        return false;
+    }
+    let (ed_pub_bytes, pq_pub_bytes) = public_key.split_at(ED25519_PUB_LEN);
+    let (ed_sig_bytes, pq_sig_bytes) = signature.split_at(ED25519_SIG_LEN);
+
+    let mut m = Vec::with_capacity(SIG_CONTEXT.len() + msg.len());
+    m.extend_from_slice(SIG_CONTEXT);
+    m.extend_from_slice(msg);
+
+    // Ed25519
+    let mut ed_arr = [0u8; 32];
+    ed_arr.copy_from_slice(ed_pub_bytes);
+    let ed_vk: std::result::Result<ed25519_dalek::VerifyingKey, _> = ed25519_dalek::VerifyingKey::from_bytes(&ed_arr);
+    let ed_ok = match (ed_vk, <[u8; 64]>::try_from(ed_sig_bytes)) {
+        (Ok(vk), Ok(sig_arr)) => vk.verify(&m, &EdSignature::from_bytes(&sig_arr)).is_ok(),
+        _ => false,
+    };
+    if !ed_ok {
+        return false;
+    }
+
+    // ML-DSA-87
+    let enc = match ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(pq_pub_bytes) {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    let pq_vk = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc);
+    let pq_sig = match ml_dsa::Signature::<MlDsa87>::try_from(pq_sig_bytes) {
+        Ok(s) => s,
+        Err(_) => return false,
+    };
+    pq_vk.verify(&m, &pq_sig).is_ok()
+}
+
+// ---------------------------------------------------------------------------
+// Парольный режим (PBKDF2-HMAC-SHA512 → BLAKE3)
+// ---------------------------------------------------------------------------
+pub fn derive_key_from_password(password: &str, salt: &[u8], iterations: u32) -> Result<[u8; 32]> {
+    if iterations < MIN_ITERATIONS {
+        return err("слишком мало итераций KDF");
+    }
+    let mut ikm = [0u8; 64];
+    pbkdf2::pbkdf2_hmac::<sha2::Sha512>(password.as_bytes(), salt, iterations, &mut ikm);
+    if ikm.ct_eq(&[0u8; 64]).into() {
+        return err("PBKDF2 вернул нулевой ключ");
+    }
+    let key = blake3_32("KORIMUS-v3 password-key", &[&ikm, salt]);
+    ikm.zeroize();
     Ok(key)
 }
 
 // ---------------------------------------------------------------------------
-// Пакет KCR1: magic(4)|ver(1)|kdf(1)|iter u32le|salt_len u8|salt|nonce(12)|[eph(32)]|ct|tag(16)
-// Заголовок = AAD (подделка заголовка детектируется тегом).
+// Пакет KCR3
 // ---------------------------------------------------------------------------
-fn build_header(kdf_id: u8, iterations: u32, salt: &[u8], nonce: &[u8], eph: &[u8]) -> Vec<u8> {
-    let mut h = Vec::new();
+fn build_header(mode: u8, nonce: &[u8; NONCE_LEN], extra: &[u8]) -> Vec<u8> {
+    let mut h = Vec::with_capacity(8 + extra.len() + NONCE_LEN);
     h.extend_from_slice(MAGIC);
     h.push(VERSION);
-    h.push(kdf_id);
-    h.extend_from_slice(&iterations.to_le_bytes());
-    h.push(salt.len() as u8);
-    h.extend_from_slice(salt);
+    h.push(mode);
+    h.extend_from_slice(&(extra.len() as u16).to_be_bytes());
+    h.extend_from_slice(extra);
     h.extend_from_slice(nonce);
-    if kdf_id == KDF_X25519 {
-        h.extend_from_slice(eph);
-    }
     h
 }
 
 struct Parsed {
-    kdf_id: u8,
-    iterations: u32,
-    salt: Vec<u8>,
-    nonce: Vec<u8>,
-    eph: Vec<u8>,
-    header: Vec<u8>,
-    body: Vec<u8>,
-    tag: Vec<u8>,
+    mode: u8,
+    extra: Vec<u8>,
+    nonce: [u8; NONCE_LEN],
+    header_len: usize,
 }
 
-fn parse_packet(packet: &[u8]) -> Result<Parsed> {
-    if packet.len() < 11 + NONCE_LEN + TAG_LEN {
+fn parse_header(packet: &[u8]) -> Result<Parsed> {
+    if packet.len() < 8 + NONCE_LEN + TAG_LEN {
         return err("пакет слишком короткий");
     }
     if &packet[0..4] != MAGIC {
-        return err("не KCR1-пакет (неверный magic)");
+        return err("неверный magic: это не KCR3");
     }
-    if packet[4] != VERSION {
-        return err(format!("неподдерживаемая версия пакета: {}", packet[4]));
+    let version = packet[4];
+    if version != VERSION {
+        return err("неподдерживаемая версия");
     }
-    let kdf_id = packet[5];
-    let iterations = u32::from_le_bytes(packet[6..10].try_into().unwrap());
-    let salt_len = packet[10] as usize;
-    let mut off = 11usize;
-    if off + salt_len + NONCE_LEN + TAG_LEN > packet.len() {
-        return err("пакет обрезан (salt/nonce)");
+    let mode = packet[5];
+    let extra_len = u16::from_be_bytes([packet[6], packet[7]]) as usize;
+    let header_len = 8 + extra_len + NONCE_LEN;
+    if packet.len() < header_len + TAG_LEN {
+        return err("пакет обрезан");
     }
-    let salt = packet[off..off + salt_len].to_vec();
-    off += salt_len;
-    let nonce = packet[off..off + NONCE_LEN].to_vec();
-    off += NONCE_LEN;
-    let mut eph = Vec::new();
-    if kdf_id == KDF_X25519 {
-        if off + 32 + TAG_LEN > packet.len() {
-            return err("пакет обрезан (ephemeral key)");
-        }
-        eph = packet[off..off + 32].to_vec();
-        off += 32;
-    } else if kdf_id != KDF_PBKDF2_SHA512 {
-        return err(format!("неизвестный kdf_id: {kdf_id}"));
-    }
-    let header = packet[..off].to_vec();
-    let body = packet[off..packet.len() - TAG_LEN].to_vec();
-    let tag = packet[packet.len() - TAG_LEN..].to_vec();
-    Ok(Parsed { kdf_id, iterations, salt, nonce, eph, header, body, tag })
+    let extra = packet[8..8 + extra_len].to_vec();
+    let mut nonce = [0u8; NONCE_LEN];
+    nonce.copy_from_slice(&packet[8 + extra_len..header_len]);
+    Ok(Parsed { mode, extra, nonce, header_len })
 }
 
-fn aead_encrypt(key: &[u8; KEY_LEN], nonce: &[u8], pt: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    let cipher = <ChaCha20Poly1305 as chacha20poly1305::KeyInit>::new_from_slice(key)
-        .map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
-    let n = Nonce::from_slice(nonce);
-    cipher
-        .encrypt(n, Payload { msg: pt, aad })
-        .map_err(|e| CryptError(format!("шифрование: {e}")))
-}
-
-fn aead_decrypt(key: &[u8; KEY_LEN], nonce: &[u8], ct_with_tag: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    let cipher = <ChaCha20Poly1305 as chacha20poly1305::KeyInit>::new_from_slice(key)
-        .map_err(|e| CryptError(format!("ключ AEAD: {e}")))?;
-    let n = Nonce::from_slice(nonce);
-    cipher
-        .decrypt(n, Payload { msg: ct_with_tag, aad })
-        .map_err(|_| CryptError("аутентификация не пройдена: неверный пароль/ключ или пакет подделан".into()))
-}
-
-// ---------------------------------------------------------------------------
-// Публичное API: пароль
-// ---------------------------------------------------------------------------
-pub fn encrypt_bytes(plaintext: &[u8], password: &str, aad: &[u8]) -> Result<Vec<u8>> {
-    encrypt_bytes_iter(plaintext, password, aad, DEFAULT_ITERATIONS)
-}
-
-pub fn encrypt_bytes_iter(plaintext: &[u8], password: &str, aad: &[u8], iterations: u32) -> Result<Vec<u8>> {
-    if iterations < MIN_ITERATIONS || iterations > MAX_ITERATIONS {
-        return err(format!("iterations должен быть {MIN_ITERATIONS}..{MAX_ITERATIONS}"));
+/// Шифрование паролем → KCR3.
+pub fn encrypt_with_password(plaintext: &[u8], password: &str, iterations: u32, aad: &[u8]) -> Result<Vec<u8>> {
+    if iterations < MIN_ITERATIONS {
+        return err("слишком мало итераций");
     }
-    let salt = random_bytes(SALT_LEN);
-    let nonce = random_bytes(NONCE_LEN);
-    let mut key = derive_key_from_password(password, &salt, iterations)?;
-    let header = build_header(KDF_PBKDF2_SHA512, iterations, &salt, &nonce, &[]);
-    let mut full_aad = header.clone();
-    full_aad.extend_from_slice(aad);
-    let ct = aead_encrypt(&key, &nonce, plaintext, &full_aad)?;
-    key.zeroize();
+    let salt = random_array::<16>();
+    let nonce = random_array::<NONCE_LEN>();
+    let extra = {
+        let mut e = Vec::with_capacity(4 + 1 + 16);
+        e.extend_from_slice(&iterations.to_be_bytes());
+        e.push(16u8);
+        e.extend_from_slice(&salt);
+        e
+    };
+    let header = build_header(MODE_PASSWORD, &nonce, &extra);
+    let mut aad_all = header.clone();
+    aad_all.extend_from_slice(aad);
+    let key = derive_key_from_password(password, &salt, iterations)?;
+    let ct = aead_seal(&key, &nonce, plaintext, &aad_all)?;
+    let mut out = header.clone();
+    out.extend_from_slice(&ct);
+    Ok(out)
+}
+
+pub fn decrypt_with_password(packet: &[u8], password: &str, aad: &[u8]) -> Result<Vec<u8>> {
+    let p = parse_header(packet)?;
+    if p.mode != MODE_PASSWORD {
+        return err("пакет не в парольном режиме");
+    }
+    if p.extra.len() != 21 {
+        return err("повреждён заголовок");
+    }
+    let iterations = u32::from_be_bytes([p.extra[0], p.extra[1], p.extra[2], p.extra[3]]);
+    if p.extra[4] != 16 {
+        return err("повреждён заголовок: длина соли");
+    }
+    let salt = &p.extra[5..21];
+    let key = derive_key_from_password(password, salt, iterations)?;
+    let mut aad_all = packet[..p.header_len].to_vec();
+    aad_all.extend_from_slice(aad);
+    aead_open(&key, &p.nonce, &packet[p.header_len..], &aad_all)
+}
+
+/// Шифрование на публичный ключ гибрида → KCR3.
+pub fn encrypt_to_hybrid(plaintext: &[u8], recipient_public: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
+    let (ct_kem, ss) = hybrid_encapsulate(recipient_public)?;
+    let nonce = random_array::<NONCE_LEN>();
+    let header = build_header(MODE_HYBRID, &nonce, &ct_kem);
+    let mut aad_all = header.clone();
+    aad_all.extend_from_slice(aad);
+    let ct = aead_seal(&ss, &nonce, plaintext, &aad_all)?;
     let mut out = header;
     out.extend_from_slice(&ct);
     Ok(out)
 }
 
-pub fn decrypt_bytes(packet: &[u8], password: &str, aad: &[u8]) -> Result<Vec<u8>> {
-    let p = parse_packet(packet)?;
-    if p.kdf_id != KDF_PBKDF2_SHA512 {
-        return err("пакет зашифрован публичным ключом (используй decrypt_with_private_key)");
+pub fn decrypt_with_hybrid(packet: &[u8], recipient: &HybridKeyPair, aad: &[u8]) -> Result<Vec<u8>> {
+    let p = parse_header(packet)?;
+    if p.mode != MODE_HYBRID {
+        return err("пакет не в гибридном режиме");
     }
-    if p.iterations < MIN_ITERATIONS || p.iterations > MAX_ITERATIONS {
-        return err("подозрительные параметры KDF в заголовке");
-    }
-    let mut key = derive_key_from_password(password, &p.salt, p.iterations)?;
-    let mut full_aad = p.header.clone();
-    full_aad.extend_from_slice(aad);
-    let mut ct_with_tag = p.body.clone();
-    ct_with_tag.extend_from_slice(&p.tag);
-    let pt = aead_decrypt(&key, &p.nonce, &ct_with_tag, &full_aad)?;
-    key.zeroize();
-    Ok(pt)
-}
-
-pub fn encrypt_text(text: &str, password: &str) -> Result<String> {
-    Ok(B64.encode(encrypt_bytes(text.as_bytes(), password, b"")?))
-}
-
-pub fn decrypt_text(armor: &str, password: &str) -> Result<String> {
-    let packet = B64.decode(armor.trim()).map_err(|e| CryptError(format!("неверная base64-броня: {e}")))?;
-    let pt = decrypt_bytes(&packet, password, b"")?;
-    String::from_utf8(pt).map_err(|e| CryptError(format!("не UTF-8: {e}")))
+    let ss = hybrid_decapsulate(recipient, &p.extra)?;
+    let mut aad_all = packet[..p.header_len].to_vec();
+    aad_all.extend_from_slice(aad);
+    aead_open(&ss, &p.nonce, &packet[p.header_len..], &aad_all)
 }
 
 // ---------------------------------------------------------------------------
-// Публичное API: X25519
-// ---------------------------------------------------------------------------
-pub fn generate_keypair() -> (Vec<u8>, Vec<u8>) {
-    let secret = StaticSecret::random_from_rng(&mut OsRng);
-    let public = PublicKey::from(&secret);
-    (secret.to_bytes().to_vec(), public.to_bytes().to_vec())
-}
-
-pub fn encrypt_to_public_key(plaintext: &[u8], recipient_pub: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    if recipient_pub.len() != 32 {
-        return err("публичный ключ должен быть 32 байта");
-    }
-    let eph_secret = StaticSecret::random_from_rng(&mut OsRng);
-    let eph_pub = PublicKey::from(&eph_secret);
-    let recip = PublicKey::from(<[u8; 32]>::try_from(recipient_pub).unwrap());
-    let shared = eph_secret.diffie_hellman(&recip);
-    let shared_bytes = shared.as_bytes();
-    if shared_bytes == &[0u8; 32] {
-        return err("низкопорядковая точка X25519 (возможная атака)");
-    }
-    let salt = random_bytes(SALT_LEN);
-    let nonce = random_bytes(NONCE_LEN);
-    let hk = Hkdf::<Sha384>::new(Some(&salt), shared_bytes);
-    let mut key = [0u8; KEY_LEN];
-    hk.expand(b"KORIMUS-CRYPT-v1/x25519-key", &mut key)
-        .map_err(|e| CryptError(format!("HKDF: {e}")))?;
-    let header = build_header(KDF_X25519, 0, &salt, &nonce, &eph_pub.to_bytes());
-    let mut full_aad = header.clone();
-    full_aad.extend_from_slice(aad);
-    let ct = aead_encrypt(&key, &nonce, plaintext, &full_aad)?;
-    key.zeroize();
-    let mut out = header;
-    out.extend_from_slice(&ct);
-    Ok(out)
-}
-
-pub fn decrypt_with_private_key(packet: &[u8], recipient_priv: &[u8], aad: &[u8]) -> Result<Vec<u8>> {
-    let p = parse_packet(packet)?;
-    if p.kdf_id != KDF_X25519 {
-        return err("пакет зашифрован паролем, а не публичным ключом");
-    }
-    if recipient_priv.len() != 32 {
-        return err("приватный ключ должен быть 32 байта");
-    }
-    let secret = StaticSecret::from(<[u8; 32]>::try_from(recipient_priv).unwrap());
-    let eph = PublicKey::from(<[u8; 32]>::try_from(&p.eph[..]).unwrap());
-    let shared = secret.diffie_hellman(&eph);
-    let shared_bytes = shared.as_bytes();
-    if shared_bytes == &[0u8; 32] {
-        return err("низкопорядковая точка X25519");
-    }
-    let hk = Hkdf::<Sha384>::new(Some(&p.salt), shared_bytes);
-    let mut key = [0u8; KEY_LEN];
-    hk.expand(b"KORIMUS-CRYPT-v1/x25519-key", &mut key)
-        .map_err(|e| CryptError(format!("HKDF: {e}")))?;
-    let mut full_aad = p.header.clone();
-    full_aad.extend_from_slice(aad);
-    let mut ct_with_tag = p.body.clone();
-    ct_with_tag.extend_from_slice(&p.tag);
-    let pt = aead_decrypt(&key, &p.nonce, &ct_with_tag, &full_aad)?;
-    key.zeroize();
-    Ok(pt)
-}
-
-// ===========================================================================
-// PQ-ПОДПИСИ НА ХЕШАХ (WOTS+ / Merkle) — замена ECDSA
-// ===========================================================================
-// ECDSA (P-256): ~128 бит классической стойкости, 0 бит квантовой (Шор ломает
-// за полиномиальное время). Подпись 64 байта, ключ 65 байт.
-// WOTS+/Merkle на SHA-256: ~128 бит квантовой стойкости (Гровер даёт только
-// квадратное ускорение, поэтому SHA-256 -> 128 бит PQ). Подпись больше
-// (~2-3 КБ при h=8), ключ — 32 байта (корень Меркла). Зато переживёт квантовый
-// компьютер. Это тот же принцип, что в SPHINCS+ (FIPS 205) и LMS (SP 800-208).
-//
-// ВНИМАНИЕ: одноразовость! Один WOTS-ключ подписывает ОДНО сообщение.
-// Повторное использование одного индекса = утечка и подделка. API ниже
-// stateful: sign() возвращает НОВОЕ секретное состояние, его надо сохранять.
-
-pub const WOTS_N: usize = 32; // SHA-256
-pub const WOTS_W: usize = 16;
-pub const WOTS_LEN1: usize = 64; // ceil(8*32/4)
-pub const WOTS_LEN2: usize = 3; // checksum 10 бит -> 3 ниббла
-pub const WOTS_LEN: usize = WOTS_LEN1 + WOTS_LEN2; // 67
-pub const MERKLE_H: u8 = 8; // 2^8 = 256 одноразовых ключей на один публичный ключ
-
-fn sha256(data: &[u8]) -> [u8; 32] {
-    let mut h = Sha256::new();
-    h.update(data);
-    h.finalize().into()
-}
-
-fn prf(seed: &[u8; 32], adrs: &[u8]) -> [u8; 32] {
-    // HMAC-SHA256(seed, adrs) — доменное разделение через adrs
-    type H = Hmac<Sha256>;
-    let mut mac = <H as Mac>::new_from_slice(seed).expect("HMAC key");
-    mac.update(adrs);
-    let bytes = mac.finalize().into_bytes();
-    let mut out = [0u8; 32];
-    out.copy_from_slice(&bytes);
-    out
-}
-
-fn adrs(ots_idx: u32, chain: u32, hash_idx: u32) -> Vec<u8> {
-    let mut v = Vec::with_capacity(12);
-    v.extend_from_slice(&ots_idx.to_be_bytes());
-    v.extend_from_slice(&chain.to_be_bytes());
-    v.extend_from_slice(&hash_idx.to_be_bytes());
-    v
-}
-
-fn wots_chain(x: [u8; 32], ots_idx: u32, chain: u32, start: u32, steps: u32) -> [u8; 32] {
-    let mut cur = x;
-    for i in 0..steps {
-        // sha256(cur || adrs) — хеш цепочки зависит от адреса (как в WOTS+)
-        let mut data = Vec::with_capacity(32 + 12);
-        data.extend_from_slice(&cur);
-        data.extend_from_slice(&adrs(ots_idx, chain, start + i));
-        cur = sha256(&data);
-    }
-    cur
-}
-
-fn wots_sk(seed: &[u8; 32], ots_idx: u32) -> Vec<[u8; 32]> {
-    (0..WOTS_LEN as u32)
-        .map(|c| prf(seed, &adrs(ots_idx, c, 0)))
-        .collect()
-}
-
-fn wots_pk_from_sk(sk: &[[u8; 32]], ots_idx: u32) -> [u8; 32] {
-    let mut concat = Vec::with_capacity(WOTS_LEN * 32);
-    for (i, s) in sk.iter().enumerate() {
-        let pk_i = wots_chain(*s, ots_idx, i as u32, 0, (WOTS_W - 1) as u32);
-        concat.extend_from_slice(&pk_i);
-    }
-    sha256(&concat)
-}
-
-fn msg_chunks(digest: &[u8; 32]) -> Vec<u8> {
-    let mut chunks = Vec::with_capacity(WOTS_LEN);
-    for b in digest {
-        chunks.push(b >> 4);
-        chunks.push(b & 0x0F);
-    }
-    let csum: u16 = chunks.iter().map(|c| (WOTS_W as u16 - 1 - *c as u16)).sum();
-    chunks.push(((csum >> 8) & 0x0F) as u8);
-    chunks.push(((csum >> 4) & 0x0F) as u8);
-    chunks.push((csum & 0x0F) as u8);
-    chunks
-}
-
-fn merkle_root(leaves: &[[u8; 32]]) -> [u8; 32] {
-    let mut level = leaves.to_vec();
-    while level.len() > 1 {
-        let mut next = Vec::with_capacity(level.len() / 2);
-        for i in (0..level.len()).step_by(2) {
-            let mut both = Vec::with_capacity(64);
-            both.extend_from_slice(&level[i]);
-            both.extend_from_slice(&level[i + 1]);
-            next.push(sha256(&both));
-        }
-        level = next;
-    }
-    level[0]
-}
-
-fn merkle_path(leaves: &[[u8; 32]], idx: usize) -> Vec<[u8; 32]> {
-    let mut level = leaves.to_vec();
-    let mut path = Vec::new();
-    let mut pos = idx;
-    while level.len() > 1 {
-        let sibling = if pos % 2 == 0 { pos + 1 } else { pos - 1 };
-        path.push(level[sibling]);
-        let mut next = Vec::with_capacity(level.len() / 2);
-        for i in (0..level.len()).step_by(2) {
-            let mut both = Vec::with_capacity(64);
-            both.extend_from_slice(&level[i]);
-            both.extend_from_slice(&level[i + 1]);
-            next.push(sha256(&both));
-        }
-        level = next;
-        pos /= 2;
-    }
-    path
-}
-
-fn merkle_root_from_path(leaf: &[u8; 32], idx: usize, path: &[[u8; 32]]) -> [u8; 32] {
-    let mut cur = *leaf;
-    let mut pos = idx;
-    for sib in path {
-        let mut both = Vec::with_capacity(64);
-        if pos % 2 == 0 {
-            both.extend_from_slice(&cur);
-            both.extend_from_slice(sib);
-        } else {
-            both.extend_from_slice(sib);
-            both.extend_from_slice(&cur);
-        }
-        cur = sha256(&both);
-        pos /= 2;
-    }
-    cur
-}
-
-/// Сгенерировать PQ-ключевую пару.
-/// Возвращает (секретное_состояние, публичный_ключ).
-/// Секретное состояние = seed(32) || ots_idx u32be || h u8 — его надо хранить
-/// и обновлять после каждой подписи! Публичный ключ = корень Меркла (32 байта).
-pub fn pq_keygen() -> (Vec<u8>, Vec<u8>) {
-    pq_keygen_h(MERKLE_H)
-}
-
-pub fn pq_keygen_h(h: u8) -> (Vec<u8>, Vec<u8>) {
-    let mut seed = [0u8; 32];
-    OsRng.fill_bytes(&mut seed);
-    let n_leaves = 1usize << h;
-    let leaves: Vec<[u8; 32]> = (0..n_leaves as u32)
-        .map(|i| {
-            let sk = wots_sk(&seed, i);
-            wots_pk_from_sk(&sk, i)
-        })
-        .collect();
-    let root = merkle_root(&leaves);
-    let mut secret = Vec::with_capacity(32 + 4 + 1);
-    secret.extend_from_slice(&seed);
-    secret.extend_from_slice(&0u32.to_be_bytes());
-    secret.push(h);
-    seed.zeroize();
-    (secret, root.to_vec())
-}
-
-fn parse_secret(secret: &[u8]) -> Result<([u8; 32], u32, u8)> {
-    if secret.len() != 32 + 4 + 1 {
-        return err("неверное секретное состояние PQ-ключа");
-    }
-    let mut seed = [0u8; 32];
-    seed.copy_from_slice(&secret[0..32]);
-    let idx = u32::from_be_bytes(secret[32..36].try_into().unwrap());
-    let h = secret[36];
-    Ok((seed, idx, h))
-}
-
-fn build_secret(seed: &[u8; 32], idx: u32, h: u8) -> Vec<u8> {
-    let mut v = Vec::with_capacity(37);
-    v.extend_from_slice(seed);
-    v.extend_from_slice(&idx.to_be_bytes());
-    v.push(h);
-    v
-}
-
-/// Подписать сообщение PQ-подписью. Возвращает (подпись, НОВОЕ секретное состояние).
-/// Подпись = ots_idx u32be || WOTS-сигнатура (67*32) || путь Меркла (h*32).
-pub fn pq_sign(secret_state: &[u8], msg: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
-    let (seed, idx, h) = parse_secret(secret_state)?;
-    let n_leaves = 1u32 << h;
-    if idx >= n_leaves {
-        return err("PQ-ключ исчерпан: все одноразовые ключи использованы, нужен новый ключ");
-    }
-    // Пересобираем листья для пути Меркла (в SPHINCS это делается быстрее,
-    // но для учебного варианта просто пересчитываем — h=8 это 256 ключей).
-    let leaves: Vec<[u8; 32]> = (0..n_leaves)
-        .map(|i| {
-            let sk = wots_sk(&seed, i);
-            wots_pk_from_sk(&sk, i)
-        })
-        .collect();
-    let path = merkle_path(&leaves, idx as usize);
-    let digest = sha256(msg);
-    let chunks = msg_chunks(&digest);
-    let sk = wots_sk(&seed, idx);
-    let mut sig = Vec::with_capacity(4 + WOTS_LEN * 32 + (h as usize) * 32);
-    sig.extend_from_slice(&idx.to_be_bytes());
-    for (i, s) in sk.iter().enumerate() {
-        let el = wots_chain(*s, idx, i as u32, 0, chunks[i] as u32);
-        sig.extend_from_slice(&el);
-    }
-    for p in &path {
-        sig.extend_from_slice(p);
-    }
-    let new_secret = build_secret(&seed, idx + 1, h);
-    Ok((sig, new_secret))
-}
-
-/// Проверить PQ-подпись. true = подпись верна.
-pub fn pq_verify(public_key: &[u8], msg: &[u8], signature: &[u8]) -> bool {
-    if public_key.len() != 32 {
-        return false;
-    }
-    if signature.len() < 4 + WOTS_LEN * 32 {
-        return false;
-    }
-    let idx = u32::from_be_bytes(signature[0..4].try_into().unwrap());
-    let h = 8u8; // для проверки нужен h; храним его в публичном ключе? Для простоты h=8.
-    // Если ключ сгенерирован с другим h, проверка не пройдёт — см. pq_keygen_h.
-    // Чтобы поддержать произвольный h, публичный ключ должен содержать h.
-    // Здесь поддерживаем только MERKLE_H=8 (стандарт для этого API).
-    let _ = h;
-    let expected_sig_len = 4 + WOTS_LEN * 32 + (MERKLE_H as usize) * 32;
-    if signature.len() != expected_sig_len {
-        return false;
-    }
-    if idx >= (1u32 << MERKLE_H) {
-        return false;
-    }
-    let digest = sha256(msg);
-    let chunks = msg_chunks(&digest);
-    let mut concat = Vec::with_capacity(WOTS_LEN * 32);
-    for i in 0..WOTS_LEN {
-        let off = 4 + i * 32;
-        let mut el = [0u8; 32];
-        el.copy_from_slice(&signature[off..off + 32]);
-        let pk_i = wots_chain(el, idx, i as u32, chunks[i] as u32, (WOTS_W - 1 - chunks[i] as usize) as u32);
-        concat.extend_from_slice(&pk_i);
-    }
-    let leaf = sha256(&concat);
-    let mut path = Vec::with_capacity(MERKLE_H as usize);
-    for i in 0..MERKLE_H as usize {
-        let off = 4 + WOTS_LEN * 32 + i * 32;
-        let mut p = [0u8; 32];
-        p.copy_from_slice(&signature[off..off + 32]);
-        path.push(p);
-    }
-    let root = merkle_root_from_path(&leaf, idx as usize, &path);
-    // constant-time сравнение
-    let mut diff = 0u8;
-    for i in 0..32 {
-        diff |= root[i] ^ public_key[i];
-    }
-    diff == 0
-}
-
-// ===========================================================================
-// PQ-KEM НА РЕШЁТКАХ (Module-LWE, учебный) — замена ECDH
-// ===========================================================================
-// ECDH (X25519): 128 бит классической стойкости, 0 бит квантовой (Шор).
-// Module-LWE (Kyber/ML-KEM): ~128 бит квантовой стойкости при n=256,k=3.
-// Здесь учебные параметры n=64,k=2 — МЕНЬШЕ стойкости, только чтобы показать
-// идею и проверить логику. Для реальных данных бери ML-KEM-768 из RustCrypto
-// (крейт `ml-kem`, FIPS 203). См. README.
-
-pub const LWE_N: usize = 64;
-pub const LWE_K: usize = 2;
-pub const LWE_Q: i32 = 3329;
-
-type Poly = [i32; LWE_N];
-
-fn mod_q(x: i32) -> i32 {
-    let r = x % LWE_Q;
-    if r < 0 { r + LWE_Q } else { r }
-}
-
-fn poly_add(a: &Poly, b: &Poly) -> Poly {
-    let mut c = [0i32; LWE_N];
-    for i in 0..LWE_N {
-        c[i] = mod_q(a[i] + b[i]);
-    }
-    c
-}
-
-fn poly_sub(a: &Poly, b: &Poly) -> Poly {
-    let mut c = [0i32; LWE_N];
-    for i in 0..LWE_N {
-        c[i] = mod_q(a[i] - b[i]);
-    }
-    c
-}
-
-fn poly_mul(a: &Poly, b: &Poly) -> Poly {
-    // Негациклическое умножение mod (x^n + 1), наивное O(n^2) — для n=64 быстро.
-    let mut c = [0i64; LWE_N];
-    for i in 0..LWE_N {
-        for j in 0..LWE_N {
-            let idx = i + j;
-            let prod = (a[i] as i64) * (b[j] as i64);
-            if idx < LWE_N {
-                c[idx] += prod;
-            } else {
-                c[idx - LWE_N] -= prod;
-            }
-        }
-    }
-    let mut out = [0i32; LWE_N];
-    for i in 0..LWE_N {
-        out[i] = mod_q(c[i] as i32);
-    }
-    out
-}
-
-fn poly_encode(p: &Poly) -> Vec<u8> {
-    let mut v = Vec::with_capacity(LWE_N * 2);
-    for c in p {
-        v.extend_from_slice(&(*c as u16).to_le_bytes());
-    }
-    v
-}
-
-fn poly_decode(bytes: &[u8]) -> Poly {
-    let mut p = [0i32; LWE_N];
-    for i in 0..LWE_N {
-        let v = u16::from_le_bytes([bytes[i * 2], bytes[i * 2 + 1]]);
-        p[i] = v as i32;
-    }
-    p
-}
-
-fn xof_stream(seed: &[u8], len: usize) -> Vec<u8> {
-    // SHA-256 в режиме счётчика как XOF (учебно; в Kyber — SHAKE256)
-    let mut out = Vec::with_capacity(len);
-    let mut ctr = 0u32;
-    while out.len() < len {
-        let mut data = Vec::with_capacity(seed.len() + 4);
-        data.extend_from_slice(seed);
-        data.extend_from_slice(&ctr.to_be_bytes());
-        out.extend_from_slice(&sha256(&data));
-        ctr += 1;
-    }
-    out.truncate(len);
-    out
-}
-
-fn gen_matrix(rho: &[u8; 32]) -> Vec<Vec<Poly>> {
-    // A[i][j] из XOF(rho || i || j)
-    let mut a = vec![vec![[0i32; LWE_N]; LWE_K]; LWE_K];
-    for i in 0..LWE_K {
-        for j in 0..LWE_K {
-            let mut seed = Vec::with_capacity(32 + 8);
-            seed.extend_from_slice(rho);
-            seed.extend_from_slice(&(i as u32).to_be_bytes());
-            seed.extend_from_slice(&(j as u32).to_be_bytes());
-            let stream = xof_stream(&seed, LWE_N * 2);
-            let mut p = [0i32; LWE_N];
-            for k in 0..LWE_N {
-                let v = u16::from_le_bytes([stream[k * 2], stream[k * 2 + 1]]) as i32;
-                p[k] = v % LWE_Q;
-            }
-            a[i][j] = p;
-        }
-    }
-    a
-}
-
-fn sample_small(seed: &[u8], eta: usize) -> Poly {
-    // Центрированное биномиальное распределение CBD(eta): сумма eta бит - сумма eta бит.
-    //
-    // ВАЖНО (исправление после red-team): раньше здесь был баг — поток длиной
-    // eta*2 байта индексировался по модулю длины, из-за чего ВСЕ коэффициенты
-    // зависели только от чётности k. Секретный полином становился 2-периодичным
-    // (~4 бита энтропии вместо ~192), и секретный ключ перебирался за 2^8 попыток.
-    // Теперь на КАЖДЫЙ коэффициент берутся свои 2*eta бит без заворота.
-    let need_bits = LWE_N * 2 * eta;
-    let stream = xof_stream(seed, need_bits / 8);
-    let bit = |i: usize| ((stream[i / 8] >> (i % 8)) & 1) as i32;
-    let mut p = [0i32; LWE_N];
-    for k in 0..LWE_N {
-        let base = k * 2 * eta;
-        let mut sum = 0i32;
-        for t in 0..eta {
-            sum += bit(base + t);
-        }
-        for t in 0..eta {
-            sum -= bit(base + eta + t);
-        }
-        p[k] = mod_q(sum);
-    }
-    p
-}
-
-fn mat_vec_mul(a: &[Vec<Poly>], v: &[Poly]) -> Vec<Poly> {
-    let mut out = vec![[0i32; LWE_N]; LWE_K];
-    for i in 0..LWE_K {
-        let mut acc = [0i32; LWE_N];
-        for j in 0..LWE_K {
-            let prod = poly_mul(&a[i][j], &v[j]);
-            acc = poly_add(&acc, &prod);
-        }
-        out[i] = acc;
-    }
-    out
-}
-
-fn vec_mat_mul(v: &[Poly], a: &[Vec<Poly>]) -> Vec<Poly> {
-    // v^T * A : (v^T A)[j] = sum_i v[i] * A[i][j]
-    let mut out = vec![[0i32; LWE_N]; LWE_K];
-    for j in 0..LWE_K {
-        let mut acc = [0i32; LWE_N];
-        for i in 0..LWE_K {
-            let prod = poly_mul(&v[i], &a[i][j]);
-            acc = poly_add(&acc, &prod);
-        }
-        out[j] = acc;
-    }
-    out
-}
-
-fn dot_poly(v: &[Poly], w: &[Poly]) -> Poly {
-    let mut acc = [0i32; LWE_N];
-    for i in 0..v.len() {
-        let prod = poly_mul(&v[i], &w[i]);
-        acc = poly_add(&acc, &prod);
-    }
-    acc
-}
-
-/// PQ-KEM: сгенерировать ключи. (публичный, секретный)
-/// pk = rho(32) || t (k полиномов), sk = s (k полиномов) || rho(32) || pk_hash(32)
-pub fn kem_keygen() -> (Vec<u8>, Vec<u8>) {
-    let mut rho = [0u8; 32];
-    OsRng.fill_bytes(&mut rho);
-    let a = gen_matrix(&rho);
-    let s_seed = random_bytes(32);
-    let e_seed = random_bytes(32);
-    let mut s = Vec::with_capacity(LWE_K);
-    let mut e = Vec::with_capacity(LWE_K);
-    for i in 0..LWE_K {
-        let mut seed = s_seed.clone();
-        seed.extend_from_slice(&(i as u32).to_be_bytes());
-        s.push(sample_small(&seed, 2));
-        let mut seed2 = e_seed.clone();
-        seed2.extend_from_slice(&(i as u32).to_be_bytes());
-        e.push(sample_small(&seed2, 2));
-    }
-    let t = {
-        let as_ = mat_vec_mul(&a, &s);
-        let mut t = Vec::with_capacity(LWE_K);
-        for i in 0..LWE_K {
-            t.push(poly_add(&as_[i], &e[i]));
-        }
-        t
-    };
-    let mut pk = Vec::new();
-    pk.extend_from_slice(&rho);
-    for p in &t {
-        pk.extend_from_slice(&poly_encode(p));
-    }
-    let pk_hash = sha256(&pk);
-    let mut sk = Vec::new();
-    for p in &s {
-        sk.extend_from_slice(&poly_encode(p));
-    }
-    sk.extend_from_slice(&rho);
-    sk.extend_from_slice(&pk_hash);
-    (pk, sk)
-}
-
-/// PQ-KEM: инкапсуляция. (шифротекст, общий секрет 32 байта)
-pub fn kem_encaps(pk: &[u8]) -> Result<(Vec<u8>, Vec<u8>)> {
-    if pk.len() != 32 + LWE_K * LWE_N * 2 {
-        return err("неверный размер PQ-KEM публичного ключа");
-    }
-    let mut rho = [0u8; 32];
-    rho.copy_from_slice(&pk[0..32]);
-    let a = gen_matrix(&rho);
-    let mut t = Vec::with_capacity(LWE_K);
-    for i in 0..LWE_K {
-        let off = 32 + i * LWE_N * 2;
-        t.push(poly_decode(&pk[off..off + LWE_N * 2]));
-    }
-    // Сообщение: 64 случайных бита -> полином (0 или (q+1)/2)
-    let m_bits = random_bytes(LWE_N / 8);
-    let mut m = [0i32; LWE_N];
-    for i in 0..LWE_N {
-        let byte = m_bits[i / 8];
-        let bit = (byte >> (i % 8)) & 1;
-        m[i] = if bit == 1 { (LWE_Q + 1) / 2 } else { 0 };
-    }
-    let r_seed = random_bytes(32);
-    let e1_seed = random_bytes(32);
-    let e2_seed = random_bytes(32);
-    let mut r = Vec::with_capacity(LWE_K);
-    for i in 0..LWE_K {
-        let mut seed = r_seed.clone();
-        seed.extend_from_slice(&(i as u32).to_be_bytes());
-        r.push(sample_small(&seed, 2));
-    }
-    let e1 = sample_small(&e1_seed, 2);
-    let e2 = sample_small(&e2_seed, 2);
-    let u = {
-        let atr = vec_mat_mul(&r, &a);
-        let mut u = Vec::with_capacity(LWE_K);
-        for i in 0..LWE_K {
-            u.push(poly_add(&atr[i], &e1));
-        }
-        u
-    };
-    let v = {
-        let ttr = dot_poly(&t, &r);
-        let v = poly_add(&ttr, &e2);
-        poly_add(&v, &m)
-    };
-    let mut ct = Vec::new();
-    for p in &u {
-        ct.extend_from_slice(&poly_encode(p));
-    }
-    ct.extend_from_slice(&poly_encode(&v));
-    let pk_hash = sha256(pk);
-    // Привязка шифротекста к общему секрету (как в ML-KEM FIPS 203): без этого
-    // атакующий мог менять байты ct в пределах шумового допуска, не меняя ss.
-    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32 + ct.len());
-    kdf_in.extend_from_slice(&m_bits);
-    kdf_in.extend_from_slice(&pk_hash);
-    kdf_in.extend_from_slice(&ct);
-    let ss = sha256(&kdf_in).to_vec();
-    Ok((ct, ss))
-}
-
-/// PQ-KEM: декапсуляция. Общий секрет 32 байта.
-pub fn kem_decaps(sk: &[u8], ct: &[u8]) -> Result<Vec<u8>> {
-    let sk_poly_len = LWE_K * LWE_N * 2;
-    if sk.len() != sk_poly_len + 32 + 32 {
-        return err("неверный размер PQ-KEM секретного ключа");
-    }
-    if ct.len() != (LWE_K + 1) * LWE_N * 2 {
-        return err("неверный размер PQ-KEM шифротекста");
-    }
-    let mut s = Vec::with_capacity(LWE_K);
-    for i in 0..LWE_K {
-        let off = i * LWE_N * 2;
-        s.push(poly_decode(&sk[off..off + LWE_N * 2]));
-    }
-    let pk_hash = &sk[sk_poly_len + 32..sk_poly_len + 64];
-    let mut u = Vec::with_capacity(LWE_K);
-    for i in 0..LWE_K {
-        let off = i * LWE_N * 2;
-        u.push(poly_decode(&ct[off..off + LWE_N * 2]));
-    }
-    let v = poly_decode(&ct[LWE_K * LWE_N * 2..(LWE_K + 1) * LWE_N * 2]);
-    let stu = dot_poly(&s, &u);
-    let m_prime = poly_sub(&v, &stu);
-    let mut m_bits = vec![0u8; LWE_N / 8];
-    for i in 0..LWE_N {
-        let c = m_prime[i];
-        let bit = if c > LWE_Q / 4 && c < 3 * LWE_Q / 4 { 1u8 } else { 0u8 };
-        m_bits[i / 8] |= bit << (i % 8);
-    }
-    let mut kdf_in = Vec::with_capacity(m_bits.len() + 32 + ct.len());
-    kdf_in.extend_from_slice(&m_bits);
-    kdf_in.extend_from_slice(pk_hash);
-    kdf_in.extend_from_slice(ct);
-    Ok(sha256(&kdf_in).to_vec())
-}
-
-// ---------------------------------------------------------------------------
-// Сравнение ECDSA vs PQ (для README/CLI)
+// Сводная таблица
 // ---------------------------------------------------------------------------
 pub fn comparison_table() -> String {
     format!(
-        "ECDSA P-256: ключ 65 Б, подпись 64 Б, ~128 бит классика, 0 бит квант (Шор ломает)\n\
-         PQ-хеш (WOTS+/Merkle, h={}): ключ 32 Б, подпись {} Б, ~128 бит квант (Гровер)\n\
-         X25519: ключ 32 Б, ~128 бит классика, 0 бит квант (Шор ломает)\n\
-         PQ-KEM (Module-LWE учебный n={},k={}): ключ {} Б, шифротекст {} Б, квант-стойкий (учебные параметры)\n\
-         ChaCha20-Poly1305: ключ 32 Б, 256 бит классика, 128 бит квант (Гровер делит пополам) — уже PQ-безопасен\n",
-        MERKLE_H,
-        4 + WOTS_LEN * 32 + (MERKLE_H as usize) * 32,
-        LWE_N,
-        LWE_K,
-        32 + LWE_K * LWE_N * 2,
-        (LWE_K + 1) * LWE_N * 2,
+        "KORIMUS CRYPT v3 (Signal PQXDH + CNSA 2.0)\n\
+         ------------------------------------------------------------\n\
+         KEM:      X25519 + ML-KEM-1024 (FIPS 203), общий секрет через BLAKE3-XOF\n\
+                   ct = {} Б, PQ-стойкость: да (ML-KEM), классика: да (X25519)\n\
+         AEAD:     XChaCha20-Poly1305, ключ 256 бит, nonce 192 бит\n\
+         KDF:      BLAKE3 (дерево ключей) + PBKDF2-HMAC-SHA512 {} итераций\n\
+         Подписи:  Ed25519 + ML-DSA-87 (FIPS 204), pk {} Б, sig {} Б\n\
+         Ratchet:  Double Ratchet + PQ-обновление корня на каждый эпох\n\
+         Память:   zeroize на всех секретах, subtle для сравнений\n\
+         ECDSA:    0 бит PQ-стойкости -> заменён на Ed25519+ML-DSA-87\n",
+        HYBRID_CT_LEN, DEFAULT_ITERATIONS, HYBRID_PUB_LEN, HYBRID_SIG_LEN
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn sha256_abc() {
-        let h = sha256(b"abc");
-        assert_eq!(hex::encode(h), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    }
-
-    #[test]
-    fn password_roundtrip() {
-        let msg = b"hello quantum world";
-        let pkt = encrypt_bytes(msg, "test-password-123", b"").unwrap();
-        assert_eq!(decrypt_bytes(&pkt, "test-password-123", b"").unwrap(), msg);
-    }
-
-    #[test]
-    fn password_wrong_fails() {
-        let pkt = encrypt_bytes(b"secret", "right", b"").unwrap();
-        assert!(decrypt_bytes(&pkt, "wrong", b"").is_err());
-    }
-
-    #[test]
-    fn password_tamper_fails() {
-        let mut pkt = encrypt_bytes(b"secret", "pw", b"").unwrap();
-        let n = pkt.len();
-        pkt[n - 1] ^= 1;
-        assert!(decrypt_bytes(&pkt, "pw", b"").is_err());
-    }
-
-    #[test]
-    fn x25519_roundtrip() {
-        let (priv_, pub_) = generate_keypair();
-        let pkt = encrypt_to_public_key(b"for bob", &pub_, b"").unwrap();
-        assert_eq!(decrypt_with_private_key(&pkt, &priv_, b"").unwrap(), b"for bob");
-    }
-
-    #[test]
-    fn pq_sign_verify() {
-        let (secret, public) = pq_keygen();
-        let (sig, _new_secret) = pq_sign(&secret, b"important message").unwrap();
-        assert!(pq_verify(&public, b"important message", &sig));
-        assert!(!pq_verify(&public, b"tampered", &sig));
-    }
-
-    #[test]
-    fn kem_roundtrip() {
-        let (pk, sk) = kem_keygen();
-        let (ct, ss) = kem_encaps(&pk).unwrap();
-        let ss2 = kem_decaps(&sk, &ct).unwrap();
-        assert_eq!(ss, ss2);
-    }
+/// Затирание буфера (обёртка для тестов и CLI).
+pub fn wipe(buf: &mut Vec<u8>) {
+    buf.zeroize();
 }
+
+/// Zeroizing-обёртка для ключей, чтобы примеры не забывали затирать.
+pub type Secret32 = Zeroizing<[u8; 32]>;

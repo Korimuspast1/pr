@@ -62,3 +62,27 @@ fn probe_blake3_xchacha_ed25519() {
     sk.verifying_key().verify(b"msg", &sig).unwrap();
     println!("ed25519 sk={} vk={} sig={}", sk.to_bytes().len(), sk.verifying_key().to_bytes().len(), sig.to_bytes().len());
 }
+
+#[test]
+fn probe_conversions() {
+    // ml-kem: ek из байтов
+    let (dk, ek) = MlKem1024::generate_keypair();
+    let ek_bytes = ek.to_bytes();
+    let key = ml_kem::Key::<MlKem1024>::try_from(ek_bytes.as_slice()).expect("key from bytes");
+    let _ek2 = ml_kem::EncapsulationKey::<MlKem1024>::new(&key).expect("ek new");
+    // ml-kem: dk из seed
+    let seed = dk.to_seed().expect("seed");
+    let _dk2 = ml_kem::DecapsulationKey::<MlKem1024>::from_seed(seed);
+    // ml-dsa: публичный ключ и подпись из байтов
+    let sk = SigningKey::<MlDsa87>::generate();
+    let sig = sk.sign(b"x");
+    let pk_bytes = sk.verifying_key().encode();
+    let enc = ml_dsa::EncodedVerifyingKey::<MlDsa87>::try_from(pk_bytes.as_slice()).expect("vk bytes");
+    let vk = ml_dsa::VerifyingKey::<MlDsa87>::decode(&enc);
+    let sig_bytes = sig.to_bytes();
+    let sig2 = ml_dsa::Signature::<MlDsa87>::try_from(sig_bytes.as_slice()).expect("sig bytes");
+    vk.verify(b"x", &sig2).expect("verify");
+    // ml-dsa seed
+    let ms = ml_dsa::Seed::default();
+    let _sk2 = SigningKey::<MlDsa87>::from_seed(&ms);
+}
