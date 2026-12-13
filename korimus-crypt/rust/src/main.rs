@@ -235,6 +235,7 @@ fn threshold_demo() -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::unnecessary_wraps)]
 fn pir_demo() -> Result<()> {
     // База из 32 записей: сервер ищет, не видя индекс.
     let db: Vec<bool> = (0..32).map(|i| i % 5 == 0).collect();
@@ -253,7 +254,8 @@ fn oram_demo() -> Result<()> {
     println!("Path ORAM: 16 блоков, bucket Z={}", korimus_crypt::oram::BUCKET_SIZE);
     let mut leaves = std::collections::HashSet::new();
     for i in 0..10 {
-        let _ = oram.access(3, Some(vec![i as u8; 32])).map_err(CryptError)?;
+        let byte = u8::try_from(i).unwrap_or(0);
+        let _ = oram.access(3, Some(vec![byte; 32])).map_err(CryptError)?;
         leaves.insert(oram.leaf_of(3));
         println!("  обращение {i}: лист блока 3 = {}, stash = {}", oram.leaf_of(3), oram.stash_size());
     }
