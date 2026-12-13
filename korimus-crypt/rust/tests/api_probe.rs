@@ -1,3 +1,4 @@
+#![allow(clippy::uninlined_format_args)]
 //! Пробник API: проверяет, что официальные крейты вызываются именно так, как мы думаем.
 //! Этот файл — временная страховка: он компилируется раньше основного ядра.
 use ml_dsa::{Generate, Keypair, MlDsa87, SignatureEncoding, Signer, SigningKey, Verifier};

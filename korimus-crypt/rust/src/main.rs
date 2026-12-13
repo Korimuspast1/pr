@@ -11,6 +11,8 @@
 //!   verify <файл> <public.bin> <подпись.bin>
 //!   ratchet-demo
 
+#![allow(clippy::uninlined_format_args)]
+
 use korimus_crypt::ratchet::RatchetState;
 use korimus_crypt::*;
 use std::env;
