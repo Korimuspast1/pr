@@ -18,7 +18,7 @@ use crate::{
     mlkem_encapsulate, random_array, CryptError, HybridKeyPair, Result, HYBRID_CT_LEN, KEY_LEN,
     MLKEM_CT_LEN, MLKEM_EK_LEN, NONCE_LEN,
 };
-use ml_kem::kem::Kem;
+use ml_kem::kem::{Kem, KeyExport};
 use ml_kem::{DecapsulationKey, MlKem1024};
 use rand::rngs::OsRng;
 use std::collections::BTreeMap;
@@ -183,7 +183,7 @@ impl RatchetState {
 
         let dh_self = StaticSecret::random_from_rng(&mut OsRng);
         let dh_out = dh_self.diffie_hellman(&PublicKey::from(remote_x)).to_bytes();
-        let (root1, ck1) = kdf_rk(&ss, dh_out.as_bytes());
+        let (root1, ck1) = kdf_rk(&ss, &dh_out);
 
         // PQ-обновление: инкапсуляция к ek получателя
         let (pq_ct, pq_ss) = mlkem_encapsulate(&recipient_public[32..])?;
