@@ -23,7 +23,8 @@
     clippy::too_many_lines,
     clippy::needless_pass_by_value,
     clippy::similar_names,
-    clippy::unreadable_literal
+    clippy::unreadable_literal,
+    clippy::uninlined_format_args
 )]
 
 pub mod ratchet;

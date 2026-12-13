@@ -68,15 +68,13 @@ jobs:
         shell: bash
         run: |
           set +e
-          cargo clippy --all-targets -- -D clippy::pedantic 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/clippy.log
+          cargo clippy --all-targets --message-format=short -- -D clippy::pedantic 2>&1 | sed 's/\x1b\[[0-9;]*m//g' | tee /tmp/clippy.log
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            grep -E "^error" /tmp/clippy.log | sort | uniq -c | sort -rn | head -n 25 | while IFS= read -r line; do
+            grep -E "^[^ ]*error" /tmp/clippy.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
             done
-            grep -E "^  --> " /tmp/clippy.log | head -n 25 | while IFS= read -r line; do
-              echo "::error::$line"
-            done
+            true
             exit "$status"
           fi
 
