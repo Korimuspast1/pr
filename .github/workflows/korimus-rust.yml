@@ -181,9 +181,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
-      - name: cargo audit
+      - name: generate lockfile and audit
         working-directory: korimus-crypt/rust
-        run: cargo audit
+        run: |
+          cargo generate-lockfile
+          cargo audit
 
   ct-heuristic:
     name: Constant-time heuristic (objdump)

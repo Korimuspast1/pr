@@ -3,7 +3,7 @@ use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use korimus_crypt::pir;
 use korimus_crypt::ratchet::RatchetState;
 use korimus_crypt::threshold;
-use korimus_crypt::*;
+use korimus_crypt::{hybrid_decapsulate, hybrid_encapsulate, hybrid_verify, HybridKeyPair, HybridSigningKey};
 
 fn bench_kem(c: &mut Criterion) {
     let bob = HybridKeyPair::generate();
