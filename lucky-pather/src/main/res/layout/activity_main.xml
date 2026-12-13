@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Lucky Pather" android:textColor="@color/text" android:textSize="30sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="18dp" android:text="@string/subtitle" android:textColor="@color/accent" android:textSize="15sp" />
+        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@color/panel" android:padding="14dp" android:text="Выберите самостоятельный APK. Исходный файл не меняется." android:textColor="@color/text" android:textSize="14sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal">
+            <Button android:id="@+id/open" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/open_apk" />
+            <Button android:id="@+id/installed" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="@string/installed_apps" />
+        </LinearLayout>
+        <TextView android:id="@+id/apk_info" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="APK не выбран" android:textColor="@color/muted" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="01 · Методы DEX" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Выберите конкретный метод. Для подписи: boolean → true/false или void → ничего не делать. Для покупок: boolean → true или int → 0/1, в зависимости от приложения." android:textColor="@color/muted" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+            <EditText android:id="@+id/search_text" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:hint="@string/search_hint" android:inputType="text" android:singleLine="true" android:textColor="@color/text" />
+            <Button android:id="@+id/search" style="@style/LuckyButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/search" />
+        </LinearLayout>
+        <TextView android:id="@+id/method_summary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Сначала выберите APK." android:textColor="@color/muted" />
+        <Button android:id="@+id/auto" style="@style/LuckyButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/auto_suggest" />
+        <LinearLayout android:id="@+id/methods" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+        <TextView android:id="@+id/selected" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Метод не выбран" android:textColor="@color/text" />
+        <Spinner android:id="@+id/value" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="6dp" />
+        <Button android:id="@+id/add_rule" style="@style/LuckyButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/add_rule" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="02 · Правила патча" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="Нажмите на правило, чтобы удалить. Можно добавить несколько методов из разных DEX." android:textColor="@color/muted" />
+        <LinearLayout android:id="@+id/rules" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+        <Button android:id="@+id/patch" style="@style/LuckyButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="@string/patch" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal">
+            <Button android:id="@+id/save" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/save" />
+            <Button android:id="@+id/install" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="@string/install" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp" android:text="03 · Локальный прокси" android:textColor="@color/accent" android:textSize="18sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="HTTP-мок только на 127.0.0.1. Не перехватывает Google Play/HTTPS и не меняет офлайн-логику. Для тестового клиента: /purchase?sku=demo." android:textColor="@color/muted" />
+        <EditText android:id="@+id/port" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:hint="18765" android:inputType="number" android:text="18765" android:textColor="@color/text" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <Button android:id="@+id/proxy_start" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="@string/proxy_start" />
+            <Button android:id="@+id/proxy_stop" style="@style/LuckyButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="@string/proxy_stop" />
+        </LinearLayout>
+        <Button android:id="@+id/proxy_check" style="@style/LuckyButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="@string/proxy_check" />
+        <TextView android:id="@+id/proxy_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Прокси остановлен" android:textColor="@color/muted" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:layout_marginBottom="12dp" android:text="Новая подпись не равна подписи разработчика: обновить оригинал поверх нельзя без удаления. Ключ хранится только в приложении. Используйте APK, которые вам разрешено изменять." android:textColor="@color/danger" android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

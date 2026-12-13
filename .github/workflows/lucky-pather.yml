@@ -1,0 +1,44 @@
+name: Lucky Pather
+
+on:
+  push:
+    paths:
+      - "lucky-pather/**"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/lucky-pather.yml"
+  pull_request:
+    paths:
+      - "lucky-pather/**"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/lucky-pather.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platforms;android-35
+            build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: Core tests and debug APK
+        run: gradle --no-daemon --console=plain :lucky-pather:testDebugUnitTest :lucky-pather:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lucky-pather-debug-apk
+          path: lucky-pather/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
