@@ -183,9 +183,16 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: generate lockfile and audit
         working-directory: korimus-crypt/rust
+        shell: bash
         run: |
-          cargo generate-lockfile
-          cargo audit
+          set +e
+          cargo generate-lockfile 2>&1 | tail -5
+          cargo audit 2>&1 | tee /tmp/audit.log | tail -40
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 25 /tmp/audit.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$status"
+          fi
 
   ct-heuristic:
     name: Constant-time heuristic (objdump)
@@ -263,8 +270,17 @@ jobs:
         with:
           workspaces: korimus-crypt/rust
       - name: build core for wasm32
+        shell: bash
         env:
           RUSTFLAGS: --cfg getrandom_backend="wasm_js"
-        run: cargo build --release --lib --target wasm32-unknown-unknown
+        run: |
+          set +e
+          cargo build --release --lib --target wasm32-unknown-unknown 2>&1 | tee /tmp/wasm.log | tail -20
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E "^error" /tmp/wasm.log | head -n 10 | while IFS= read -r line; do echo "::error::$line"; done
+            tail -n 15 /tmp/wasm.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit "$status"
+          fi
       - name: check artifact
         run: ls -la target/wasm32-unknown-unknown/release/*.rlib && echo "wasm build OK"

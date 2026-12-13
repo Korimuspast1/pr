@@ -93,7 +93,9 @@ pub fn keygen() -> (SecretKey, PublicKey) {
     let s = Poly::small(&mut rng);
     let a = Poly::uniform(&mut rng);
     let e = Poly::small(&mut rng);
-    let b = a.mul(&s).neg().add(&e);
+    // b = a*s + e (НЕ -a*s: иначе при расшифровке остаётся член 2*a*r*s,
+    // который ломает фазу — именно это поймал тест)
+    let b = a.mul(&s).add(&e);
     (SecretKey(s), PublicKey { a, b })
 }
 

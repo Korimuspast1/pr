@@ -38,16 +38,21 @@ impl PathOram {
         let mut rng = rand::thread_rng();
         let mut buckets = vec![vec![None; BUCKET_SIZE]; nodes];
         let mut position = Vec::with_capacity(blocks);
+        let mut stash: Vec<Block> = Vec::new();
         for i in 0..blocks {
             let leaf = rng.gen_range(0..blocks);
             position.push(leaf);
             let node = (1usize << height) + leaf;
             let bucket = &mut buckets[node];
+            let block = Block { id: i, data: vec![0u8; block_size] };
             if let Some(slot) = bucket.iter_mut().find(|s| s.is_none()) {
-                *slot = Some(Block { id: i, data: vec![0u8; block_size] });
+                *slot = Some(block);
+            } else {
+                // коллизия листа: блок обязан попасть в stash, иначе данные теряются
+                stash.push(block);
             }
         }
-        Ok(Self { height, block_size, buckets, position, stash: Vec::new(), rng })
+        Ok(Self { height, block_size, buckets, position, stash, rng })
     }
 
     fn path_nodes(&self, leaf: usize) -> Vec<usize> {
