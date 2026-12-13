@@ -107,15 +107,18 @@ jobs:
       - name: Run compare (ECDSA vs PQ)
         run: ./target/release/korimus-crypt compare
 
-      - name: File roundtrip (encrypt/decrypt)
+      - name: Password-mode file roundtrip
         shell: bash
         run: |
           set -euo pipefail
           echo "secret quantum message" > /tmp/msg.txt
-          ./target/release/korimus-crypt encrypt /tmp/msg.txt "test-password-123" /tmp/msg.kcr
-          ./target/release/korimus-crypt decrypt /tmp/msg.kcr "test-password-123" /tmp/msg.out
+          ./target/release/korimus-crypt encrypt /tmp/msg.txt "test-password-123" /tmp/msg.kcr3
+          ./target/release/korimus-crypt decrypt /tmp/msg.kcr3 "test-password-123" /tmp/msg.out
           diff /tmp/msg.txt /tmp/msg.out
-          echo "file roundtrip OK"
+          echo "password roundtrip OK"
+
+      - name: Threshold DKG demo (3-of-5)
+        run: ./target/release/korimus-crypt threshold-demo
 
       - name: Hybrid KEM file roundtrip (ML-KEM-1024 + X25519)
         shell: bash

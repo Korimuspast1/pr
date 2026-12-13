@@ -15,6 +15,7 @@ ml-dsa = { version = "0.1", features = ["zeroize"] }
 # --- классическая половина гибрида (CNSA 2.0: PQ + классика) ---
 x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
 ed25519-dalek = { version = "2", features = ["rand_core", "zeroize"] }
+curve25519-dalek = { version = "4", features = ["rand_core"] }
 
 # --- симметрика ---
 chacha20poly1305 = { version = "0.10", features = ["std"] }

@@ -28,6 +28,7 @@
 )]
 
 pub mod ratchet;
+pub mod threshold;
 
 use blake3::Hasher;
 use chacha20poly1305::aead::{Aead, Payload};

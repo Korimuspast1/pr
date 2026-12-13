@@ -10,10 +10,14 @@
 //!   sign <файл> <secret.bin> <подпись.bin>
 //!   verify <файл> <public.bin> <подпись.bin>
 //!   ratchet-demo
+//!   threshold-demo
+//!   encrypt <файл> <пароль> <выход.kcr3>
+//!   decrypt <файл.kcr3> <пароль> <выход>
 
 #![allow(clippy::uninlined_format_args)]
 
 use korimus_crypt::ratchet::RatchetState;
+use korimus_crypt::threshold::{dkg, reconstruct_key};
 use korimus_crypt::{
     comparison_table, decrypt_with_hybrid, decrypt_with_password, encrypt_to_hybrid,
     encrypt_with_password, err, hybrid_decapsulate, hybrid_encapsulate, hybrid_verify,
@@ -35,7 +39,10 @@ fn usage() {
          sig-keygen <secret.bin> <public.bin>\n  \
          sign <файл> <secret.bin> <подпись.bin>\n  \
          verify <файл> <public.bin> <подпись.bin>\n  \
-         ratchet-demo"
+         ratchet-demo\n  \
+         threshold-demo\n  \
+         encrypt <файл> <пароль> <выход.kcr3>\n  \
+         decrypt <файл.kcr3> <пароль> <выход>"
     );
 }
 
@@ -120,6 +127,21 @@ fn run(args: &[String]) -> Result<()> {
             Ok(())
         }
         "ratchet-demo" => ratchet_demo(),
+        "threshold-demo" => threshold_demo(),
+        "encrypt" if args.len() >= 5 => {
+            let data = read(&args[2])?;
+            let pkt = encrypt_with_password(&data, &args[3], DEFAULT_ITERATIONS, b"")?;
+            write(&args[4], &pkt)?;
+            println!("зашифровано {} Б -> {}", data.len(), args[4]);
+            Ok(())
+        }
+        "decrypt" if args.len() >= 5 => {
+            let data = read(&args[2])?;
+            let out = decrypt_with_password(&data, &args[3], b"")?;
+            write(&args[4], &out)?;
+            println!("расшифровано {} Б -> {}", out.len(), args[4]);
+            Ok(())
+        }
         "kem-keygen" if args.len() >= 4 => {
             let kp = HybridKeyPair::generate();
             write(&args[2], &kp.secret_seed())?;
@@ -186,6 +208,23 @@ fn run(args: &[String]) -> Result<()> {
             err(&format!("неизвестная команда: {other}"))
         }
     }
+}
+
+fn threshold_demo() -> Result<()> {
+    println!("Порог 3-из-5: DKG (Pedersen) + Feldman VSS + Ristretto255");
+    let out = dkg(3, 5).map_err(CryptError)?;
+    println!("  узлов: {}, обязательств: {}", out.shares.len(), out.commitments.len());
+    let subset_a = [out.shares[0].clone(), out.shares[1].clone(), out.shares[4].clone()];
+    let subset_b = [out.shares[1].clone(), out.shares[2].clone(), out.shares[3].clone()];
+    let ka = reconstruct_key(&subset_a).map_err(CryptError)?;
+    let kb = reconstruct_key(&subset_b).map_err(CryptError)?;
+    let two = [out.shares[0].clone(), out.shares[1].clone()];
+    let k2 = reconstruct_key(&two).map_err(CryptError)?;
+    println!("  узлы 1,2,5 -> ключ {}", hex::encode(&ka[..8]));
+    println!("  узлы 2,3,4 -> ключ {}", hex::encode(&kb[..8]));
+    println!("  одинаковые: {}", ka == kb);
+    println!("  только 2 доли -> другой ключ: {}", k2 != ka);
+    Ok(())
 }
 
 fn main() -> ExitCode {
