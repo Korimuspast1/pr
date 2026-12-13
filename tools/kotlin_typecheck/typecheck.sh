@@ -60,6 +60,7 @@ else
     -not -path '*/ui/scan/ScanOverlay.kt' \
     -not -path '*/ui/viewer/ViewerScreen.kt' \
     -not -path '*/ui/settings/*' \
+    -not -path '*/ui/license/*' \
     -not -path '*/ui/navigation/*' \
     -not -path '*/ui/theme/*' \
     -not -name 'MainActivity.kt')

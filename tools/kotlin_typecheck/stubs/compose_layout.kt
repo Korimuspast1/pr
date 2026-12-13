@@ -40,6 +40,25 @@ class Arrangement() {
 }
 
 @Composable fun Box(modifier: Modifier = Modifier.INSTANCE, contentAlignment: Alignment = Alignment.TopStart, content: @Composable () -> Unit) {}
-@Composable fun Column(modifier: Modifier = Modifier.INSTANCE, verticalArrangement: Arrangement = Arrangement.Top, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Composable () -> Unit) {}
-@Composable fun Row(modifier: Modifier = Modifier.INSTANCE, horizontalArrangement: Arrangement = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable () -> Unit) {}
+interface RowScope {
+    fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier = this
+}
+
+interface ColumnScope {
+    fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier = this
+}
+
+@Composable fun Column(
+    modifier: Modifier = Modifier.INSTANCE,
+    verticalArrangement: Arrangement = Arrangement.Top,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+    content: @Composable ColumnScope.() -> Unit,
+) {}
+
+@Composable fun Row(
+    modifier: Modifier = Modifier.INSTANCE,
+    horizontalArrangement: Arrangement = Arrangement.Start,
+    verticalAlignment: Alignment.Vertical = Alignment.Top,
+    content: @Composable RowScope.() -> Unit,
+) {}
 @Composable fun Spacer(modifier: Modifier) {}

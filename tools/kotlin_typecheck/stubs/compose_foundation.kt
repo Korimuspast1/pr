@@ -39,3 +39,7 @@ object LazyListScope
 
 fun LazyListScope.item(content: @Composable () -> Unit) {}
 fun <T> LazyListScope.items(items: List<T>, itemContent: @Composable (T) -> Unit) {}
+
+class ScrollState { var value: Int = 0 }
+fun Modifier.verticalScroll(state: ScrollState): Modifier = this
+@Composable fun rememberScrollState(initial: Int = 0): ScrollState = ScrollState()

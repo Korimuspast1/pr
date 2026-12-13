@@ -5,6 +5,53 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/**
+ * The APK certificate pin has to exist *before* the native build compiles
+ * guard/attest.cpp. Priority:
+ *   1. MONOSCAN_CERT_SHA256   (CI secret: SHA-256 of the release certificate)
+ *   2. MONOSCAN_KEYSTORE      (local release build: hash the keystore's cert)
+ *   3. no pin                 (debug builds: trust-on-first-use at runtime)
+ */
+val pinHeader = layout.projectDirectory.file(
+    "src/main/cpp/guard/include/mscan_gate/pin.generated.h",
+)
+
+val generateCertPin by tasks.registering(Exec::class) {
+    group = "guard"
+    description = "Writes the XOR-masked APK certificate pin for libscanner_guard."
+    val certSha = System.getenv("MONOSCAN_CERT_SHA256")
+    val keystore = System.getenv("MONOSCAN_KEYSTORE")
+    val alias = System.getenv("MONOSCAN_KEY_ALIAS")
+    val storePass = System.getenv("MONOSCAN_KEYSTORE_PASSWORD")
+    val python = System.getenv("PYTHON") ?: "python3"
+    val root = rootProject.projectDir
+    commandLine(buildList {
+        add(python)
+        add("tools/license_server/gen_pin.py")
+        add("--out")
+        add(pinHeader.asFile.absolutePath)
+        if (!certSha.isNullOrBlank()) {
+            add("--sha256")
+            add(certSha)
+        } else if (!keystore.isNullOrBlank() && !alias.isNullOrBlank() && !storePass.isNullOrBlank()) {
+            add("--keystore")
+            add(keystore)
+            add("--alias")
+            add(alias)
+            add("--storepass")
+            add(storePass)
+        } else {
+            // No pin source: keep whatever CI generated (or the committed
+            // no-pin header) instead of clobbering a real pin.
+            add("--keep-if-exists")
+        }
+    })
+    workingDir(root)
+    inputs.property("certSha", certSha ?: "")
+    inputs.property("keystore", keystore ?: "")
+    outputs.file(pinHeader)
+}
+
 android {
     namespace = "com.scanner.app"
     compileSdk = 35
@@ -55,6 +102,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            isDebuggable = false
+            isJniDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -84,6 +133,16 @@ android {
         cmake {
             path = file("../CMakeLists.txt")
             version = "3.22.1"
+        }
+    }
+
+    // The native guard compiles pin.generated.h, so it must be written before
+    // the first CMake configure of a release build.
+    tasks.configureEach {
+        if (name.startsWith("configureCMake") || name.startsWith("buildCMake") ||
+            name == "preBuild"
+        ) {
+            dependsOn(generateCertPin)
         }
     }
 

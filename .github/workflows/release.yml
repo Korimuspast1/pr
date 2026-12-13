@@ -65,11 +65,43 @@ jobs:
       - name: Enable Gradle wrapper
         run: chmod +x ./gradlew
 
+      - name: Prepare release keystore and certificate pin
+        id: keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MONOSCAN_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.MONOSCAN_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MONOSCAN_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "keystore=$RUNNER_TEMP/release.jks" >> "$GITHUB_OUTPUT"
+            # Pin the certificate BEFORE the native build compiles it in.
+            python3 tools/license_server/gen_pin.py \
+              --keystore "$RUNNER_TEMP/release.jks" --alias "$KEY_ALIAS" --storepass "$KS_PASS"
+          else
+            # No project keystore: generate a throwaway one for this run and pin
+            # *its* certificate, so the pin check still exercises the real code
+            # path. Such an APK is installable and self-consistent, but is not
+            # upgradeable over a store build (different signer).
+            keytool -genkeypair -keystore "$RUNNER_TEMP/ci-release.jks" -storepass android \
+              -alias monoscan-ci -keypass android -keyalg RSA -keysize 3072 \
+              -validity 10000 -dname "CN=MonoScan CI,O=MonoScan,C=EE" >/dev/null 2>&1
+            echo "keystore=$RUNNER_TEMP/ci-release.jks" >> "$GITHUB_OUTPUT"
+            echo "ci_alias=monoscan-ci" >> "$GITHUB_OUTPUT"
+            echo "ci_pass=android" >> "$GITHUB_OUTPUT"
+            python3 tools/license_server/gen_pin.py \
+              --keystore "$RUNNER_TEMP/ci-release.jks" --alias monoscan-ci --storepass android
+            echo "::warning::No release keystore configured: signing with a per-run CI key and pinning its certificate"
+          fi
+
       - name: Build release APK
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon --console=plain :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ./gradlew --no-daemon --console=plain :app:assembleRelease \
+            2>&1 | tee "$RUNNER_TEMP/build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
             tail -n 40 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
@@ -86,6 +118,9 @@ jobs:
           KS_PASS: ${{ secrets.MONOSCAN_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.MONOSCAN_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.MONOSCAN_KEY_PASSWORD }}
+          PREPARED_KEYSTORE: ${{ steps.keystore.outputs.keystore }}
+          CI_ALIAS: ${{ steps.keystore.outputs.ci_alias }}
+          CI_PASS: ${{ steps.keystore.outputs.ci_pass }}
         run: |
           set -euo pipefail
           unsigned=$(ls app/build/outputs/apk/release/*-unsigned.apk 2>/dev/null | head -1 || true)
@@ -96,9 +131,11 @@ jobs:
 
           # Prefer the project signing key; fall back to a throwaway debug key so
           # a release is still installable. Document which one was used.
-          if [ -n "${KEYSTORE_BASE64:-}" ]; then
-            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            store="$RUNNER_TEMP/release.jks"; spass="$KS_PASS"; alias="$KEY_ALIAS"; kpass="$KEY_PASS"
+          if [ -n "${CI_ALIAS:-}" ]; then
+            store="$PREPARED_KEYSTORE"; spass="$CI_PASS"; alias="$CI_ALIAS"; kpass="$CI_PASS"
+            note="signed with a per-run CI key (no project keystore configured)"
+          elif [ -n "${PREPARED_KEYSTORE:-}" ]; then
+            store="$PREPARED_KEYSTORE"; spass="$KS_PASS"; alias="$KEY_ALIAS"; kpass="$KEY_PASS"
             note="signed with the project release key"
           else
             keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android \

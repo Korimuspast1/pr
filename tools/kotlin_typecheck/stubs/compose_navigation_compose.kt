@@ -22,6 +22,12 @@ class NavGraphBuilder {
     ) {}
 }
 
+fun NavGraphBuilder.composable(
+    route: String,
+    arguments: List<NavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {}
+
 @Composable
 fun NavHost(
     navController: NavHostController,

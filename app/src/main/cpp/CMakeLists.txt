@@ -42,8 +42,11 @@ if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebI
 endif()
 
 if(ANDROID)
+    # Licence guard (crypto + token verification + JNI facade).
+    add_subdirectory(guard)
+
     add_library(scanner_native SHARED jni_bridge.cpp)
-    target_link_libraries(scanner_native PRIVATE mscan_core android log)
+    target_link_libraries(scanner_native PRIVATE mscan_core scanner_guard android log)
     target_compile_options(scanner_native PRIVATE -Wall -Wextra)
     # 16 KB page size support (Android 15+).
     target_link_options(scanner_native PRIVATE "-Wl,-z,max-page-size=16384")

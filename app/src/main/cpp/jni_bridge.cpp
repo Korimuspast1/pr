@@ -15,6 +15,10 @@
 #include <thread>
 #include <vector>
 
+#include "mscan_gate/attest.h"
+#include "mscan_gate/guard_flags.h"
+#include "mscan_gate/stream.h"
+
 #include "mscan/export_manager.h"
 #include "mscan/finalizer.h"
 #include "mscan/keyframe_store.h"
@@ -47,6 +51,11 @@ const char* kNativeTag = kTag;
 
 struct SessionHandle {
     std::unique_ptr<mscan::ReconstructionSession> session;
+    // Only a ticket from the guard can produce this key; every depth frame is
+    // authenticated with it before the TSDF sees the data (see mscan_gate/stream.h).
+    msgate::StreamKey sessionKey{};
+    std::atomic<uint64_t> frameNonce{0};
+    std::atomic<bool> keyValid{false};
     mscan::Mesh previewMesh;
     mscan::PointCloud radarCloud;
     std::mutex previewMutex;
@@ -95,6 +104,18 @@ Java_com_scanner_app_nativebridge_NativeScanner_createSession(
     JNIEnv* env, jobject thiz, jstring sessionDirectory, jfloat voxelSize, jint gridDim,
     jfloat originX, jfloat originY, jfloat originZ) {
     (void)thiz;
+    // Licence gate. The guard only issues a ticket after the token verified,
+    // the certificate pin matched and the environment probes were clean, and
+    // the ticket is the only way to obtain the frame key below. A repackaged
+    // APK cannot patch its way past this: it would also have to forge an
+    // Ed25519 signature from the licence server.
+    auto* handle = new SessionHandle();
+    if (!msgate::beginScannerSession(handle->sessionKey)) {
+        delete handle;
+        return 0;
+    }
+    handle->keyValid.store(true);
+
     mscan::SessionConfig config;
     config.sessionDirectory = toString(env, sessionDirectory);
     config.tsdf.voxelSize = voxelSize;
@@ -104,7 +125,6 @@ Java_com_scanner_app_nativebridge_NativeScanner_createSession(
     // surfaces on phone-grade depth (ToF / stereo + ML).
     config.tsdf.truncationVoxels = 4.f;
     config.tsdf.maxDepth = 5.0f;
-    auto* handle = new SessionHandle();
     handle->session = std::make_unique<mscan::ReconstructionSession>(config);
     return static_cast<jlong>(reinterpret_cast<intptr_t>(handle));
 }
@@ -114,7 +134,11 @@ Java_com_scanner_app_nativebridge_NativeScanner_destroySession(JNIEnv* env, jobj
                                                                jlong handle) {
     (void)env;
     (void)thiz;
-    delete handleOf(handle);
+    SessionHandle* h = handleOf(handle);
+    if (h == nullptr) return;
+    msgate::secureZero(h->sessionKey.data(), h->sessionKey.size());
+    h->keyValid.store(false);
+    delete h;
 }
 
 JNIEXPORT void JNICALL
@@ -138,18 +162,109 @@ Java_com_scanner_app_nativebridge_NativeScanner_stopSession(JNIEnv* env, jobject
     if (h != nullptr) h->session->stop();
 }
 
+/**
+ * Hands out the next frame nonce. Kept as a separate call so Kotlin can seal
+ * the buffer with the same counter value the engine will verify against.
+ */
+JNIEXPORT jlong JNICALL
+Java_com_scanner_app_nativebridge_NativeScanner_frameNonce(JNIEnv* env, jobject thiz, jlong handle) {
+    (void)env;
+    (void)thiz;
+    SessionHandle* h = handleOf(handle);
+    if (h == nullptr || !h->keyValid.load(std::memory_order_acquire)) return -1;
+    return static_cast<jlong>(h->frameNonce.fetch_add(1, std::memory_order_acq_rel));
+}
+
+/**
+ * Authentication tag (32 bytes) over `count` floats of a depth buffer.
+ *
+ * Kotlin calls this before sealing so the engine can reject a buffer that was
+ * modified between the two JNI calls (or replayed with another nonce). The key
+ * never leaves this library.
+ */
+JNIEXPORT jbyteArray JNICALL
+Java_com_scanner_app_nativebridge_NativeScanner_frameTag(JNIEnv* env, jobject thiz, jlong handle,
+                                                         jlong nonce, jfloatArray data,
+                                                         jint count) {
+    (void)thiz;
+    SessionHandle* h = handleOf(handle);
+    if (h == nullptr || !h->keyValid.load(std::memory_order_acquire)) return nullptr;
+    if (data == nullptr || count <= 0 || env->GetArrayLength(data) < count) return nullptr;
+
+    std::vector<float> buffer(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(data, 0, count, buffer.data());
+    const msgate::StreamKey key = h->sessionKey;
+    const auto tag = msgate::streamTag(key, static_cast<uint64_t>(nonce), buffer.data(),
+                                       buffer.size() * sizeof(float));
+    msgate::secureZero(buffer.data(), buffer.size() * sizeof(float));
+
+    jbyteArray out = env->NewByteArray(32);
+    if (out != nullptr) {
+        env->SetByteArrayRegion(out, 0, 32, reinterpret_cast<const jbyte*>(tag.data()));
+    }
+    return out;
+}
+
+/** Encrypts `count` floats in place (returns the ciphertext copy). */
+JNIEXPORT jfloatArray JNICALL
+Java_com_scanner_app_nativebridge_NativeScanner_frameSeal(JNIEnv* env, jobject thiz, jlong handle,
+                                                          jlong nonce, jfloatArray data,
+                                                          jint count) {
+    (void)thiz;
+    SessionHandle* h = handleOf(handle);
+    if (h == nullptr || !h->keyValid.load(std::memory_order_acquire)) return nullptr;
+    if (data == nullptr || count <= 0 || env->GetArrayLength(data) < count) return nullptr;
+
+    std::vector<float> buffer(static_cast<size_t>(count));
+    env->GetFloatArrayRegion(data, 0, count, buffer.data());
+    const msgate::StreamKey key = h->sessionKey;
+    msgate::streamXorFloats(key, static_cast<uint64_t>(nonce), buffer.data(), buffer.size());
+
+    jfloatArray out = env->NewFloatArray(count);
+    if (out != nullptr) env->SetFloatArrayRegion(out, 0, count, buffer.data());
+    msgate::secureZero(buffer.data(), buffer.size() * sizeof(float));
+    return out;
+}
+
+/**
+ * Entry point behind NativeScanner.addDepthFrame(): the Kotlin wrapper has
+ * already sealed the buffer and produced the tag with frameSeal()/frameTag().
+ * Rejecting here means the frame never reaches the TSDF.
+ */
 JNIEXPORT jboolean JNICALL
-Java_com_scanner_app_nativebridge_NativeScanner_addDepthFrame(
+Java_com_scanner_app_nativebridge_NativeScanner_addDepthFrameSealed(
     JNIEnv* env, jobject thiz, jlong handle, jfloatArray depth, jint width, jint height,
     jfloat fx, jfloat fy, jfloat cx, jfloat cy, jfloatArray pose, jdouble timestampSeconds,
-    jbyteArray rgba, jint colorWidth, jint colorHeight) {
+    jlong nonce, jbyteArray tag, jbyteArray rgba, jint colorWidth, jint colorHeight) {
     (void)thiz;
     SessionHandle* h = handleOf(handle);
     if (h == nullptr || depth == nullptr) return JNI_FALSE;
     if (env->GetArrayLength(depth) < width * height) return JNI_FALSE;
 
+    // Frames arrive encrypted and tagged (see NativeScanner.kt). Without the
+    // ticket-derived key the keystream is wrong and integration would produce
+    // garbage; the tag makes that failure explicit and cheap to detect.
+    if (!h->keyValid.load(std::memory_order_acquire)) return JNI_FALSE;
+    if (tag == nullptr || env->GetArrayLength(tag) != 32) return JNI_FALSE;
+    if (nonce < 0) return JNI_FALSE;
+
     std::vector<float> depthCopy(static_cast<size_t>(width) * height);
     env->GetFloatArrayRegion(depth, 0, width * height, depthCopy.data());
+
+    const msgate::StreamKey key = h->sessionKey;
+    // Decrypt, then check the tag over the recovered plaintext: a buffer that
+    // was altered between frameTag() and here produces a different plaintext
+    // and is rejected before the TSDF ever sees it.
+    msgate::streamXorFloats(key, static_cast<uint64_t>(nonce), depthCopy.data(),
+                            depthCopy.size());
+    std::array<uint8_t, 32> expected{};
+    env->GetByteArrayRegion(tag, 0, 32, reinterpret_cast<jbyte*>(expected.data()));
+    const auto actual = msgate::streamTag(key, static_cast<uint64_t>(nonce), depthCopy.data(),
+                                          depthCopy.size() * sizeof(float));
+    if (!msgate::streamTagEquals(expected, actual)) {
+        msgate::secureZero(depthCopy.data(), depthCopy.size() * sizeof(float));
+        return JNI_FALSE;
+    }
 
     std::vector<uint8_t> color;
     const uint8_t* colorPtr = nullptr;

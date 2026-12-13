@@ -6,7 +6,12 @@ open class NavHostController {
     fun popBackStack(): Boolean = true
 }
 
-class NavOptionsBuilder { fun popUpTo(route: String) {} }
+class NavOptionsBuilder {
+    fun popUpTo(route: String) {}
+    fun popUpTo(route: String, builder: PopUpToBuilder.() -> Unit) {}
+}
+
+class PopUpToBuilder { var inclusive: Boolean = false }
 
 class NavType<T> {
     companion object { @JvmStatic val StringType: NavType<String> = NavType() }

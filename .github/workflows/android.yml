@@ -47,10 +47,22 @@ jobs:
           done
           exit "$status"
 
+  guard-tests:
+    name: Licence guard (host tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S tools/guard_tests -B build-guard
+      - name: Build
+        run: cmake --build build-guard -j "$(nproc)"
+      - name: Run guard test-suite (crypto, licence, attest, session)
+        run: ./build-guard/guard_tests
+
   assemble:
     name: Assemble debug APK
     runs-on: ubuntu-latest
-    needs: native-core-tests
+    needs: [native-core-tests, guard-tests]
     steps:
       - uses: actions/checkout@v4
 

@@ -5,8 +5,27 @@ open class Context {
     open val resources: android.content.res.Resources get() = throw UnsupportedOperationException()
     open val filesDir: java.io.File get() = java.io.File("/tmp")
     fun getSystemService(name: String): Any? = null
+    fun getSharedPreferences(name: String, mode: Int): SharedPreferences = SharedPreferences()
     val applicationContext: Context get() = this
-    companion object { const val SENSOR_SERVICE: String = "sensor" }
+    companion object {
+        const val SENSOR_SERVICE: String = "sensor"
+        const val MODE_PRIVATE: Int = 0
+    }
+}
+
+class SharedPreferences {
+    fun getString(key: String, defValue: String?): String? = defValue
+    fun getLong(key: String, defValue: Long): Long = defValue
+    fun getBoolean(key: String, defValue: Boolean): Boolean = defValue
+    fun edit(): Editor = Editor()
+
+    class Editor {
+        fun putString(key: String, value: String?): Editor = this
+        fun putLong(key: String, value: Long): Editor = this
+        fun putBoolean(key: String, value: Boolean): Editor = this
+        fun apply() {}
+        fun commit(): Boolean = true
+    }
 }
 
 open class Intent {
