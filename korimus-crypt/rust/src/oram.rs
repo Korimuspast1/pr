@@ -64,7 +64,7 @@ impl PathOram {
 
         // 1) читаем весь путь в stash
         for &node in &path {
-            for slot in self.buckets[node].iter_mut() {
+            for slot in &mut self.buckets[node] {
                 if let Some(b) = slot.take() {
                     self.stash.push(b);
                 }

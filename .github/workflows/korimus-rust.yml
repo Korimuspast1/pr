@@ -245,6 +245,8 @@ jobs:
     name: WASM sandbox build (wasm32)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RUSTFLAGS: --cfg getrandom_backend="wasm_js"
     defaults:
       run:
         working-directory: korimus-crypt/rust
