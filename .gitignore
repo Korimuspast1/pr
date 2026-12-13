@@ -33,3 +33,6 @@ __out__/
 release.jks
 *.jks
 *.keystore
+
+# ---- Rust (Korimus Crypt) ----
+korimus-crypt/rust/target/

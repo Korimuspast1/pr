@@ -1,0 +1,31 @@
+[package]
+name = "korimus-crypt"
+version = "2.0.0"
+edition = "2021"
+description = "KORIMUS CRYPT v2 — Rust, quantum-resistant: ChaCha20-Poly1305 + X25519 + hash-based PQ signatures (replaces ECDSA) + lattice KEM"
+license = "MIT"
+readme = "README.md"
+
+[dependencies]
+# Аудитированные крейты RustCrypto — те же примитивы, что в libsodium/age, но на Rust.
+# В песочнице без интернета они не соберутся, поэтому сборка — через GitHub Actions
+# (там полный интернет, см. ../../.github/workflows/korimus-rust.yml).
+sha2 = "0.10"
+hmac = "0.12"
+hkdf = "0.12"
+pbkdf2 = "0.12"
+chacha20poly1305 = "0.10"
+x25519-dalek = { version = "2", features = ["static_secrets"] }
+rand = "0.8"
+base64 = "0.22"
+hex = "0.4"
+zeroize = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+# только для тестов/примеров
+rand = "0.8"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

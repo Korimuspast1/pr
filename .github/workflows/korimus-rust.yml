@@ -1,0 +1,102 @@
+name: Korimus Crypt (Rust)
+
+# Rust собирается здесь, в GitHub Actions, где есть полный интернет:
+# rustup + crates.io доступны, в локальной песочнице — нет.
+# Локально: cargo build --release (нужен Rust 1.70+ и интернет для крейтов).
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "korimus-crypt/rust/**"
+      - ".github/workflows/korimus-rust.yml"
+  pull_request:
+    paths:
+      - "korimus-crypt/rust/**"
+      - ".github/workflows/korimus-rust.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: korimus-rust-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: Rust build + test + demo
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: korimus-crypt/rust
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: korimus-crypt/rust
+
+      - name: cargo fmt --check (non-blocking)
+        run: cargo fmt --check || echo "::warning::cargo fmt differs — run 'cargo fmt' locally"
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets
+
+      - name: cargo test (debug)
+        run: cargo test --verbose
+
+      - name: cargo test (release)
+        run: cargo test --release --verbose
+
+      - name: cargo build --release
+        run: cargo build --release
+
+      - name: Run demo
+        run: ./target/release/korimus-crypt demo
+
+      - name: Run compare (ECDSA vs PQ)
+        run: ./target/release/korimus-crypt compare
+
+      - name: File roundtrip (encrypt/decrypt)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "secret quantum message" > /tmp/msg.txt
+          ./target/release/korimus-crypt encrypt /tmp/msg.txt "test-password-123" /tmp/msg.kcr
+          ./target/release/korimus-crypt decrypt /tmp/msg.kcr "test-password-123" /tmp/msg.out
+          diff /tmp/msg.txt /tmp/msg.out
+          echo "file roundtrip OK"
+
+      - name: PQ sign/verify roundtrip
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "important document" > /tmp/doc.txt
+          ./target/release/korimus-crypt pq-keygen /tmp/pq-secret.bin /tmp/pq-public.bin
+          ./target/release/korimus-crypt pq-sign /tmp/doc.txt /tmp/pq-secret.bin /tmp/doc.sig /tmp/pq-secret2.bin
+          ./target/release/korimus-crypt pq-verify /tmp/doc.txt /tmp/pq-public.bin /tmp/doc.sig
+          echo "PQ sign/verify OK"
+
+      - name: PQ-KEM roundtrip
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./target/release/korimus-crypt kem-keygen /tmp/kem-public.bin /tmp/kem-secret.bin
+          ./target/release/korimus-crypt kem-encaps /tmp/kem-public.bin /tmp/kem-ct.bin /tmp/kem-ss1.bin
+          ./target/release/korimus-crypt kem-decaps /tmp/kem-secret.bin /tmp/kem-ct.bin /tmp/kem-ss2.bin
+          cmp /tmp/kem-ss1.bin /tmp/kem-ss2.bin
+          echo "PQ-KEM OK"
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: korimus-crypt-linux-x86_64
+          path: korimus-crypt/rust/target/release/korimus-crypt
+          if-no-files-found: error
