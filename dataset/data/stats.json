@@ -1,0 +1,114 @@
+{
+  "generated_at": "2026-12-13T07:42:46+00:00",
+  "total": {
+    "records": 300144,
+    "words": 53116123,
+    "chars": 346648626
+  },
+  "by_lang": {
+    "en": {
+      "records": 191356,
+      "words": 28687588,
+      "chars": 176445757
+    },
+    "ru": {
+      "records": 108788,
+      "words": 24428535,
+      "chars": 170202869
+    }
+  },
+  "by_source": {
+    "alpaca": {
+      "records": 52002,
+      "words": 3274953,
+      "chars": 20341906
+    },
+    "gutenberg": {
+      "records": 1449,
+      "words": 2135242,
+      "chars": 11721878
+    },
+    "inaugural": {
+      "records": 126,
+      "words": 140987,
+      "chars": 823709
+    },
+    "shakespeare": {
+      "records": 135,
+      "words": 191252,
+      "chars": 1099921
+    },
+    "squad": {
+      "records": 60000,
+      "words": 7945053,
+      "chars": 49432230
+    },
+    "synthetic": {
+      "records": 177260,
+      "words": 30000316,
+      "chars": 200855242
+    },
+    "rubq": {
+      "records": 2910,
+      "words": 214772,
+      "chars": 1559574
+    },
+    "rubq_wiki": {
+      "records": 2384,
+      "words": 3000673,
+      "chars": 21785980
+    },
+    "ruslit": {
+      "records": 3878,
+      "words": 6212875,
+      "chars": 39028186
+    }
+  },
+  "by_type": {
+    "instruct": {
+      "records": 84072,
+      "words": 4520005,
+      "chars": 28473109
+    },
+    "prose": {
+      "records": 105675,
+      "words": 39194260,
+      "chars": 259407514
+    },
+    "qa": {
+      "records": 89303,
+      "words": 8701999,
+      "chars": 54567591
+    },
+    "dialog": {
+      "records": 21094,
+      "words": 699859,
+      "chars": 4200412
+    }
+  },
+  "unique_tokens_approx": {
+    "en": 302285,
+    "ru": 850691
+  },
+  "build_counts": {
+    "ruslit_records_words": 6212875,
+    "nltk_gutenberg_words": 2135242,
+    "nltk_shakespeare_words": 191252,
+    "nltk_inaugural_words": 140987,
+    "squad_qa": 60000,
+    "alpaca_records": 52002,
+    "rubq_qa_paragraph_words": [
+      2910,
+      3000673
+    ],
+    "synthetic_en_records": 77644,
+    "synthetic_ru_records": 99616
+  },
+  "files": {
+    "en.jsonl.gz": 36552696,
+    "ru.jsonl.gz": 50917965,
+    "sample_en.txt": 15681,
+    "sample_ru.txt": 38701,
+    "stats.json": 2327
+  }
+}
