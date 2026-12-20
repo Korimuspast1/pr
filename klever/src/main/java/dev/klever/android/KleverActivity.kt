@@ -175,7 +175,9 @@ class KleverActivity : Activity() {
         val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val version = runCatching {
             val info = packageManager.getPackageInfo(packageName, 0)
-            "${info.versionName} (${info.longVersionCode})"
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode
+            else info.versionCode.toLong()
+            "${info.versionName} ($code)"
         }.getOrDefault("?")
         val webview = runCatching {
             val info = packageManager.getPackageInfo("com.google.android.webview", 0)
@@ -203,7 +205,7 @@ class KleverActivity : Activity() {
             setPadding(dp(18), dp(28), dp(18), dp(18))
         }
         column.addView(TextView(this).apply {
-            text = "Клевер не запустился"
+            this.text = "Клевер не запустился"
             setTextColor(Color.WHITE)
             textSize = 20f
             setTypeface(typeface, Typeface.BOLD)
@@ -231,7 +233,7 @@ class KleverActivity : Activity() {
         }
         fun action(label: String, run: () -> Unit) {
             row.addView(Button(this).apply {
-                text = label
+                this.text = label
                 textSize = 13f
                 isAllCaps = false
                 setOnClickListener { run() }
