@@ -18,6 +18,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
@@ -85,6 +86,8 @@ class KleverActivity : Activity() {
 
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var pendingUrl: String? = null
+    private var customView: View? = null
+    private var customCallback: WebChromeClient.CustomViewCallback? = null
 
     val wallpaper: File
         get() = File(profile, "wallpaper.jpg")
@@ -221,6 +224,47 @@ class KleverActivity : Activity() {
         full = on
         place()
         send(JSONObject().put("full", on))
+    }
+
+    /** Полноэкранное видео со страницы: тот же приём, что у WebView2. */
+    fun showCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (customView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        customView = view
+        customCallback = callback
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+        content.visibility = View.GONE
+        shell.visibility = View.GONE
+        immersive(true)
+    }
+
+    fun hideCustomView() {
+        val view = customView ?: return
+        root.removeView(view)
+        customView = null
+        customCallback?.onCustomViewHidden()
+        customCallback = null
+        content.visibility = View.VISIBLE
+        shell.visibility = View.VISIBLE
+        immersive(false)
+    }
+
+    private fun immersive(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            if (on) controller.hide(WindowInsets.Type.systemBars())
+            else controller.show(WindowInsets.Type.systemBars())
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (on) {
+                View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            } else {
+                View.SYSTEM_UI_FLAG_VISIBLE
+            }
+        }
     }
 
     // — мост оболочки —
@@ -530,6 +574,10 @@ class KleverActivity : Activity() {
     // — системная кнопка «Назад» —
 
     override fun onBackPressed() {
+        if (customView != null) {
+            hideCustomView()
+            return
+        }
         if (full) {
             setFullscreen(false)
             return

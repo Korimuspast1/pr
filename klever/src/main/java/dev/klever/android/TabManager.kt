@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.util.Base64
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -450,6 +451,14 @@ class TabManager(private val app: KleverActivity) {
 
         override fun onPermissionRequest(request: android.webkit.PermissionRequest) {
             request.deny()
+        }
+
+        override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+            app.showCustomView(view, callback)
+        }
+
+        override fun onHideCustomView() {
+            app.hideCustomView()
         }
     }
 

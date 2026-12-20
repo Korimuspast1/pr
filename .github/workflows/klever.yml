@@ -68,7 +68,7 @@ jobs:
           for apk in klever/build/outputs/apk/debug/*.apk klever/build/outputs/apk/release/*.apk; do
             [ -f "$apk" ] || continue
             echo "::notice::$(basename "$apk") — $(du -h "$apk" | cut -f1)"
-            unzip -l "$apk" | grep -E 'assets/klever/(ui/index.html|filters/rules.gz)' | sed 's/^/::notice::/'
+            unzip -l "$apk" | grep -E 'assets/klever/(ui/index.html|ui/phone.css|ui/boot.js|filters/rules.gz|filters/hide.css)' | sed 's/^/::notice::/'
           done
 
       - name: Upload APK

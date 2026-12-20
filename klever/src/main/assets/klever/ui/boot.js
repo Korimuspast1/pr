@@ -4,6 +4,16 @@
    На Android тот же протокол сообщений обслуживает JavascriptInterface
    KleverNative, поэтому интерфейс остаётся без изменений. */
 (function(){
+ // Старые версии Android System WebView не знают эти функции, а оболочка
+ // пользуется ими как в настольной версии.
+ if(typeof structuredClone!=="function"){
+  window.structuredClone=function(value){
+   return value===undefined?undefined:JSON.parse(JSON.stringify(value));
+  };
+ }
+ if(typeof Object.hasOwn!=="function"){
+  Object.hasOwn=function(target,key){return Object.prototype.hasOwnProperty.call(target,key)};
+ }
  const listeners=[];
  const bridge={
   postMessage(message){
