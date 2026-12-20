@@ -2,11 +2,14 @@ package dev.klever.android
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
@@ -25,12 +28,19 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebViewDatabase
 import android.webkit.JavascriptInterface
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.text.SimpleDateFormat
 import java.util.ArrayDeque
+import java.util.Date
+import java.util.Locale
 
 /**
  * Клевер для телефона: оболочка на HTML/CSS/JS из настольной версии плюс
@@ -105,7 +115,23 @@ class KleverActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installCrashCatcher()
         super.onCreate(savedInstanceState)
+        lastCrash()?.let { report ->
+            showCrashReport(report)
+            return
+        }
+        try {
+            start()
+        } catch (error: Throwable) {
+            // Запуск развалился: показать причину вместо белого экрана и закрытия.
+            val text = describe(error)
+            runCatching { crashFile().writeText(text) }
+            showCrashReport(text)
+        }
+    }
+
+    private fun start() {
         profile = File(filesDir, "profile").apply { mkdirs() }
         prefs = Prefs(File(profile, "browser.json")).also { it.load() }
         document = ShellDocument.build(this)
@@ -125,6 +151,111 @@ class KleverActivity : Activity() {
         intent?.data?.let { openFromIntent(it) }
         shell.loadUrl(ShellDocument.HOME)
     }
+
+    // — отчёт о сбое —
+
+    private fun crashFile(): File = File(File(filesDir, "profile").apply { mkdirs() }, "last-crash.txt")
+
+    private fun lastCrash(): String? = try {
+        val file = crashFile()
+        if (file.exists() && file.length() > 0) file.readText() else null
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun installCrashCatcher() {
+        val fallback = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { crashFile().writeText(describe(error, thread.name)) }
+            fallback?.uncaughtException(thread, error)
+        }
+    }
+
+    private fun describe(error: Throwable, thread: String = Thread.currentThread().name): String {
+        val now = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+        val version = runCatching {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            "${info.versionName} (${info.longVersionCode})"
+        }.getOrDefault("?")
+        val webview = runCatching {
+            val info = packageManager.getPackageInfo("com.google.android.webview", 0)
+            info.versionName ?: "?"
+        }.getOrDefault("?")
+        val trace = error.stackTraceToString()
+        return buildString {
+            append("Когда: ").append(now).append('\n')
+            append("Устройство: ").append(Build.MANUFACTURER).append(' ').append(Build.MODEL)
+            append(", Android ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n")
+            append("WebView: ").append(webview).append('\n')
+            append("Клевер: ").append(version).append('\n')
+            append("Поток: ").append(thread).append('\n')
+            append("Ошибка: ").append(error.javaClass.name)
+            error.message?.let { append(": ").append(it) }
+            append("\n\n").append(trace)
+        }
+    }
+
+    private fun showCrashReport(text: String) {
+        val dark = Color.rgb(14, 23, 30)
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(dark)
+            setPadding(dp(18), dp(28), dp(18), dp(18))
+        }
+        column.addView(TextView(this).apply {
+            text = "Клевер не запустился"
+            setTextColor(Color.WHITE)
+            textSize = 20f
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        column.addView(TextView(this).apply {
+            this.text = "Причина внизу. Отправьте этот текст, чтобы её исправить."
+            setTextColor(Color.parseColor("#9FB6CC"))
+            textSize = 13f
+            setPadding(0, dp(6), 0, dp(10))
+        })
+        column.addView(ScrollView(this).apply {
+            addView(TextView(this@KleverActivity).apply {
+                this.text = text
+                setTextColor(Color.parseColor("#D7E5F2"))
+                textSize = 11.5f
+                typeface = Typeface.MONOSPACE
+                setTextIsSelectable(true)
+                setPadding(0, dp(8), 0, dp(8))
+            })
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        })
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(10), 0, 0)
+        }
+        fun action(label: String, run: () -> Unit) {
+            row.addView(Button(this).apply {
+                text = label
+                textSize = 13f
+                isAllCaps = false
+                setOnClickListener { run() }
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) }
+            })
+        }
+        action("Поделиться") {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            runCatching { startActivity(Intent.createChooser(send, "Отправить отчёт")) }
+        }
+        action("Копировать") {
+            val clip = getSystemService(ClipboardManager::class.java)
+            clip?.setPrimaryClip(ClipData.newPlainText("Клевер", text))
+            android.widget.Toast.makeText(this, "Текст скопирован", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        action("Запустить снова") {
+            runCatching { crashFile().delete() }
+            recreate()
+        }
+        column.addView(row)
+        setContentView(column)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun openFromIntent(uri: Uri) {
         if (!TabManager.isWeb(uri)) return

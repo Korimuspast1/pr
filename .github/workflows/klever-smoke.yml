@@ -66,27 +66,15 @@ jobs:
           disable-animations: true
           emulator-options: >-
             -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: |
-            mkdir -p smoke
-            adb install -r klever/build/outputs/apk/debug/*.apk | tee smoke/install.txt
-            adb logcat -c || true
-            adb shell am start -W -n dev.klever.android/.KleverActivity | tee smoke/start.txt
-            sleep 18
-            echo "pid: $(adb shell pidof dev.klever.android)" | tee -a smoke/start.txt
-            adb exec-out screencap -p > smoke/app.png || true
-            adb logcat -d -v threadtime > smoke/full.log || true
-            adb shell dumpsys activity activities > smoke/activities.txt || true
-            adb logcat -d -v threadtime \
-              | grep -E "AndroidRuntime|FATAL|DEBUG|dev\.klever\.android|chromium|cr_|Klever|WebView" \
-              > smoke/logcat.txt || true
-            wc -l smoke/logcat.txt
+          script: bash klever/smoke.sh
 
       - name: Summarise crash
         if: always()
         shell: bash
         run: |
+          ls -R smoke 2>/dev/null || true
           log=smoke/logcat.txt
-          [ -f "$log" ] || { echo "::warning::logcat не собран"; exit 0; }
+          [ -f "$log" ] || { echo "::warning::logcat не собран"; cat smoke/start.txt 2>/dev/null | head -n 30 || true; exit 0; }
           echo "--- start ---"; cat smoke/start.txt 2>/dev/null || true
           if grep -q "FATAL EXCEPTION" "$log"; then
             echo "::error::Приложение падает при запуске"
@@ -102,9 +90,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -f smoke/logcat.txt ] || exit 0
           number=$(gh pr list --repo "${{ github.repository }}" --head "${{ github.ref_name }}" \
-            --state open --json number -q '.[0].number' 2>/dev/null || true)
+            --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          echo "PR: ${number:-нет}"
           [ -n "$number" ] || { echo "нет открытого PR — лог только в артефакте"; exit 0; }
           {
             echo "### Запуск в эмуляторе: ${{ github.sha }}"
@@ -113,10 +101,16 @@ jobs:
             cat smoke/start.txt 2>/dev/null | head -n 20
             echo '```'
             echo
+            echo "#### Запуск"
+            echo
+            echo '```'
+            tail -c 4000 smoke/start.txt 2>/dev/null || true
+            echo '```'
+            echo
             echo "#### logcat"
             echo
             echo '```'
-            tail -c 40000 smoke/logcat.txt
+            tail -c 40000 smoke/logcat.txt 2>/dev/null || tail -c 40000 smoke/full.log 2>/dev/null || echo "лог не собран"
             echo '```'
           } > smoke/comment.md
           gh pr comment "$number" --repo "${{ github.repository }}" --body-file smoke/comment.md
