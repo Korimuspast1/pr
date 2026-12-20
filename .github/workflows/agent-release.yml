@@ -67,7 +67,11 @@ jobs:
           ./gradlew --no-daemon --console=plain :agent:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 60 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+            grep -E "^e: |error:|FAILURE|What went wrong|Caused by|Execution failed" "$RUNNER_TEMP/build.log" \
+              | tail -n 100 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
+            tail -n 25 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
               printf '::error::%s\n' "$line"
             done
           fi
