@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "MonoScan3D"
 include(":app")
+include(":agent")

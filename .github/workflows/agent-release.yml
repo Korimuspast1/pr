@@ -1,0 +1,149 @@
+name: Build PhoneAgent APK
+
+on:
+  push:
+    branches: ["arena/**", "main"]
+    paths:
+      - "agent/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradlew"
+      - ".github/workflows/agent-release.yml"
+  pull_request:
+    paths:
+      - "agent/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradlew"
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Опубликовать GitHub-release"
+        type: boolean
+        default: false
+      tag:
+        description: "Тег релиза (например, phoneagent-v1.0.0)"
+        required: false
+        default: "phoneagent-v1.0.0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: phoneagent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Assemble + sign release APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable Gradle wrapper
+        run: chmod +x ./gradlew
+
+      - name: Build release APK
+        shell: bash
+        run: |
+          set +e
+          ./gradlew --no-daemon --console=plain :agent:assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 60 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
+
+      - name: Sign APK
+        id: sign
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PHONEAGENT_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.PHONEAGENT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PHONEAGENT_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PHONEAGENT_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          unsigned=$(ls agent/build/outputs/apk/release/*-unsigned.apk 2>/dev/null | head -1 || true)
+          if [ -z "$unsigned" ]; then
+            unsigned=$(ls agent/build/outputs/apk/release/*.apk | head -1)
+          fi
+          echo "input apk: $unsigned"
+
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/phoneagent.jks"
+            store="$RUNNER_TEMP/phoneagent.jks"; spass="$KS_PASS"; alias="$KEY_ALIAS"; kpass="$KEY_PASS"
+            note="signed with the project release key"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/debug.jks" -storepass android \
+              -alias phoneagent -keypass android -keyalg RSA -keysize 2048 \
+              -validity 10000 -dname "CN=PhoneAgent CI,O=PhoneAgent,C=DE" >/dev/null 2>&1
+            store="$RUNNER_TEMP/debug.jks"; spass=android; alias=phoneagent; kpass=android
+            note="signed with an ephemeral CI key (no project keystore configured)"
+          fi
+
+          out="agent/build/outputs/apk/release/PhoneAgent.apk"
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          "${bt}apksigner" sign --ks "$store" --ks-pass "pass:$spass" \
+            --ks-key-alias "$alias" --key-pass "pass:$kpass" \
+            --out "$out" "$unsigned"
+          echo "apk=$out" >> "$GITHUB_OUTPUT"
+          echo "note=$note" >> "$GITHUB_OUTPUT"
+          echo "size=$(du -h "$out" | cut -f1)" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$out" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "minSdk/targetSdk: $(unzip -p "$out" AndroidManifest.xml | strings | grep -m1 -E 'minSdk|targetSdk' || true)"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: phoneagent-release-apk
+          path: agent/build/outputs/apk/release/PhoneAgent.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: PhoneAgent ${{ inputs.tag }}
+          generate_release_notes: true
+          body: |
+            ## PhoneAgent
+
+            ИИ-агент для Android: чтение и правка файлов на телефоне, сортировка папок,
+            терминал (sh), запуск и установка приложений, любой OpenAI-совместимый
+            провайдер с автоподхватом моделей.
+
+            | | |
+            |---|---|
+            | APK | `PhoneAgent.apk` (${{ steps.sign.outputs.size }}) |
+            | SHA-256 | `${{ steps.sign.outputs.sha256 }}` |
+            | Подпись | ${{ steps.sign.outputs.note }} |
+
+            ### Установка
+
+            ```bash
+            adb install -r PhoneAgent.apk
+            ```
+
+            Android 9 (API 28) или новее.
+          files: agent/build/outputs/apk/release/PhoneAgent.apk
