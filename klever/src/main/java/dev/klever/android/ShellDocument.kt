@@ -1,6 +1,7 @@
 package dev.klever.android
 
 import android.content.Context
+import android.util.Log
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -68,6 +69,7 @@ object ShellDocument {
     ): WebResourceResponse? {
         if (!url.host.equals("ui.klever.invalid", ignoreCase = true)) return null
         val name = (url.path ?: "").trimStart('/')
+        Log.i("KleverDoc", "запрос: $name")
         return when {
             name.isEmpty() -> bytes(document.toByteArray(Charsets.UTF_8), "text/html; charset=utf-8", cache = false)
             name.startsWith("wallpaper") && wallpaper.exists() ->

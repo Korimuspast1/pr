@@ -336,6 +336,12 @@ class KleverActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 Log.i(TAG, "оболочка загружена: $url")
+                view.evaluateJavascript(
+                    "JSON.stringify({html:document.documentElement.outerHTML.length," +
+                        "body:document.body?document.body.innerHTML.length:-1," +
+                        "scripts:document.scripts.length,native:typeof KleverNative," +
+                        "chrome:typeof chrome,view:typeof (chrome&&chrome.webview)})"
+                ) { value -> Log.i(TAG, "проверка оболочки: $value") }
             }
 
             override fun onReceivedError(
