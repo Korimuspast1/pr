@@ -1,0 +1,5 @@
+.build/
+.signing/
+release/*.apk
+release/*.idsig
+*.log
