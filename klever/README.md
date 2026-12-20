@@ -73,6 +73,10 @@ cd klever
 | `src/main/assets/klever/ui/boot.js` | Мост `chrome.webview` → `KleverNative` |
 | `src/main/assets/klever/filters/` | EasyList, RU AdList и `hide.css` |
 
+Списки правил лежат в исходниках как `rules.gz`, но AAPT распаковывает gzip при
+сборке: внутри APK файл называется `filters/rules` и читается как обычный JSON.
+Обе версии поддерживаются кодом.
+
 В `ui/ui.js` изменены две вещи по сравнению с настольной версией: `layout()`
 сообщает ещё и нижнюю полосу (четвёртое число), а в «О Клевере» вместо
 «Windows x64 · WebView2» написано «Android · WebView».

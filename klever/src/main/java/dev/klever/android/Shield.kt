@@ -167,9 +167,8 @@ class Shield(private val app: KleverActivity) {
 
     private fun load() {
         hideStyle = ShellDocument.read(app, "filters/hide.css") ?: ""
-        val stream = ShellDocument.open(app, "filters/rules.gz") ?: throw IllegalStateException("rules.gz")
-        val reader = InputStreamReader(GZIPInputStream(stream), Charsets.UTF_8)
-        val rules = JSONArray(JSONTokener(reader.readText()))
+        // AAPT распаковывает .gz при сборке: в APK правила лежат как filters/rules.
+        val rules = openRules()
         for (index in 0 until rules.length()) {
             val rule = rules.optJSONObject(index) ?: continue
             val action = rule.optJSONObject("action") ?: continue
@@ -181,7 +180,14 @@ class Shield(private val app: KleverActivity) {
             val third = condition.optString("domainType", "") == "thirdParty"
             addRule(filter, third, type == "block", initiators(condition))
         }
-        reader.close()
+    }
+
+    private fun openRules(): JSONArray {
+        ShellDocument.open(app, "filters/rules")?.let { stream ->
+            return JSONArray(JSONTokener(InputStreamReader(stream, Charsets.UTF_8).readText()))
+        }
+        val gz = ShellDocument.open(app, "filters/rules.gz") ?: throw IllegalStateException("filters/rules")
+        return JSONArray(JSONTokener(InputStreamReader(GZIPInputStream(gz), Charsets.UTF_8).readText()))
     }
 
     private fun initiators(condition: JSONObject): Set<String>? {
