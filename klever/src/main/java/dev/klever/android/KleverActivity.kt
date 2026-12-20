@@ -336,18 +336,6 @@ class KleverActivity : Activity() {
 
             override fun onPageFinished(view: WebView, url: String) {
                 Log.i(TAG, "оболочка загружена: $url")
-                view.evaluateJavascript("document.documentElement.outerHTML.length") { value ->
-                    Log.i(TAG, "длина документа: $value")
-                }
-                view.evaluateJavascript("typeof chrome") { value ->
-                    Log.i(TAG, "chrome: $value")
-                }
-                view.evaluateJavascript("String(typeof window.KleverNative)") { value ->
-                    Log.i(TAG, "мост: $value")
-                }
-                view.evaluateJavascript("document.scripts.length") { value ->
-                    Log.i(TAG, "скриптов: $value")
-                }
                 view.evaluateJavascript(
                     "(function(){var r=function(s){var e=document.querySelector(s);" +
                         "if(!e)return null;var b=e.getBoundingClientRect();" +

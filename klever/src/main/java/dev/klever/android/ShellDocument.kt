@@ -1,7 +1,6 @@
 package dev.klever.android
 
 import android.content.Context
-import android.util.Log
 import android.webkit.WebResourceResponse
 import java.io.ByteArrayInputStream
 import java.io.InputStream
@@ -48,11 +47,7 @@ object ShellDocument {
             page.append(template, head + STYLE_MARK.length, body)
         }
         page.append("<script>")
-        for (name in SCRIPTS) {
-            val code = readAsset(context, "$name.js")
-            Log.i("KleverDoc", "скрипт $name: ${code.length}")
-            page.append(code).append("\n;\n")
-        }
+        for (name in SCRIPTS) page.append(readAsset(context, "$name.js")).append("\n;\n")
         page.append("</script>")
         if (body < template.length) {
             page.append(template, body + CODE_MARK.length, template.length)
@@ -73,7 +68,6 @@ object ShellDocument {
     ): WebResourceResponse? {
         if (!url.host.equals("ui.klever.invalid", ignoreCase = true)) return null
         val name = (url.path ?: "").trimStart('/')
-        Log.i("KleverDoc", "запрос: $name")
         return when {
             name.isEmpty() -> bytes(document.toByteArray(Charsets.UTF_8), "text/html", cache = false)
             name.startsWith("wallpaper") && wallpaper.exists() ->

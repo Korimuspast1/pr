@@ -73,28 +73,32 @@ jobs:
         shell: bash
         run: |
           set +e
-          ls -R smoke 2>/dev/null || true
-          log=smoke/logcat.txt
-          [ -f "$log" ] || { echo "::warning::logcat не собран"; cat smoke/start.txt 2>/dev/null | head -n 30 || true; exit 0; }
-          echo "--- start ---"; cat smoke/start.txt 2>/dev/null || true
-          if grep -q "FATAL EXCEPTION" "$log"; then
+          ls -R smoke 2>/dev/null
+          if [ ! -f smoke/logcat.txt ]; then
+            echo "::warning::logcat не собран"
+            head -n 30 smoke/start.txt
+            exit 0
+          fi
+          grep -E "Klever: |оболочка|из оболочки|вид:" smoke/logcat.txt | head -n 20 | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done
+          grep -E 'text="' smoke/start.txt | head -n 20 | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done
+          if grep -q "FATAL EXCEPTION" smoke/logcat.txt; then
             echo "::error::Приложение падает при запуске"
+            grep -A 12 "FATAL EXCEPTION" smoke/logcat.txt | head -n 30 | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
           else
             echo "падений нет"
           fi
-          grep -E "text=\"" smoke/start.txt | head -n 30 | while IFS= read -r line; do
-            printf '::notice::%s\n' "$line"
-          done || true
-          if ! grep -qE "pid после второго запуска: [0-9]+" smoke/start.txt; then
+          if grep -qE "pid после второго запуска: [0-9]+" smoke/start.txt; then
+            echo "процесс Клевера жив"
+          else
             echo "::error::Процесс Клевера не работает после запуска"
           fi
-          grep -E "Klever: |оболочка|из оболочки" smoke/logcat.txt | head -n 20 | while IFS= read -r line; do
-            printf '::notice::%s\n' "$line"
-          done || true
-          # Первые строки падения — в аннотации, весь лог — в комментарий.
-          grep -A 14 "FATAL EXCEPTION" "$log" | head -n 40 | while IFS= read -r line; do
-            printf '::error::%s\n' "$line"
-          done
+          exit 0
 
       - name: Publish logcat as PR comment
         if: always()

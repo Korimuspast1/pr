@@ -43,6 +43,14 @@
 - Полноэкранные видео, выбор файлов для загрузки на сайт, всплывающие окна
   открываются во вкладках, как в настольной версии.
 
+## Если приложение не запустилось
+
+Вместо молчаливого закрытия Клевер показывает отчёт: время, модель телефона,
+версию Android и WebView, версию Клевера и полный текст ошибки. Текст можно
+выделить, скопировать или отправить кнопкой «Поделиться»; «Запустить снова»
+убирает отчёт и пробует открыться заново. Тот же отчёт лежит в
+`files/profile/last-crash.txt` внутри данных приложения.
+
 ## Сборка
 
 Нужен JDK 17 и Android SDK 35. Папка `klever` — самостоятельный проект Gradle:
@@ -53,7 +61,11 @@ cd klever
 ../gradlew assembleRelease    # неподписанный release
 ```
 
-В GitHub Actions сборку выполняет [workflow «Klever Android»](../.github/workflows/klever.yml).
+В GitHub Actions сборку выполняет [workflow «Klever Android»](../.github/workflows/klever.yml),
+а [workflow «Klever smoke»](../.github/workflows/klever-smoke.yml) ставит свежий APK
+в эмулятор Android 13, открывает его и разбирает logcat: размеры оболочки, ответ
+моста и падения. Отчёт каждого запуска пишется комментарием к pull request.
+
 Готовые APK лежат в артефакте `klever-apk` соответствующего запуска, а последняя
 удачная сборка публикуется в релизе
 [Klever-latest](https://github.com/Korimuspast1/pr/releases/tag/klever-latest):
