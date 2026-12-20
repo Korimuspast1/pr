@@ -4,6 +4,7 @@
    На Android тот же протокол сообщений обслуживает JavascriptInterface
    KleverNative, поэтому интерфейс остаётся без изменений. */
 (function(){
+ console.log("boot: старт, chrome="+typeof window.chrome+", мост="+typeof window.KleverNative);
  // Старые версии Android System WebView не знают эти функции, а оболочка
  // пользуется ими как в настольной версии.
  if(typeof structuredClone!=="function"){
@@ -30,8 +31,13 @@
    if(index>=0)listeners.splice(index,1);
   }
  };
- window.chrome=window.chrome||{};
- window.chrome.webview=bridge;
+ try{
+  window.chrome=window.chrome||{};
+  window.chrome.webview=bridge;
+  console.log("boot: мост готов, chrome="+typeof window.chrome+", webview="+typeof window.chrome.webview);
+ }catch(error){
+  console.error("boot: мост не поставился — "+error);
+ }
  window.__kleverDispatch=function(data){
   // Строка попадает в logcat: по ней видно, что оболочка дожила до профиля.
   if(data&&data.init)console.log("Клевер: оболочка "+innerWidth+"×"+innerHeight+", тем:"+document.querySelectorAll("body > *").length);
