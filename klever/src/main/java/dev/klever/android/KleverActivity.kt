@@ -348,9 +348,14 @@ class KleverActivity : Activity() {
                 view.evaluateJavascript("document.scripts.length") { value ->
                     Log.i(TAG, "скриптов: $value")
                 }
-                view.evaluateJavascript("document.documentElement.outerHTML.slice(0,120)") { value ->
-                    Log.i(TAG, "начало: $value")
-                }
+                view.evaluateJavascript(
+                    "(function(){var r=function(s){var e=document.querySelector(s);" +
+                        "if(!e)return null;var b=e.getBoundingClientRect();" +
+                        "return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)]};" +
+                        "return JSON.stringify({vw:innerWidth,vh:innerHeight,header:r('header')," +
+                        "rail:r('#rail'),main:r('main'),center:r('#center'),search:r('#searchForm')," +
+                        "tiles:document.querySelectorAll('.tile').length,cls:document.body.className})})()"
+                ) { value -> Log.i(TAG, "вид: $value") }
             }
 
             override fun onReceivedError(

@@ -80,8 +80,10 @@ function layout(){
   const drawer=$("#panel").getBoundingClientRect();
   // Телефонная оболочка: нижняя строка тоже отнимает место у страницы.
   const rail=$("#rail").getBoundingClientRect();
-  const bottom=rail.height&&rail.bottom>0&&!document.body.classList.contains("full")
-   ?Math.max(0,Math.round(innerHeight-rail.bottom)):0;
+  // Нижняя строка занимает место у страницы: отдаём приложению её высоту,
+  // иначе низ сайта прячется за кнопками, как спрятался бы за боковой панелью.
+  const bottom=document.body.classList.contains("full")||document.body.classList.contains("norail")
+   ?0:Math.round(rail.height);
   const dims=[Math.round($("header").getBoundingClientRect().left),$("header").offsetHeight,
    drawer.width?Math.max(0,Math.round(innerWidth-drawer.left)):0,bottom];
   if(String(dims)!==lastLayout){lastLayout=String(dims);send("layout",dims)}

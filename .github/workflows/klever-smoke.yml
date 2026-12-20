@@ -72,6 +72,7 @@ jobs:
         if: always()
         shell: bash
         run: |
+          set +e
           ls -R smoke 2>/dev/null || true
           log=smoke/logcat.txt
           [ -f "$log" ] || { echo "::warning::logcat не собран"; cat smoke/start.txt 2>/dev/null | head -n 30 || true; exit 0; }
