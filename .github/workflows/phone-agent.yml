@@ -50,7 +50,15 @@ jobs:
 
       - name: Assemble release
         working-directory: agent
-        run: gradle --no-daemon --console=plain :app:assembleRelease
+        shell: bash
+        run: |
+          set +e
+          gradle --no-daemon --console=plain :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/phone-agent-build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -80 "$RUNNER_TEMP/phone-agent-build.log"
+            exit "$status"
+          fi
 
       - name: Align and sign release APK
         shell: bash
@@ -77,8 +85,16 @@ jobs:
           if-no-files-found: error
 
       # Push и ручной запуск публикуют/обновляют pre-release phone-agent-latest.
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phone-agent-build-log
+          path: ${{ runner.temp }}/phone-agent-build.log
+          if-no-files-found: ignore
+
       - name: Publish GitHub release
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
