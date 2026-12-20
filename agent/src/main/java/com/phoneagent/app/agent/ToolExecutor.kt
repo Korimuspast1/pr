@@ -175,7 +175,7 @@ class ToolExecutor(
         while (stack.isNotEmpty() && results.size < maxResults && visited < 4000) {
             val current = stack.removeLast()
             visited++
-            val entries = runCatching { fs.list(current) }.getOrElse { continue }
+            val entries = runCatching { fs.list(current) }.getOrNull() ?: continue
             for (e in entries) {
                 if (e.name.startsWith(".")) continue
                 if (e.isDirectory) {
@@ -335,7 +335,7 @@ class ToolExecutor(
         }
     }
 
-    private fun installApk(args: JSONObject): ToolResult = withContext(Dispatchers.Main) {
+    private suspend fun installApk(args: JSONObject): ToolResult = withContext(Dispatchers.Main) {
         val path = args.optString("path")
         if (path.isBlank()) return@withContext ToolResult("Укажите path", true)
         val file = File(fs.expand(path))

@@ -50,7 +50,6 @@ class AgentRunner(
         val now = System.currentTimeMillis()
         val userMessage = ChatMessage(
             id = UUID.randomUUID().toString(),
-            conversationId = conversationId,
             role = Role.USER,
             content = userText,
             createdAt = now,
@@ -89,7 +88,6 @@ class AgentRunner(
                     if (outcome.content.isNotBlank()) {
                         val assistant = ChatMessage(
                             id = UUID.randomUUID().toString(),
-                            conversationId = conversationId,
                             role = Role.ASSISTANT,
                             content = outcome.content,
                             createdAt = System.currentTimeMillis(),
@@ -103,7 +101,6 @@ class AgentRunner(
 
                 val assistant = ChatMessage(
                     id = UUID.randomUUID().toString(),
-                    conversationId = conversationId,
                     role = Role.ASSISTANT,
                     content = outcome.content,
                     toolCalls = outcome.toolCalls,
@@ -118,7 +115,6 @@ class AgentRunner(
                     onEvent(AgentEvent.ToolFinished(call.name, result.text, result.isError))
                     val toolMessage = ChatMessage(
                         id = UUID.randomUUID().toString(),
-                        conversationId = conversationId,
                         role = Role.TOOL,
                         content = result.text,
                         toolCallId = call.id,

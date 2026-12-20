@@ -86,7 +86,7 @@ class LlmClient {
                 if (!contentType.contains("event-stream")) {
                     // Some gateways ignore stream=true and answer with a single JSON body.
                     val parsed = parseSingleCompletion(rawBody.string())
-                    parsed.content.forEach { listener.onContentDelta(it) }
+                    if (parsed.content.isNotEmpty()) listener.onContentDelta(parsed.content)
                     listener.onDone()
                     return@use parsed
                 }

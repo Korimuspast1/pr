@@ -118,9 +118,9 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         val selected = _state.value.selected.toList()
         if (selected.isEmpty()) return
         viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                selected.count { path ->
-                    runCatching { fs.move(path, join(targetFolder, path.substringAfterLast('/'))); true }.getOrDefault(false)
+            withContext(Dispatchers.IO) {
+                selected.forEach { path ->
+                    runCatching { fs.move(path, join(targetFolder, path.substringAfterLast('/'))) }
                 }
             }
             _state.update { it.copy(selected = emptySet()) }
