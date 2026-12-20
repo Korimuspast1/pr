@@ -135,6 +135,8 @@ jobs:
           path: agent/build/outputs/apk/release/PhoneAgent.apk
           if-no-files-found: error
 
+      # Релиз публикуется только если тег phoneagent-v* существует в репозитории:
+      # softprops/action-gh-release отказывается создавать релиз без тега.
       - name: Publish GitHub release
         if: true
         uses: softprops/action-gh-release@v2
