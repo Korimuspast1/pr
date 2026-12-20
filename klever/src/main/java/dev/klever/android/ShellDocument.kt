@@ -48,7 +48,11 @@ object ShellDocument {
             page.append(template, head + STYLE_MARK.length, body)
         }
         page.append("<script>")
-        for (name in SCRIPTS) page.append(readAsset(context, "$name.js")).append("\n;\n")
+        for (name in SCRIPTS) {
+            val code = readAsset(context, "$name.js")
+            Log.i("KleverDoc", "скрипт $name: ${code.length}")
+            page.append(code).append("\n;\n")
+        }
         page.append("</script>")
         if (body < template.length) {
             page.append(template, body + CODE_MARK.length, template.length)

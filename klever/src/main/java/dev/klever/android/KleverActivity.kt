@@ -360,7 +360,10 @@ class KleverActivity : Activity() {
         }
         view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
-                Log.i(TAG, "оболочка: ${message.message()} (${message.lineNumber()})")
+                Log.i(
+                    TAG,
+                    "оболочка: ${message.message()} (${message.sourceId()}:${message.lineNumber()})"
+                )
                 return true
             }
         }
