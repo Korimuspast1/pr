@@ -165,7 +165,7 @@ jobs:
           files: agent/build/outputs/apk/release/PhoneAgent.apk
 
   smoke:
-    name: Эмулятор: установка и запуск
+    name: "Эмулятор: установка и запуск"
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
