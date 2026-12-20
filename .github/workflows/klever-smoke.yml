@@ -79,6 +79,12 @@ jobs:
           if grep -q "FATAL EXCEPTION" "$log"; then
             echo "::error::Приложение падает при запуске"
           fi
+          if ! grep -qE "pid после второго запуска: [0-9]+" smoke/start.txt; then
+            echo "::error::Процесс Клевера не работает после запуска"
+          fi
+          grep -E "Klever: |оболочка" smoke/logcat.txt | head -n 20 | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done
           # Первые строки падения — в аннотации, весь лог — в комментарий.
           grep -A 14 "FATAL EXCEPTION" "$log" | head -n 40 | while IFS= read -r line; do
             printf '::error::%s\n' "$line"

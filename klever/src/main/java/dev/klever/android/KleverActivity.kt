@@ -19,7 +19,6 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -29,6 +28,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebViewDatabase
 import android.webkit.JavascriptInterface
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -145,6 +146,7 @@ class KleverActivity : Activity() {
         content = FrameLayout(this).apply { setBackgroundColor(Color.rgb(14, 23, 30)) }
         root.addView(content, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
+        barAppearance()
         tabs = TabManager(this)
         downloads = Downloads(this)
         shield = Shield(this)
@@ -283,9 +285,6 @@ class KleverActivity : Activity() {
             window.setDecorFitsSystemWindows(false)
             window.statusBarColor = Color.TRANSPARENT
             window.navigationBarColor = Color.TRANSPARENT
-            window.insetsController?.setSystemBarsAppearance(
-                0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-            )
             root.setOnApplyWindowInsetsListener { view, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars())
                 val ime = insets.getInsets(WindowInsets.Type.ime())
@@ -296,6 +295,14 @@ class KleverActivity : Activity() {
             window.statusBarColor = dark
             window.navigationBarColor = dark
         }
+    }
+
+    /** Тёмный фон под светлые значки строки состояния. Только после setContentView:
+     *  до этого у окна ещё нет DecorView и getInsetsController падает. */
+    private fun barAppearance() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = false
     }
 
     private fun buildShell(): WebView {
@@ -323,9 +330,23 @@ class KleverActivity : Activity() {
             ): android.webkit.WebResourceResponse? =
                 ShellDocument.respond(this@KleverActivity, request.url, document, wallpaper)
 
+            override fun onReceivedError(
+                view: WebView,
+                request: android.webkit.WebResourceRequest,
+                error: android.webkit.WebResourceError
+            ) {
+                Log.e(TAG, "оболочка: ${error.description} ${request.url}")
+            }
+
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 // Оболочка перезапускается сама, чтобы интерфейс не оставался пустым.
                 ui.postDelayed({ if (!finishing) shell.loadUrl(ShellDocument.HOME) }, 400)
+                return true
+            }
+        }
+        view.webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                Log.i(TAG, "оболочка: ${message.message()} (${message.lineNumber()})")
                 return true
             }
         }
@@ -390,9 +411,9 @@ class KleverActivity : Activity() {
 
     private fun immersive(on: Boolean) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = window.insetsController ?: return
-            if (on) controller.hide(WindowInsets.Type.systemBars())
-            else controller.show(WindowInsets.Type.systemBars())
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (on) controller.hide(WindowInsetsCompat.Type.systemBars())
+            else controller.show(WindowInsetsCompat.Type.systemBars())
         } else {
             @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = if (on) {

@@ -33,6 +33,8 @@
  window.chrome=window.chrome||{};
  window.chrome.webview=bridge;
  window.__kleverDispatch=function(data){
+  // Строка попадает в logcat: по ней видно, что оболочка дожила до профиля.
+  if(data&&data.init)console.log("Клевер: оболочка "+innerWidth+"×"+innerHeight+", тем:"+document.querySelectorAll("body > *").length);
   for(const handler of listeners.slice()){
    try{handler({data})}catch(error){console.error(error)}
   }
