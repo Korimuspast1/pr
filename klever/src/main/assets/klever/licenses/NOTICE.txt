@@ -1,0 +1,32 @@
+Клевер для телефона
+===================
+
+Порт браузера «Клевер» (https://github.com/dlsi13/klever-browser) на Android.
+Интерфейс (HTML, CSS, JavaScript, обои, шрифт, значки) и списки фильтров взяты
+из исходного проекта без изменений, кроме телефонной раскладки
+(ui/phone.css, ui/boot.js) и правки layout() в ui/ui.js.
+
+В репозитории dlsi13/klever-browser нет файла лицензии, поэтому права на
+интерфейс и списки принадлежат автору проекта. Этот порт не является
+официальной сборкой Клевера.
+
+Сторонние компоненты
+--------------------
+
+Manrope
+  Шрифт, SIL Open Font License 1.1. Полный текст: assets/klever/ui/OFL.txt
+
+EasyList, RU AdList
+  Списки блокировки рекламы. Условия и источники: assets/klever/filters/NOTICE.md
+
+AndroidX Core (androidx.core:core-ktx)
+  Copyright (C) The Android Open Source Project.
+  Лицензия Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
+
+Android System WebView (Chromium)
+  Системный компонент Android. Лицензии Chromium и его компонентов
+  перечислены в настройках Android: «Сведения о системе → Правовая информация».
+
+Kotlin
+  Copyright (C) JetBrains s.r.o. и участники проекта.
+  Лицензия Apache License 2.0.

@@ -1,0 +1,112 @@
+name: Klever Android
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "klever/**"
+      - ".github/workflows/klever.yml"
+  pull_request:
+    paths:
+      - "klever/**"
+      - ".github/workflows/klever.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: klever-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Собрать APK Клевера
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+
+      # Корневой gradlew в репозитории — заглушка без wrapper jar, а образ
+      # раннера несёт Gradle 9.x, который несовместим с AGP 8.7.
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Compile Kotlin and assemble APK
+        shell: bash
+        working-directory: klever
+        run: |
+          set +e
+          gradle --no-daemon --console=plain assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            grep -E "^(e: |Caused by|\* What went wrong|\* Try|FAILURE:)|error:|Unresolved reference|expecting" "$RUNNER_TEMP/build.log" \
+              | head -n 40 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+            tail -n 15 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do printf '::warning::%s\n' "$line"; done
+          fi
+          exit "$status"
+
+      - name: Report APK
+        shell: bash
+        run: |
+          echo "::notice::asset sources: $(ls -l klever/src/main/assets/klever/filters | tail -n +2 | awk '{print $5, $9}' | tr '\n' ' ')"
+          for apk in klever/build/outputs/apk/debug/*.apk klever/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
+            echo "::notice::$(basename "$apk") — $(du -h "$apk" | cut -f1), entries: $(unzip -l "$apk" | wc -l)"
+            unzip -l "$apk" | grep 'assets/klever/filters' | sed 's/^/::notice::/'
+            unzip -l "$apk" | grep -E 'assets/klever/ui/(index.html|phone.css)' | sed 's/^/::notice::/'
+          done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: klever-apk
+          path: |
+            klever/build/outputs/apk/debug/*.apk
+            klever/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Опубликовать APK в релиз
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=klever-latest
+          notes="Сборка из GitHub Actions: ветка \`${{ github.ref_name }}\`, коммит \`${{ github.sha }}\`.
+
+          - \`Klever-debug.apk\` — подписан отладочным ключом, ставится на телефон сразу.
+          - \`Klever-release-unsigned.apk\` — без подписи, для публикации нужен свой ключ."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes "$notes"
+          else
+            gh release create "$tag" --title "Клевер для телефона — последняя сборка" --notes "$notes" --prerelease
+          fi
+          gh release upload "$tag" klever/build/outputs/apk/debug/*.apk klever/build/outputs/apk/release/*.apk --clobber
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klever-build-log
+          path: |
+            ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
