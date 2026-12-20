@@ -20,8 +20,8 @@ object ShellDocument {
     private const val CODE_MARK = "<!-- klever-code -->"
 
     /** Порядок совпадает с настольной сборкой; phone.css идёт последним. */
-    private val STYLES = listOf("ui", "style", "chrome", "sites", "design", "widgets", "phone")
-    private val SCRIPTS = listOf("boot", "ui", "chrome", "sites", "design", "widgets", "style")
+    private val STYLES = listOf("ui", "style", "chrome", "sites", "design", "widgets", "phone", "welcome")
+    private val SCRIPTS = listOf("boot", "ui", "chrome", "sites", "design", "widgets", "style", "welcome")
 
     fun open(context: Context, path: String): InputStream? =
         try {

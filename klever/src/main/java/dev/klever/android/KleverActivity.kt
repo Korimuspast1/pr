@@ -284,6 +284,14 @@ class KleverActivity : Activity() {
         shell.evaluateJavascript("window.__kleverDispatch($payload)", null)
     }
 
+    /** Заставка «Клевер» из настольной версии. */
+    fun showGreeting(preview: Boolean) {
+        if (!ready || finishing) return
+        shell.evaluateJavascript(
+            "window.__kleverGreeting&&window.__kleverGreeting($preview)", null
+        )
+    }
+
     fun toast(text: String) {
         send(JSONObject().put("toast", text))
     }
@@ -329,6 +337,9 @@ class KleverActivity : Activity() {
         downloads.publish()
         if (first) tabs.initial()
         tabs.flush()
+        if (first && prefs.on("welcome", true)) {
+            ui.postDelayed({ showGreeting(preview = false) }, 420)
+        }
         pendingUrl?.let { url ->
             pendingUrl = null
             tabs.newTab(url)
@@ -376,7 +387,7 @@ class KleverActivity : Activity() {
         val selected = tabs.selected
         when (command) {
             "about" -> sendAbout()
-            "welcome" -> Unit
+            "welcome" -> showGreeting(preview = true)
             "painted" -> Unit
             "shield" -> if (arg is String) configureShield(arg)
             "layout" -> if (arg is JSONArray) {
