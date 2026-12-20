@@ -3,6 +3,7 @@ name: Build PhoneAgent APK
 on:
   push:
     branches: ["arena/**", "main"]
+    tags: ["phoneagent-*"]
     paths:
       - "agent/**"
       - "gradle/**"
@@ -135,15 +136,15 @@ jobs:
           path: agent/build/outputs/apk/release/PhoneAgent.apk
           if-no-files-found: error
 
-      # Релиз публикуется только если тег phoneagent-v* существует в репозитории:
-      # softprops/action-gh-release отказывается создавать релиз без тега.
+      # Релиз публикуется при пуше тега phoneagent-*: так softprops/action-gh-release
+      # гарантированно видит тег и прикрепляет APK к нужной версии.
       - name: Publish GitHub release
-        if: true
+        if: github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag }}
+          tag_name: ${{ inputs.tag || github.ref_name }}
           target_commitish: ${{ github.sha }}
-          name: PhoneAgent ${{ inputs.tag }}
+          name: PhoneAgent ${{ inputs.tag || github.ref_name }}
           generate_release_notes: true
           body: |
             ## PhoneAgent
