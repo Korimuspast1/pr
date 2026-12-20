@@ -437,19 +437,14 @@ class AgentFs(private val context: Context) {
         }
     }
 
-    private fun stripPrefix(path: String, backend: FsBackend): String = when (backend) {
-        is SafFsBackend -> expand(path)
-        else -> expand(path)
-    }
-
-    private fun dispatch(path: String, block: (FsBackend, String) -> Unit) {
+    private fun <T> dispatch(path: String, block: (FsBackend, String) -> T): T {
         val backend = backendFor(path)
-        block(backend, stripPrefix(path, backend))
+        return block(backend, expand(path))
     }
 
     fun list(path: String): List<FsEntry> = runCatching {
         dispatch(path) { b, p -> b.list(p) }
-    }.getOrElse { throw it }
+    }.getOrThrow()
 
     fun readText(path: String): String = dispatch(path) { b, p -> b.readText(p) }
     fun readBytes(path: String): ByteArray = dispatch(path) { b, p -> b.readBytes(p) }
@@ -457,15 +452,8 @@ class AgentFs(private val context: Context) {
     fun writeBytes(path: String, content: ByteArray) = dispatch(path) { b, p -> b.writeBytes(p, content) }
     fun mkdir(path: String) = dispatch(path) { b, p -> b.mkdir(p) }
     fun delete(path: String) = dispatch(path) { b, p -> b.delete(p) }
-    fun move(from: String, to: String) {
-        val backend = backendFor(from)
-        backend.move(stripPrefix(from, backend), stripPrefix(to, backend))
-    }
-
-    fun copy(from: String, to: String) {
-        val backend = backendFor(from)
-        backend.copy(stripPrefix(from, backend), stripPrefix(to, backend))
-    }
+    fun move(from: String, to: String) = dispatch(from) { b, p -> b.move(p, expand(to)) }
+    fun copy(from: String, to: String) = dispatch(from) { b, p -> b.copy(p, expand(to)) }
 
     fun exists(path: String): Boolean = runCatching { dispatch(path) { b, p -> b.exists(p) } }.getOrDefault(false)
     fun isDirectory(path: String): Boolean = runCatching { dispatch(path) { b, p -> b.isDirectory(p) } }.getOrDefault(false)

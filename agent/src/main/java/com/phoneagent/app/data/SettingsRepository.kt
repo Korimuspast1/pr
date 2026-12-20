@@ -2,6 +2,7 @@ package com.phoneagent.app.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -99,38 +100,29 @@ class SettingsRepository(private val context: Context) {
         (0 until arr.length()).map { Provider.fromJson(arr.getJSONObject(it)) }
     }.getOrDefault(emptyList())
 
-    private suspend fun mutate(block: (MutableMap<Preferences.Key<*>, Any>) -> Unit) {
-        context.agentDataStore.edit { prefs ->
-            val mutable = prefs.toMutablePreferences().mutableMap
-            block(mutable)
-            prefs.mutableMap.putAll(mutable)
-        }
+    private suspend fun mutate(block: (MutablePreferences) -> Unit) {
+        context.agentDataStore.edit { prefs -> block(prefs) }
     }
 
     suspend fun upsertProvider(provider: Provider) {
-        mutate { map ->
-            val current = (map[Keys.PROVIDERS] as? String)?.let(::decodeProviders) ?: emptyList()
+        mutate { prefs ->
+            val current = prefs[Keys.PROVIDERS]?.let(::decodeProviders) ?: emptyList()
             val next = current.filterNot { it.id == provider.id } + provider
-            map[Keys.PROVIDERS] = JSONArray(next.map { it.toJson() }).toString()
-            if (current.none { it.id == provider.id } || map[Keys.ACTIVE] == null) {
-                // First provider, or newly added one — make it active.
-                if (map[Keys.ACTIVE] == null) map[Keys.ACTIVE] = provider.id
+            prefs[Keys.PROVIDERS] = JSONArray(next.map { it.toJson() }).toString()
+            val active = prefs[Keys.ACTIVE]
+            if (active == null || current.none { it.id == active }) {
+                prefs[Keys.ACTIVE] = provider.id
             }
-        }
-        // Ensure an active provider is always selected.
-        val s = settings.first()
-        if (s.activeProvider == null && s.providers.isNotEmpty()) {
-            setActiveProvider(s.providers.first().id)
         }
     }
 
     suspend fun deleteProvider(id: String) {
-        mutate { map ->
-            val current = (map[Keys.PROVIDERS] as? String)?.let(::decodeProviders) ?: emptyList()
+        mutate { prefs ->
+            val current = prefs[Keys.PROVIDERS]?.let(::decodeProviders) ?: emptyList()
             val next = current.filterNot { it.id == id }
-            map[Keys.PROVIDERS] = JSONArray(next.map { it.toJson() }).toString()
-            if (map[Keys.ACTIVE] == id) {
-                map[Keys.ACTIVE] = next.firstOrNull()?.id ?: ""
+            prefs[Keys.PROVIDERS] = JSONArray(next.map { it.toJson() }).toString()
+            if (prefs[Keys.ACTIVE] == id) {
+                prefs[Keys.ACTIVE] = next.firstOrNull()?.id ?: ""
             }
         }
     }
