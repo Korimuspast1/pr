@@ -109,8 +109,8 @@ class TabManager(private val app: KleverActivity) {
     }
 
     fun reopen() {
-        val url = app.closed.removeLastOrNull() ?: return
-        newTab(url)
+        if (app.closed.isEmpty()) return
+        newTab(app.closed.removeLast())
     }
 
     fun move(fromId: Int, toId: Int) {
