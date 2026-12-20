@@ -41,23 +41,24 @@ jobs:
             platforms;android-35
             build-tools;35.0.0
 
-      - name: Set up Gradle
+      # Корневой gradlew в репозитории — заглушка без wrapper jar, а образ
+      # раннера несёт Gradle 9.x, который несовместим с AGP 8.7.
+      - name: Set up Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
-
-      - name: Enable Gradle wrapper
-        run: chmod +x ./gradlew
+        with:
+          gradle-version: "8.11.1"
 
       - name: Compile Kotlin and assemble APK
         shell: bash
         working-directory: klever
         run: |
           set +e
-          ../gradlew --no-daemon --console=plain assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          gradle --no-daemon --console=plain assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 60 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
+            grep -E "^(e: |Caused by|\* What went wrong|\* Try|FAILURE:)|error:|Unresolved reference|expecting" "$RUNNER_TEMP/build.log" \
+              | head -n 40 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+            tail -n 15 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do printf '::warning::%s\n' "$line"; done
           fi
           exit "$status"
 

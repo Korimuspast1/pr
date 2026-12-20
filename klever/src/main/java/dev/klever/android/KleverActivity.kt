@@ -505,7 +505,6 @@ class KleverActivity : Activity() {
         }
     }
 
-    @Deprecated("startActivityForResult для выбора файлов и обоев")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         when (requestCode) {
@@ -530,7 +529,6 @@ class KleverActivity : Activity() {
 
     // — системная кнопка «Назад» —
 
-    @Deprecated("Кнопка «Назад» в WebView-браузере")
     override fun onBackPressed() {
         if (full) {
             setFullscreen(false)

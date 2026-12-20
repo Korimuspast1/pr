@@ -1,7 +1,7 @@
-# Клевер использует JavascriptInterface для обмена сообщениями с оболочкой.
+# Клевер общается с оболочкой через JavascriptInterface.
 -keepclassmembers class dev.klever.android.KleverActivity$Bridge {
     @android.webkit.JavascriptInterface <methods>;
 }
--keepclassmembers class dev.klever.android.KleverActivity$TabManager$PageBridge {
+-keepclassmembers class dev.klever.android.TabManager$PageBridge {
     @android.webkit.JavascriptInterface <methods>;
 }

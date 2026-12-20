@@ -152,7 +152,7 @@ class Downloads(private val app: KleverActivity) {
             var connection: HttpURLConnection? = null
             try {
                 val existing = if (job.file.exists()) job.file.length() else 0L
-                connection = (URL(job.url).openConnection() as HttpURLConnection).apply {
+                val http = (URL(job.url).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
                     connectTimeout = 20000
                     readTimeout = 30000
@@ -161,16 +161,17 @@ class Downloads(private val app: KleverActivity) {
                     CookieManager.getInstance().getCookie(job.url)?.let { setRequestProperty("Cookie", it) }
                     if (existing > 0) setRequestProperty("Range", "bytes=$existing-")
                 }
-                job.connection = connection
-                connection.connect()
-                val code = connection.responseCode
+                connection = http
+                job.connection = http
+                http.connect()
+                val code = http.responseCode
                 if (code !in 200..299) throw IOException("HTTP $code")
                 val append = existing > 0 && code == 206
-                val length = connection.contentLengthLong
+                val length = http.contentLengthLong
                 item.bytes = if (append) existing else 0
                 item.total = if (length > 0) item.bytes + length else -1
                 FileOutputStream(job.file, append).use { output ->
-                    connection.inputStream.use { input ->
+                    http.inputStream.use { input ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
                             if (job.paused || job.canceled) break

@@ -317,7 +317,7 @@ class TabManager(private val app: KleverActivity) {
         }.apply { isDaemon = true }.start()
     }
 
-    private inner class PageBridge(private val tab: Tab) {
+    inner class PageBridge(private val tab: Tab) {
         @JavascriptInterface
         fun audio(playing: Boolean) {
             app.ui.post {
@@ -425,7 +425,7 @@ class TabManager(private val app: KleverActivity) {
             view: WebView,
             isDialog: Boolean,
             isUserGesture: Boolean,
-            resultMsg: android.os.Message
+            resultMsg: android.os.Message?
         ): Boolean {
             val transport = WebView(app)
             transport.webViewClient = object : WebViewClient() {
@@ -436,7 +436,8 @@ class TabManager(private val app: KleverActivity) {
                     return true
                 }
             }
-            (resultMsg.obj as WebView.WebViewTransport).webView = transport
+            val target = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+            target.webView = transport
             resultMsg.sendToTarget()
             return true
         }
