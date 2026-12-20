@@ -78,13 +78,18 @@ jobs:
           echo "--- start ---"; cat smoke/start.txt 2>/dev/null || true
           if grep -q "FATAL EXCEPTION" "$log"; then
             echo "::error::Приложение падает при запуске"
+          else
+            echo "падений нет"
           fi
+          grep -E "text=\"" smoke/start.txt | head -n 30 | while IFS= read -r line; do
+            printf '::notice::%s\n' "$line"
+          done || true
           if ! grep -qE "pid после второго запуска: [0-9]+" smoke/start.txt; then
             echo "::error::Процесс Клевера не работает после запуска"
           fi
-          grep -E "Klever: |оболочка" smoke/logcat.txt | head -n 20 | while IFS= read -r line; do
+          grep -E "Klever: |оболочка|из оболочки" smoke/logcat.txt | head -n 20 | while IFS= read -r line; do
             printf '::notice::%s\n' "$line"
-          done
+          done || true
           # Первые строки падения — в аннотации, весь лог — в комментарий.
           grep -A 14 "FATAL EXCEPTION" "$log" | head -n 40 | while IFS= read -r line; do
             printf '::error::%s\n' "$line"

@@ -330,6 +330,14 @@ class KleverActivity : Activity() {
             ): android.webkit.WebResourceResponse? =
                 ShellDocument.respond(this@KleverActivity, request.url, document, wallpaper)
 
+            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                Log.i(TAG, "оболочка грузится: $url")
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                Log.i(TAG, "оболочка загружена: $url")
+            }
+
             override fun onReceivedError(
                 view: WebView,
                 request: android.webkit.WebResourceRequest,
@@ -430,6 +438,7 @@ class KleverActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun postMessage(json: String) {
+            Log.i(TAG, "из оболочки: " + json.take(90))
             ui.post { receive(json) }
         }
     }
