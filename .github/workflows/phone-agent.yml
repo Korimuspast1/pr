@@ -76,9 +76,9 @@ jobs:
           path: agent/release/PhoneAgent-release.apk
           if-no-files-found: error
 
-      # Ручной запуск workflow опубликует/обновит pre-release phone-agent-latest.
+      # Push и ручной запуск публикуют/обновляют pre-release phone-agent-latest.
       - name: Publish GitHub release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

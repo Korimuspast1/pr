@@ -69,4 +69,4 @@ cd agent
 gradle --no-daemon :app:assembleRelease
 ```
 
-Workflow `.github/workflows/phone-agent.yml` собирает, выравнивает и подписывает APK, загружает артефакт и при ручном запуске публикует pre-release `phone-agent-latest`.
+Workflow `.github/workflows/phone-agent.yml` собирает, выравнивает и подписывает APK, загружает артефакт и при push или ручном запуске публикует pre-release `phone-agent-latest`.
