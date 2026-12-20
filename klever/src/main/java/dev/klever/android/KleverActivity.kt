@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -50,6 +51,7 @@ import java.util.Locale
 class KleverActivity : Activity() {
 
     companion object {
+        private const val TAG = "Klever"
         private const val REQUEST_WALLPAPER = 31
         private const val REQUEST_FILES = 32
         private const val SAVE_DELAY = 650L
@@ -125,6 +127,7 @@ class KleverActivity : Activity() {
             start()
         } catch (error: Throwable) {
             // Запуск развалился: показать причину вместо белого экрана и закрытия.
+            Log.e(TAG, "запуск не удался", error)
             val text = describe(error)
             runCatching { crashFile().writeText(text) }
             showCrashReport(text)
@@ -166,6 +169,7 @@ class KleverActivity : Activity() {
     private fun installCrashCatcher() {
         val fallback = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            Log.e(TAG, "сбой в потоке ${thread.name}", error)
             runCatching { crashFile().writeText(describe(error, thread.name)) }
             fallback?.uncaughtException(thread, error)
         }
@@ -749,10 +753,10 @@ class KleverActivity : Activity() {
         finishing = true
         ui.removeCallbacksAndMessages(null)
         saveNow()
-        downloads.shutdown()
+        if (::downloads.isInitialized) downloads.shutdown()
         if (::tabs.isInitialized) tabs.destroyAll()
         if (::shell.isInitialized) {
-            root.removeAllViews()
+            if (::root.isInitialized) root.removeAllViews()
             shell.destroy()
         }
         super.onDestroy()

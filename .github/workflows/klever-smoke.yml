@@ -98,13 +98,13 @@ jobs:
             echo "### Запуск в эмуляторе: ${{ github.sha }}"
             echo
             echo '```'
-            cat smoke/start.txt 2>/dev/null | head -n 20
+            tail -c 8000 smoke/start.txt 2>/dev/null
             echo '```'
             echo
-            echo "#### Запуск"
+            echo "#### Запуск и отчёт о сбое"
             echo
             echo '```'
-            tail -c 4000 smoke/start.txt 2>/dev/null || true
+            tail -c 8000 smoke/start.txt 2>/dev/null || true
             echo '```'
             echo
             echo "#### logcat"
