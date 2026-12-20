@@ -1,0 +1,89 @@
+name: Klever Android
+
+on:
+  push:
+    branches: [main, "arena/**"]
+    paths:
+      - "klever/**"
+      - ".github/workflows/klever.yml"
+  pull_request:
+    paths:
+      - "klever/**"
+      - ".github/workflows/klever.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: klever-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Собрать APK Клевера
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Enable Gradle wrapper
+        run: chmod +x ./gradlew
+
+      - name: Compile Kotlin and assemble APK
+        shell: bash
+        working-directory: klever
+        run: |
+          set +e
+          ../gradlew --no-daemon --console=plain assembleDebug assembleRelease 2>&1 | tee "$RUNNER_TEMP/build.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            tail -n 60 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do
+              printf '::error::%s\n' "$line"
+            done
+          fi
+          exit "$status"
+
+      - name: Report APK
+        shell: bash
+        run: |
+          for apk in klever/build/outputs/apk/debug/*.apk klever/build/outputs/apk/release/*.apk; do
+            [ -f "$apk" ] || continue
+            echo "::notice::$(basename "$apk") — $(du -h "$apk" | cut -f1)"
+            unzip -l "$apk" | grep -E 'assets/klever/(ui/index.html|filters/rules.gz)' | sed 's/^/::notice::/'
+          done
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: klever-apk
+          path: |
+            klever/build/outputs/apk/debug/*.apk
+            klever/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klever-build-log
+          path: |
+            ${{ runner.temp }}/build.log
+          if-no-files-found: ignore
