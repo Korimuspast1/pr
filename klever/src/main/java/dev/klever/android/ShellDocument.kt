@@ -75,7 +75,7 @@ object ShellDocument {
         val name = (url.path ?: "").trimStart('/')
         Log.i("KleverDoc", "запрос: $name")
         return when {
-            name.isEmpty() -> bytes(document.toByteArray(Charsets.UTF_8), "text/html; charset=utf-8", cache = false)
+            name.isEmpty() -> bytes(document.toByteArray(Charsets.UTF_8), "text/html", cache = false)
             name.startsWith("wallpaper") && wallpaper.exists() ->
                 bytes(wallpaper.readBytes(), "image/jpeg", cache = false)
             else -> asset(context, name)
@@ -90,7 +90,16 @@ object ShellDocument {
         )
         for (candidate in candidates) {
             val stream = open(context, candidate) ?: continue
-            return WebResourceResponse(mime(name), null, 200, "OK", cacheHeaders(cache = true), stream)
+            val type = mime(name)
+            val text = type.startsWith("text/") || type.contains("javascript") || type.contains("json")
+            return WebResourceResponse(
+                type,
+                if (text) "utf-8" else null,
+                200,
+                "OK",
+                cacheHeaders(cache = true),
+                stream
+            )
         }
         return WebResourceResponse(
             "text/plain", "utf-8", 404, "Not Found",
@@ -98,18 +107,29 @@ object ShellDocument {
         )
     }
 
-    private fun bytes(data: ByteArray, type: String, cache: Boolean) =
-        WebResourceResponse(type, null, 200, "OK", cacheHeaders(cache), ByteArrayInputStream(data))
+    /** Тип без параметров: «text/html; charset=utf-8» в mimeType WebView не понимает
+     *  и показывает документ как обычный текст. Кодировка передаётся отдельно. */
+    private fun bytes(data: ByteArray, type: String, cache: Boolean): WebResourceResponse {
+        val text = type.startsWith("text/") || type.contains("javascript") || type.contains("json")
+        return WebResourceResponse(
+            type,
+            if (text) "utf-8" else null,
+            200,
+            "OK",
+            cacheHeaders(cache),
+            ByteArrayInputStream(data)
+        )
+    }
 
     private fun cacheHeaders(cache: Boolean): Map<String, String> =
         mapOf("Cache-Control" to if (cache) "private, max-age=3600" else "no-store")
 
     private fun mime(name: String): String = when {
-        name.endsWith(".html", true) -> "text/html; charset=utf-8"
-        name.endsWith(".css", true) -> "text/css; charset=utf-8"
-        name.endsWith(".js", true) -> "application/javascript; charset=utf-8"
-        name.endsWith(".json", true) -> "application/json; charset=utf-8"
-        name.endsWith(".md", true) || name.endsWith(".txt", true) -> "text/plain; charset=utf-8"
+        name.endsWith(".html", true) -> "text/html"
+        name.endsWith(".css", true) -> "text/css"
+        name.endsWith(".js", true) -> "application/javascript"
+        name.endsWith(".json", true) -> "application/json"
+        name.endsWith(".md", true) || name.endsWith(".txt", true) -> "text/plain"
         name.endsWith(".jpg", true) || name.endsWith(".jpeg", true) -> "image/jpeg"
         name.endsWith(".png", true) -> "image/png"
         name.endsWith(".ico", true) -> "image/x-icon"
