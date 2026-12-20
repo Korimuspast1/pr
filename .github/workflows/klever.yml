@@ -23,6 +23,8 @@ jobs:
   build:
     name: Собрать APK Клевера
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -81,6 +83,24 @@ jobs:
             klever/build/outputs/apk/debug/*.apk
             klever/build/outputs/apk/release/*.apk
           if-no-files-found: error
+
+      - name: Опубликовать APK в релиз
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=klever-latest
+          notes="Сборка из GitHub Actions: ветка \`${{ github.ref_name }}\`, коммит \`${{ github.sha }}\`.
+
+          - \`Klever-debug.apk\` — подписан отладочным ключом, ставится на телефон сразу.
+          - \`Klever-release-unsigned.apk\` — без подписи, для публикации нужен свой ключ."
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release edit "$tag" --notes "$notes"
+          else
+            gh release create "$tag" --title "Клевер для телефона — последняя сборка" --notes "$notes" --prerelease
+          fi
+          gh release upload "$tag" klever/build/outputs/apk/debug/*.apk klever/build/outputs/apk/release/*.apk --clobber
 
       - name: Upload Gradle log on failure
         if: failure()

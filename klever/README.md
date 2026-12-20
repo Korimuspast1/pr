@@ -54,7 +54,11 @@ cd klever
 ```
 
 В GitHub Actions сборку выполняет [workflow «Klever Android»](../.github/workflows/klever.yml).
-Готовые APK лежат в артефакте `klever-apk` соответствующего запуска.
+Готовые APK лежат в артефакте `klever-apk` соответствующего запуска, а последняя
+удачная сборка публикуется в релизе
+[Klever-latest](https://github.com/Korimuspast1/pr/releases/tag/klever-latest):
+ссылка вида `…/releases/download/klever-latest/Klever-debug.apk` всегда указывает
+на свежий APK.
 
 Установка на телефон: скачать `app-debug.apk` из артефакта, разрешить установку
 из неизвестного источника и открыть файл. Debug-подпись годится для личного
