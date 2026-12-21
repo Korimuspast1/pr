@@ -13,6 +13,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 
+fun isSystemInDarkTheme(): Boolean = false
+
 class DrawScope {
     val size: Size get() = Size(0f, 0f)
     fun drawLine(color: Color, start: Offset, end: Offset, strokeWidth: Float = 0f, cap: StrokeCap = StrokeCap.Butt) {}

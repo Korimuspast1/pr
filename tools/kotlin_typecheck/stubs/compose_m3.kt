@@ -38,6 +38,7 @@ class Typography(
     val displayLarge: TextStyle = TextStyle(),
     val headlineMedium: TextStyle = TextStyle(),
     val titleLarge: TextStyle = TextStyle(),
+    val titleMedium: TextStyle = TextStyle(),
     val bodyLarge: TextStyle = TextStyle(),
     val bodyMedium: TextStyle = TextStyle(),
     val labelLarge: TextStyle = TextStyle(),
@@ -60,6 +61,7 @@ fun MaterialTheme(
 fun Text(
     text: String,
     modifier: Modifier = Modifier.INSTANCE,
+    style: TextStyle? = null,
     color: Color = Color.Unspecified,
     fontSize: TextUnit = TextUnit.Unspecified,
     fontWeight: androidx.compose.ui.text.font.FontWeight? = null,
@@ -129,7 +131,7 @@ object SwitchDefaults {
 }
 
 @Composable
-fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier.INSTANCE, content: Function0<Unit>) {}
+fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier.INSTANCE, content: @Composable () -> Unit = {}) {}
 
 @Composable
 fun AlertDialog(
@@ -149,8 +151,18 @@ fun OutlinedTextField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier.INSTANCE,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    textStyle: androidx.compose.ui.text.TextStyle? = null,
+    label: (Function0<Unit>)? = null,
     placeholder: (Function0<Unit>)? = null,
+    leadingIcon: (Function0<Unit>)? = null,
+    trailingIcon: (Function0<Unit>)? = null,
     singleLine: Boolean = false,
+    maxLines: Int = Int.MAX_VALUE,
+    isError: Boolean = false,
+    keyboardOptions: androidx.compose.foundation.text.KeyboardOptions = androidx.compose.foundation.text.KeyboardOptions(),
+    shape: androidx.compose.foundation.shape.Shape = androidx.compose.foundation.shape.RoundedCornerShape(0.dp),
     colors: TextFieldColors = TextFieldColors(),
 ) {}
 
@@ -159,8 +171,15 @@ object OutlinedTextFieldDefaults {
     fun colors(
         focusedBorderColor: Color = Color.Black,
         unfocusedBorderColor: Color = Color.Black,
+        disabledBorderColor: Color = Color.Black,
+        errorBorderColor: Color = Color.Black,
+        cursorColor: Color = Color.Black,
         focusedTextColor: Color = Color.Black,
         unfocusedTextColor: Color = Color.Black,
+        disabledTextColor: Color = Color.Black,
+        errorTextColor: Color = Color.Black,
+        focusedLabelColor: Color = Color.Black,
+        unfocusedLabelColor: Color = Color.Black,
     ): TextFieldColors = TextFieldColors()
 }
 

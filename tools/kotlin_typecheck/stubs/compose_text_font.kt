@@ -15,6 +15,7 @@ class FontFamily {
         @JvmStatic val Light: FontWeight = FontWeight(300)
         @JvmStatic val Normal: FontWeight = FontWeight(400)
         @JvmStatic val Medium: FontWeight = FontWeight(500)
+        @JvmStatic val SemiBold: FontWeight = FontWeight(600)
         @JvmStatic val Bold: FontWeight = FontWeight(700)
     }
 }

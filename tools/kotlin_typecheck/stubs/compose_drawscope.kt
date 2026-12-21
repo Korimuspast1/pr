@@ -26,4 +26,22 @@ abstract class DrawScope : Density {
         topLeft: Offset = Offset.Zero,
         style: DrawStyle = Fill(),
     ) {}
+    fun drawRect(
+        color: Color,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+        style: DrawStyle = Fill(),
+    ) {}
+    fun drawRect(
+        brush: androidx.compose.ui.graphics.Brush,
+        topLeft: Offset = Offset.Zero,
+        size: Size = this.size,
+        alpha: Float = 1f,
+        style: DrawStyle = Fill(),
+    ) {}
+    fun translate(left: Float = 0f, top: Float = 0f, block: DrawScope.() -> Unit) {}
+    fun rotate(degrees: Float, pivot: Offset = Offset.Zero, block: DrawScope.() -> Unit) {}
+    fun scale(scaleX: Float, scaleY: Float, pivot: Offset = Offset.Zero, block: DrawScope.() -> Unit) {}
+    fun withTransform(transformBlock: () -> Unit, drawBlock: DrawScope.() -> Unit) {}
 }

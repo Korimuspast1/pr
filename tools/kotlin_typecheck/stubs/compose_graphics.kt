@@ -2,6 +2,8 @@ package androidx.compose.ui.graphics
 
 import androidx.compose.ui.geometry.Offset
 
+interface Shape
+
 class Color(val argb: Long) {
     constructor(r: Float, g: Float, b: Float, a: Float = 1f) : this(0)
     constructor(r: Int, g: Int, b: Int, a: Int = 255) : this(0)
@@ -17,6 +19,7 @@ class Color(val argb: Long) {
 
 open class Brush {
     companion object {
+        @JvmStatic fun linearGradient(colors: List<Color>, start: Offset = Offset.Zero, end: Offset = Offset.Zero, tileMode: TileMode = TileMode.Clamp): Brush = Brush()
         @JvmStatic fun verticalGradient(colors: List<Color>, startY: Float = 0f, endY: Float = Float.POSITIVE_INFINITY): Brush = Brush()
         @JvmStatic fun horizontalGradient(colors: List<Color>): Brush = Brush()
         @JvmStatic fun radialGradient(colors: List<Color>, center: Offset = Offset.Zero, radius: Float = Float.POSITIVE_INFINITY): Brush = Brush()

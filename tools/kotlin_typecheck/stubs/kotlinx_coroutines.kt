@@ -44,3 +44,15 @@ fun coroutineScope(block: suspend CoroutineScope.() -> Unit) {}
 val CoroutineScope.isActive: Boolean get() = true
 
 fun <T> runBlocking(block: suspend CoroutineScope.() -> T): T = throw UnsupportedOperationException()
+
+// ---- extras used by the VPN module's offline type-check ----
+operator fun CoroutineContext.plus(other: CoroutineContext): CoroutineContext = other
+fun CoroutineScope(context: CoroutineContext): CoroutineScope = ScopeImpl
+fun SupervisorJob(parent: kotlin.coroutines.CoroutineContext? = null): Job = Job()
+
+class Deferred<T> {
+    suspend fun await(): T = TODO()
+}
+fun <T> CoroutineScope.async(block: suspend CoroutineScope.() -> T): Deferred<T> = Deferred()
+fun <T> CoroutineScope.async(context: CoroutineContext, block: suspend CoroutineScope.() -> T): Deferred<T> = Deferred()
+fun <T> Collection<Deferred<T>>.awaitAll(): List<T> = emptyList()

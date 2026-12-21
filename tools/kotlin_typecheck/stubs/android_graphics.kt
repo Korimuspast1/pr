@@ -5,6 +5,7 @@ class Bitmap {
     companion object { @JvmStatic fun createBitmap(w: Int, h: Int, c: Config): Bitmap = Bitmap() }
     fun copyPixelsFromBuffer(b: java.nio.Buffer) {}
     fun copyPixelsToBuffer(b: java.nio.Buffer) {}
+    fun setPixels(pixels: IntArray, offset: Int, stride: Int, x: Int, y: Int, width: Int, height: Int) {}
     fun recycle() {}
     val width: Int get() = 0
     val height: Int get() = 0

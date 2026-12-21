@@ -15,4 +15,8 @@ open class Activity : android.content.Context() {
     open fun onDestroy() {}
     fun startActivity(intent: Intent) {}
     fun finish() {}
+    companion object {
+        const val RESULT_OK: Int = -1
+        const val RESULT_CANCELED: Int = 0
+    }
 }

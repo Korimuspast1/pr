@@ -6,6 +6,7 @@ import java.io.File
 
 object ContextCompat {
     @JvmStatic fun checkSelfPermission(context: Context, permission: String): Int = 0
+    @JvmStatic fun getMainExecutor(context: Context): java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor()
 }
 
 object FileProvider {

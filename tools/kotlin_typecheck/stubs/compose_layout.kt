@@ -4,8 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 
-class PaddingValues
+class PaddingValues {
+    constructor()
+    constructor(all: Dp)
+    constructor(horizontal: Dp, vertical: Dp)
+}
 
 fun Modifier.padding(all: Dp): Modifier = this
 fun Modifier.padding(horizontal: Dp = Dp(0f), vertical: Dp = Dp(0f)): Modifier = this
@@ -23,6 +30,7 @@ fun Modifier.navigationBarsPadding(): Modifier = this
 fun Modifier.aspectRatio(ratio: Float): Modifier = this
 fun Modifier.offset(x: Dp = Dp(0f), y: Dp = Dp(0f)): Modifier = this
 fun Modifier.weight(weight: Float, fill: Boolean = true): Modifier = this
+fun Modifier.wrapContentSize(align: Alignment? = null): Modifier = this
 fun Modifier.align(alignment: Alignment): Modifier = this
 fun Modifier.align(alignment: Alignment.Vertical): Modifier = this
 fun Modifier.align(alignment: Alignment.Horizontal): Modifier = this
@@ -34,12 +42,14 @@ class Arrangement() {
         @JvmStatic val Center: Arrangement = Arrangement()
         @JvmStatic val End: Arrangement = Arrangement()
         @JvmStatic val SpaceBetween: Arrangement = Arrangement()
+        @JvmStatic val SpaceEvenly: Arrangement = Arrangement()
+        @JvmStatic val SpaceAround: Arrangement = Arrangement()
         @JvmStatic val Top: Arrangement = Arrangement()
         @JvmStatic val Bottom: Arrangement = Arrangement()
     }
 }
 
-@Composable fun Box(modifier: Modifier = Modifier.INSTANCE, contentAlignment: Alignment = Alignment.TopStart, content: @Composable () -> Unit) {}
-@Composable fun Column(modifier: Modifier = Modifier.INSTANCE, verticalArrangement: Arrangement = Arrangement.Top, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Composable () -> Unit) {}
-@Composable fun Row(modifier: Modifier = Modifier.INSTANCE, horizontalArrangement: Arrangement = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable () -> Unit) {}
+@Composable fun Box(modifier: Modifier = Modifier.INSTANCE, contentAlignment: Alignment = Alignment.TopStart, content: @Composable BoxScope.() -> Unit = {}) {}
+@Composable fun Column(modifier: Modifier = Modifier.INSTANCE, verticalArrangement: Arrangement = Arrangement.Top, horizontalAlignment: Alignment.Horizontal = Alignment.Start, content: @Composable ColumnScope.() -> Unit = {}) {}
+@Composable fun Row(modifier: Modifier = Modifier.INSTANCE, horizontalArrangement: Arrangement = Arrangement.Start, verticalAlignment: Alignment.Vertical = Alignment.Top, content: @Composable RowScope.() -> Unit = {}) {}
 @Composable fun Spacer(modifier: Modifier) {}

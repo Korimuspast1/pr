@@ -18,19 +18,40 @@ package androidx.compose.runtime
 )
 annotation class Composable
 
-interface State<out T> { val value: T }
-interface MutableState<T> : State<T> { override var value: T }
-class MutableStateImpl<T>(override var value: T) : MutableState<T>
+annotation class DisallowComposableCalls
 
-fun <T> mutableStateOf(value: T): MutableState<T> = MutableStateImpl(value)
+interface State<out T> {
+    val value: T
+}
+interface MutableState<T> : State<T> {
+    override var value: T
+}
+class MutableStateImpl<T>(override var value: T) : MutableState<T>
 
 operator fun <T> State<T>.getValue(thisObj: Any?, property: kotlin.reflect.KProperty<*>): T = value
 operator fun <T> MutableState<T>.setValue(thisObj: Any?, property: kotlin.reflect.KProperty<*>, v: T) { value = v }
+
+fun <T> mutableStateOf(value: T): MutableState<T> = MutableStateImpl(value)
 
 fun <T> remember(calculation: () -> T): T = calculation()
 fun <T> remember(key1: Any?, calculation: () -> T): T = calculation()
 fun <T> remember(key1: Any?, key2: Any?, calculation: () -> T): T = calculation()
 fun <T> remember(vararg keys: Any?, calculation: () -> T): T = calculation()
+
+fun <T> mutableStateListOf(): MutableList<T> = ArrayList()
+fun <T> mutableStateListOf(vararg elements: T): MutableList<T> = ArrayList()
+
+// Flow -> Compose state (mirrors androidx.compose.runtime.collectAsState)
+fun <T> kotlinx.coroutines.flow.Flow<T>.collectAsState(initial: T): State<T> = mutableStateOf(initial)
+fun <T> kotlinx.coroutines.flow.Flow<T>.collectAsState(): State<T> = mutableStateOf(null as T)
+fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectAsState(): State<T> = mutableStateOf(this.value)
+
+// produceState (mirrors androidx.compose.runtime.produceState)
+interface MutableStateScope<T> {
+    var value: T
+}
+fun <T> produceState(initialValue: T, vararg keys: Any?, producer: suspend MutableStateScope<T>.() -> Unit): State<T> = mutableStateOf(initialValue)
+fun <T> produceState(initialValue: T, producer: suspend MutableStateScope<T>.() -> Unit): State<T> = mutableStateOf(initialValue)
 
 class DisposableEffectScope {
     fun onDispose(onDisposeEffect: () -> Unit): DisposableEffectResult = DisposableEffectResult()
