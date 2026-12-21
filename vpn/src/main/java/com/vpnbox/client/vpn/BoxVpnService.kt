@@ -73,7 +73,7 @@ class BoxVpnService : VpnService() {
                 VpnState.setServer(profile.displayName, "${profile.address}:${profile.port}")
                 VpnState.appendLog("Server: ${profile.displayName} (${profile.protocol} ${profile.address}:${profile.port})")
 
-                val core = CoreManager.coreFile(this@BoxVpnService)
+                val core = CoreManager.execFile(this@BoxVpnService)
                     ?: throw IllegalStateException(
                         "sing-box core not bundled. Build via GitHub Actions (vpn.yml) " +
                             "or place libsingbox.so into jniLibs/<abi>/."
@@ -138,7 +138,7 @@ class BoxVpnService : VpnService() {
                 coreProcess = ProcessBuilder(core.absolutePath, "run", "-c", configFile.absolutePath)
                     .redirectErrorStream(true)
                     .start()
-                VpnState.appendLog("sing-box started (pid=${coreProcess!!.pid()})")
+                VpnState.appendLog("sing-box started")
                 VpnState.setStatus(VpnState.Status.CONNECTED)
 
                 logJob = launch {
