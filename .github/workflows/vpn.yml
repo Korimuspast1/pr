@@ -70,7 +70,7 @@ jobs:
             url="https://github.com/SagerNet/sing-box/releases/download/${VER}/sing-box-${VER}-${tag}.tar.gz"
             tmp="$(mktemp -d)"
             echo "Downloading ${url}"
-            curl -fsSL "$url" -o "$tmp/sb.tar.gz"
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "$url" -o "$tmp/sb.tar.gz"
             tar -xzf "$tmp/sb.tar.gz" -C "$tmp"
             bin="$(find "$tmp" -type f -name sing-box | head -1)"
             if [ -z "$bin" ]; then
@@ -119,3 +119,21 @@ jobs:
           name: vpnbox-debug-apk
           path: vpn/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Surface build failure details
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="${{ github.sha }}"
+          LOG="$RUNNER_TEMP/vpn-build.log"
+          if [ -f "$LOG" ]; then
+            TAIL="$(grep -E "e:|error:|FAILURE|What went wrong|Execution failed" "$LOG" | tail -50)"
+            [ -z "$TAIL" ] && TAIL="$(tail -50 "$LOG")"
+          else
+            TAIL="Build log not produced — an earlier step (e.g. sing-box download) failed before Gradle ran."
+          fi
+          printf '%s\n' "$TAIL" | jq -Rs '{body: ("### VPN APK build failed\n\n```\n" + . + "\n```")}' \
+            | gh api "repos/${{ github.repository }}/commits/$SHA/comments" --input -
