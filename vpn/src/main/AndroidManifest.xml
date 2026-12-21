@@ -35,8 +35,10 @@
         <service
             android:name=".vpn.BoxVpnService"
             android:exported="false"
-            android:permission="android.permission.BIND_VPN_SERVICE"
-            android:foregroundServiceType="vpn">
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <!-- NOTE: foregroundServiceType="vpn" (API 35) is omitted because
+                 build-tools 35.0.0's AAPT does not yet accept the "vpn" value.
+                 Re-add it once the build-tools used here recognize it. -->
             <intent-filter>
                 <action android:name="android.net.VpnService" />
             </intent-filter>
