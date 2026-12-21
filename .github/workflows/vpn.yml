@@ -105,9 +105,12 @@ jobs:
           ./gradlew --no-daemon --console=plain :vpn:assembleDebug 2>&1 | tee "$RUNNER_TEMP/vpn-build.log"
           status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            tail -n 60 "$RUNNER_TEMP/vpn-build.log" | while IFS= read -r line; do
-              printf '::error::%s\n' "$line"
-            done
+            # Surface the actual Kotlin/Gradle compile errors as workflow annotations
+            # (GitHub caps these, so emit only the meaningful lines, not the whole tail).
+            grep -E "^e: |e: file://|Unresolved reference|Type mismatch|expecting |Overload resolution|What went wrong|Execution failed|error: " "$RUNNER_TEMP/vpn-build.log" \
+              | tail -n 50 | while IFS= read -r line; do
+                printf '::error::%s\n' "$line"
+              done
           fi
           exit "$status"
 
@@ -132,19 +135,21 @@ jobs:
           if-no-files-found: error
 
       - name: Surface build failure details
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
-          SHA="${{ github.sha }}"
           LOG="$RUNNER_TEMP/vpn-build.log"
-          if [ -f "$LOG" ]; then
-            TAIL="$(grep -E "e:|error:|FAILURE|What went wrong|Execution failed" "$LOG" | tail -50)"
-            [ -z "$TAIL" ] && TAIL="$(tail -50 "$LOG")"
-          else
-            TAIL="Build log not produced — an earlier step (e.g. sing-box download) failed before Gradle ran."
-          fi
-          printf '%s\n' "$TAIL" | jq -Rs '{body: ("### VPN APK build failed\n\n```\n" + . + "\n```")}' \
-            | gh api "repos/${{ github.repository }}/commits/$SHA/comments" --input -
+          {
+            echo "### VPN APK build summary"
+            echo ""
+            apk="$(ls vpn/build/outputs/apk/debug/*.apk 2>/dev/null | head -1 || true)"
+            if [ -n "$apk" ]; then
+              echo "✅ APK produced: \`$apk\`"
+            else
+              echo "❌ APK not produced. Key errors (from build log):"
+              echo '```'
+              grep -E "^e: |e: file://|Unresolved reference|Type mismatch|expecting |Overload resolution|What went wrong|Execution failed|error: " "$LOG" 2>/dev/null | tail -40 || echo "(no build log captured)"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
