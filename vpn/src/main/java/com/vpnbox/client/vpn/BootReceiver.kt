@@ -21,7 +21,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
             intent.action != "android.intent.action.QUICKBOOT_POWERON") return
-        val settings = runBlocking { SettingsRepository(context).settings.first() }
+        val settings = runBlocking(Dispatchers.IO) { SettingsRepository(context).settings.first() }
         if (!settings.autoConnectOnBoot || settings.selectedServerId == null) return
         scope.launch {
             BoxVpnService.connect(context, settings.selectedServerId)

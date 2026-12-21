@@ -8,7 +8,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.item
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -60,7 +59,7 @@ fun HomeScreen(nav: NavHostController) {
     }
 
     fun requestConnect(id: String?) {
-        val prep = runCatching { BoxVpnService.prepare(context) }.getOrNull()
+        val prep = runCatching { android.net.VpnService.prepare(context) }.getOrNull()
         if (prep != null) { pendingConnect = id; permLauncher.launch(prep) }
         else doConnect(id)
     }

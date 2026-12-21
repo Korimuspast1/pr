@@ -106,7 +106,7 @@ object SingBoxConfigGenerator {
     ): JSONArray {
         val arr = JSONArray()
         val proxy = buildProxyOutbound(profile)
-        if (bindInterface.isNotBlank()) {
+        if (!bindInterface.isNullOrBlank()) {
             proxy.put("bind_interface", bindInterface)
         }
         // Mux is a sing-box outbound option for vless/vmess/trojan/ss.

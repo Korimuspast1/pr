@@ -102,7 +102,7 @@ private fun TopBar(title: String, showBack: Boolean, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         AnimatedVisibility(showBack) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = VpnBoxPalette.Neon) }
+            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back", tint = VpnBoxPalette.Neon) }
         }
         Spacer(Modifier.width(8.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, color = VpnBoxPalette.TextPrimary, fontWeight = FontWeight.SemiBold)
