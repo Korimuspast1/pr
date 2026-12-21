@@ -120,6 +120,9 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.androidx.work.runtime.ktx)
 
+    // org.json: needed by SingBoxConfigGenerator (not on compileSdk 35 classpath).
+    implementation(libs.org.json)
+
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
